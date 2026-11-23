@@ -1,6 +1,6 @@
 import { isEqual } from "lodash-es";
 
-import type { Status, StatusAdditionalInfo, StatusGroupKey } from "@framework/ModuleInstanceStatus";
+import type { Status, StatusAdditionalInfo, StatusGroupKey, StatusStack } from "@framework/ModuleInstanceStatus";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import { PublishSubscribeDelegate, type PublishSubscribe } from "@lib/utils/PublishSubscribeDelegate";
 
@@ -18,6 +18,8 @@ export type StatusEntry = {
     message: string;
     additionalInfo: StatusAdditionalInfo | null;
     canRetry: boolean;
+    /** Only set for warnings. Without `summarize`, which is used through the manager */
+    stack: Omit<StatusStack, "summarize"> | null;
     acknowledged: boolean;
 };
 
@@ -38,6 +40,7 @@ const ACKNOWLEDGEABLE_CATEGORIES: ReadonlySet<StatusCategory> = new Set([
 
 type StoredStatus = Omit<StatusEntry, "acknowledged"> & {
     retry: (() => void) | null;
+    summarizeStack: StatusStack["summarize"] | null;
 };
 
 /**
@@ -143,6 +146,24 @@ export class ModuleInstanceStatusManager implements PublishSubscribe<ModuleInsta
         this.findStoredStatus(id)?.retry?.();
     }
 
+    /**
+     * Makes the text of a stacked banner showing the given statuses, using the latest reported `summarize` of
+     * their stack. Returns null if their stack has no `summarize`.
+     */
+    summarizeStack(ids: readonly string[]): string | null {
+        const statuses = ids
+            .map((id) => this.findStoredStatus(id))
+            .filter((status): status is StoredStatus => status !== undefined);
+        const summarize = statuses.find((status) => status.summarizeStack)?.summarizeStack;
+        if (!summarize) {
+            return null;
+        }
+
+        return summarize(
+            statuses.map((status) => ({ message: status.message, additionalInfo: status.additionalInfo })),
+        );
+    }
+
     private findStoredStatus(id: string): StoredStatus | undefined {
         for (const statuses of this._groups.values()) {
             const status = statuses.find((candidate) => candidate.id === id);
@@ -165,6 +186,7 @@ export class ModuleInstanceStatusManager implements PublishSubscribe<ModuleInsta
                     message: status.message,
                     additionalInfo: status.additionalInfo,
                     canRetry: status.canRetry,
+                    stack: status.stack,
                     acknowledged: this._acknowledgedIdentities.has(status.identity),
                 });
             }
@@ -190,6 +212,7 @@ function makeStoredStatuses(groupKey: StatusGroupKey, statuses: readonly Status[
         }
 
         const retry = status.category === StatusCategory.RETRYABLE_ERROR ? (status.retry ?? null) : null;
+        const stack = status.category === StatusCategory.WARNING ? (status.stack ?? null) : null;
         storedStatuses.set(id, {
             id,
             identity,
@@ -198,7 +221,9 @@ function makeStoredStatuses(groupKey: StatusGroupKey, statuses: readonly Status[
             message: status.message,
             additionalInfo: status.additionalInfo ?? null,
             canRetry: retry !== null,
+            stack: stack ? { key: stack.key, title: stack.title } : null,
             retry,
+            summarizeStack: stack?.summarize ?? null,
         });
     }
 

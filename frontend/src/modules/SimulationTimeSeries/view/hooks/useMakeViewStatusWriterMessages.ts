@@ -6,6 +6,7 @@ import { EnsembleSetAtom } from "@framework/GlobalAtoms";
 import type { RegularEnsemble } from "@framework/RegularEnsemble";
 import { useStatusWriter } from "@framework/StatusWriter";
 import { isEnsembleIdentOfType } from "@framework/utils/ensembleIdentUtils";
+import { useLogQueries } from "@modules/_shared/hooks/useLogQueries";
 import { reportApiErrors, reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import {
@@ -48,6 +49,24 @@ export function useMakeViewStatusWriterMessages(
     reportQueryErrors(statusWriter, vectorStatisticsQueries);
     reportApiErrors(statusWriter, vectorHistoricalQueries?.errors ?? []);
     reportApiErrors(statusWriter, vectorObservationsQueries?.errors ?? []);
+
+    // Requests, logged per vector specification (the queries are in the same order)
+    function makeVectorSpecificationLabel(index: number): string {
+        const vectorSpecification = vectorSpecifications[index];
+        if (!vectorSpecification) {
+            return "unknown vector";
+        }
+        const ensembleName =
+            ensembleSet.findEnsemble(vectorSpecification.ensembleIdent)?.getDisplayName() ??
+            vectorSpecification.ensembleIdent.toString();
+        return `${vectorSpecification.vectorName} for ${ensembleName}`;
+    }
+    useLogQueries(vectorRealizationsQueries, function makeRealizationsLabel(index) {
+        return `realization data of ${makeVectorSpecificationLabel(index)}`;
+    });
+    useLogQueries(vectorStatisticsQueries, function makeStatisticsLabel(index) {
+        return `statistics of ${makeVectorSpecificationLabel(index)}`;
+    });
 
     // Warnings reported by the back-end alongside the realization data
     // Realization and statistics queries can report the same warning, so de-duplicate the messages

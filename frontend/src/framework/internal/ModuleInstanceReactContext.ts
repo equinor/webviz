@@ -1,5 +1,6 @@
 import React from "react";
 
+import type { ModuleLogger } from "../ModuleLogger";
 import type {
     InterfaceBaseType,
     UniDirectionalModuleComponentsInterface,
@@ -14,6 +15,7 @@ import type { ModuleInstanceStatusManager } from "./ModuleInstanceStatusManager"
  */
 export type ModuleInstanceReactContextValue = {
     getStatusManager(): Pick<ModuleInstanceStatusManager, "setGroup" | "clearGroup" | "setLoading">;
+    getLog(): ModuleLogger;
     getChannelManager(): ChannelManager;
     getUniDirectionalSettingsToViewInterface(): UniDirectionalModuleComponentsInterface<InterfaceBaseType>;
     getUniDirectionalViewToSettingsInterface(): UniDirectionalModuleComponentsInterface<InterfaceBaseType>;

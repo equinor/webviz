@@ -1,6 +1,6 @@
-import type React from "react";
+import React from "react";
 
-import { ArrowBack, Close, Settings } from "@mui/icons-material";
+import { ArrowBack, Close, ExpandLess, ExpandMore, Settings } from "@mui/icons-material";
 
 import { GuiState, useSetGuiState } from "@framework/GuiMessageBroker";
 import { useDashboard } from "@framework/internal/components/DashboardContext";
@@ -39,8 +39,9 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
     const bannerEntries = makeDisplayedStatusEntries(statusEntries, isLoading).filter(function isBannerShown(entry) {
         return !entry.acknowledged;
     });
+    const bannerItems = makeBannerItems(bannerEntries);
 
-    if (bannerEntries.length === 0) {
+    if (bannerItems.length === 0) {
         return null;
     }
 
@@ -57,17 +58,174 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
         statusManager.acknowledge(id);
     }
 
+    function handleAcknowledgeAll(ids: string[]) {
+        for (const id of ids) {
+            statusManager.acknowledge(id);
+        }
+    }
+
     return (
         <div className="z-overlay absolute flex max-h-[40%] w-full flex-col overflow-y-auto select-none">
-            {bannerEntries.map((entry) => (
-                <StatusBanner
-                    key={entry.id}
-                    entry={entry}
-                    onGoToSettings={handleGoToSettings}
-                    onRetry={handleRetry}
-                    onAcknowledge={handleAcknowledge}
-                />
-            ))}
+            {bannerItems.map((item) =>
+                item.entries.length > 1 && item.stack ? (
+                    <StackedWarningBanner
+                        key={`stack-${item.stack.key}`}
+                        title={item.stack.title}
+                        summary={statusManager.summarizeStack(item.entries.map((entry) => entry.id))}
+                        entries={item.entries}
+                        onAcknowledge={handleAcknowledge}
+                        onAcknowledgeAll={handleAcknowledgeAll}
+                    />
+                ) : (
+                    <StatusBanner
+                        key={item.entries[0].id}
+                        entry={item.entries[0]}
+                        onGoToSettings={handleGoToSettings}
+                        onRetry={handleRetry}
+                        onAcknowledge={handleAcknowledge}
+                    />
+                ),
+            )}
+        </div>
+    );
+}
+
+type BannerItem = {
+    stack: StatusEntry["stack"];
+    entries: StatusEntry[];
+};
+
+/**
+ * Groups entries with the same stack key into one item, placed where the first of them is.
+ */
+function makeBannerItems(entries: readonly StatusEntry[]): BannerItem[] {
+    const items: BannerItem[] = [];
+    const stackItems = new Map<string, BannerItem>();
+
+    for (const entry of entries) {
+        if (!entry.stack) {
+            items.push({ stack: null, entries: [entry] });
+            continue;
+        }
+
+        const stackItem = stackItems.get(entry.stack.key);
+        if (stackItem) {
+            stackItem.entries.push(entry);
+            continue;
+        }
+
+        const newStackItem: BannerItem = { stack: entry.stack, entries: [entry] };
+        stackItems.set(entry.stack.key, newStackItem);
+        items.push(newStackItem);
+    }
+
+    return items;
+}
+
+function makeBannerClassName(isWarning: boolean): string {
+    return resolveClassNames(
+        "px-xs gap-x-xs py-4xs text-body-lg shadow-elevation-raised flex shrink-0 items-center justify-between border-b backdrop-blur-xs",
+        {
+            "bg-warning/40 border-b-warning-subtle": isWarning,
+            "bg-danger/40 border-b-danger-subtle": !isWarning,
+        },
+    );
+}
+
+type StackedWarningBannerProps = {
+    title: string;
+    /** Made by the stack's `summarize` from the shown entries, if it has one */
+    summary: string | null;
+    entries: StatusEntry[];
+    onAcknowledge: (id: string) => void;
+    onAcknowledgeAll: (ids: string[]) => void;
+};
+
+function StackedWarningBanner(props: StackedWarningBannerProps): React.ReactNode {
+    const [isExpanded, setIsExpanded] = React.useState(false);
+    const text = props.summary ?? `${props.title} (${props.entries.length})`;
+
+    function handleToggleExpanded() {
+        setIsExpanded((previous) => !previous);
+    }
+
+    function handleAcknowledgeAllClick() {
+        props.onAcknowledgeAll(props.entries.map((entry) => entry.id));
+    }
+
+    return (
+        <div className="flex shrink-0 flex-col">
+            <div className={makeBannerClassName(true)}>
+                <div className="gap-x-2xs flex min-w-0 items-center">
+                    <span className="flex shrink-0 items-center">
+                        <StatusCategoryIcon category={StatusCategory.WARNING} />
+                    </span>
+                    <Typography as="span" size="xs" title={text} layoutClassName="min-w-0 truncate">
+                        {text}
+                    </Typography>
+                </div>
+                <div className="gap-x-2xs flex min-h-6 shrink-0 items-center">
+                    <Button
+                        size="small"
+                        variant="ghost"
+                        tone="neutral"
+                        iconOnly
+                        aria-label={isExpanded ? "Hide details" : "Show details"}
+                        title={isExpanded ? "Hide details" : "Show details"}
+                        aria-expanded={isExpanded}
+                        onClick={handleToggleExpanded}
+                    >
+                        {isExpanded ? <ExpandLess /> : <ExpandMore />}
+                    </Button>
+                    <Button
+                        size="small"
+                        variant="ghost"
+                        tone="neutral"
+                        iconOnly
+                        aria-label="Acknowledge all"
+                        title="Acknowledge all and hide"
+                        onClick={handleAcknowledgeAllClick}
+                    >
+                        <Close />
+                    </Button>
+                </div>
+            </div>
+            {isExpanded &&
+                props.entries.map((entry) => (
+                    <StackedWarningRow key={entry.id} entry={entry} onAcknowledge={props.onAcknowledge} />
+                ))}
+        </div>
+    );
+}
+
+type StackedWarningRowProps = {
+    entry: StatusEntry;
+    onAcknowledge: (id: string) => void;
+};
+
+function StackedWarningRow(props: StackedWarningRowProps): React.ReactNode {
+    function handleAcknowledgeClick() {
+        props.onAcknowledge(props.entry.id);
+    }
+
+    return (
+        <div className={resolveClassNames(makeBannerClassName(true), "pl-lg!")}>
+            <Typography as="span" size="xs" title={props.entry.message} layoutClassName="min-w-0 truncate">
+                {props.entry.message}
+            </Typography>
+            <div className="gap-x-2xs flex min-h-6 shrink-0 items-center">
+                <Button
+                    size="small"
+                    variant="ghost"
+                    tone="neutral"
+                    iconOnly
+                    aria-label="Acknowledge"
+                    title="Acknowledge and hide"
+                    onClick={handleAcknowledgeClick}
+                >
+                    <Close />
+                </Button>
+            </div>
         </div>
     );
 }
@@ -91,15 +249,7 @@ function StatusBanner(props: StatusBannerProps): React.ReactNode {
     }
 
     return (
-        <div
-            className={resolveClassNames(
-                "px-xs gap-x-xs py-4xs text-body-lg shadow-elevation-raised flex shrink-0 items-center justify-between border-b",
-                {
-                    "bg-warning border-b-warning-subtle": isWarning,
-                    "bg-danger border-b-danger-subtle": !isWarning,
-                },
-            )}
-        >
+        <div className={makeBannerClassName(isWarning)}>
             <div className="gap-x-2xs flex min-w-0 items-center">
                 <span className="flex shrink-0 items-center">
                     <StatusCategoryIcon category={props.entry.category} />
@@ -108,20 +258,8 @@ function StatusBanner(props: StatusBannerProps): React.ReactNode {
                     {props.entry.message}
                 </Typography>
             </div>
-            <div className="gap-x-2xs flex shrink-0 items-center">
-                {props.entry.category === StatusCategory.ACTION_REQUIRED && (
-                    <Button
-                        size="small"
-                        variant="ghost"
-                        tone="danger"
-                        aria-label="Go to settings"
-                        title="Go to settings"
-                        onClick={props.onGoToSettings}
-                    >
-                        <ArrowBack fontSize="inherit" />
-                        <Settings fontSize="inherit" />
-                    </Button>
-                )}
+            {/* Fits a small button, so banners have the same height with and without actions */}
+            <div className="gap-x-2xs flex min-h-6 shrink-0 items-center">
                 {props.entry.category === StatusCategory.RETRYABLE_ERROR && (
                     <>
                         {props.entry.canRetry && (
@@ -138,13 +276,13 @@ function StatusBanner(props: StatusBannerProps): React.ReactNode {
                     <Button
                         size="small"
                         variant="ghost"
-                        tone="warning"
+                        tone="neutral"
                         iconOnly
                         aria-label="Acknowledge"
-                        title="Acknowledge"
+                        title="Acknowledge and hide"
                         onClick={handleAcknowledgeClick}
                     >
-                        <Close fontSize="inherit" />
+                        <Close />
                     </Button>
                 )}
             </div>

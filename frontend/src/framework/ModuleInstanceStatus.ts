@@ -20,6 +20,27 @@ export type StatusGroupKey = readonly string[];
 
 export type StatusAdditionalInfo = Readonly<Record<string, string | number>>;
 
+/** A stacked status, as passed to `StatusStack.summarize` */
+export type StackedStatusItem = {
+    message: string;
+    additionalInfo: StatusAdditionalInfo | null;
+};
+
+/**
+ * Shows statuses of the same type in one banner, while each is still acknowledged on its own.
+ * Currently only used for warnings.
+ */
+export type StatusStack = {
+    key: string;
+    /** Shown on the stacked banner, with the number of items, when there is no `summarize` */
+    title: string;
+    /**
+     * Makes the text of the stacked banner from the items it shows - those not acknowledged yet.
+     * Put the data needed for it in each status' `additionalInfo`.
+     */
+    summarize?: (items: readonly StackedStatusItem[]) => string;
+};
+
 export type Status = {
     category: StatusCategory;
     message: string;
@@ -32,4 +53,6 @@ export type Status = {
     retry?: () => void;
     /** Details shown in the status overview, e.g. HTTP status code or endpoint */
     additionalInfo?: StatusAdditionalInfo;
+    /** Stacks this status with others of the same type in one banner. Only used for `WARNING` */
+    stack?: StatusStack;
 };

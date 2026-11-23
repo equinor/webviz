@@ -103,7 +103,7 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
 
     const vectorSelectorRef = React.useRef<HTMLInputElement>(null);
 
-    const { handlePanelAnnotationsChange } = useMakeSettingsStatusWriterMessages(selectedVectorTags);
+    const { handlePanelAnnotationsChange } = useMakeSettingsStatusWriterMessages();
 
     // Receive global parameter string and update local state if different
     useSyncSetting({

@@ -3,7 +3,7 @@ import React from "react";
 import { useModuleInstanceReactContext } from "./internal/ModuleInstanceReactContext";
 import { ModuleInstanceStatusWriter } from "./internal/ModuleInstanceStatusWriter";
 import type { SettingsContext, ViewContext } from "./ModuleContext";
-import type { Status, StatusAdditionalInfo, StatusGroupKey } from "./ModuleInstanceStatus";
+import type { Status, StatusAdditionalInfo, StatusGroupKey, StatusStack } from "./ModuleInstanceStatus";
 import type { ModuleInstanceStatusController, StatusMessage } from "./ModuleInstanceStatusController";
 import { Origin, StatusMessageType, StatusSource } from "./ModuleInstanceStatusController";
 
@@ -27,6 +27,8 @@ export type AddStatusOptions = {
     /** Used instead of the message to identify the status when acknowledged, see `Status.key` */
     key?: string;
     additionalInfo?: StatusAdditionalInfo;
+    /** Stacks the status with others of the same type in one banner, see `Status.stack` */
+    stack?: StatusStack;
 };
 
 /**

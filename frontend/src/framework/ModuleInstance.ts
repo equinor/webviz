@@ -11,6 +11,7 @@ import type { AtomStore } from "./AtomStoreMaster";
 import type { InitialSettings } from "./InitialSettings";
 import type { Dashboard } from "./internal/Dashboard";
 import { ChannelManager, ChannelManagerNotificationTopic } from "./internal/DataChannels/ChannelManager";
+import { ModuleInstanceLog } from "./internal/ModuleInstanceLog";
 import { ModuleInstanceSerializer } from "./internal/ModuleInstanceSerializer";
 import { ModuleInstanceStatusControllerInternal } from "./internal/ModuleInstanceStatusControllerInternal";
 import { ModuleInstanceStatusManager } from "./internal/ModuleInstanceStatusManager";
@@ -91,6 +92,7 @@ export class ModuleInstance<
     private _initialSettings: InitialSettings | null = null;
     private _statusController: ModuleInstanceStatusControllerInternal = new ModuleInstanceStatusControllerInternal();
     private _statusManager = new ModuleInstanceStatusManager();
+    private _log = new ModuleInstanceLog();
 
     // ChannelManager should be elevated to Dashboard level and shared among module instances in the dashboard
     private _channelManager: ChannelManager;
@@ -476,6 +478,10 @@ export class ModuleInstance<
 
     getStatusManager(): ModuleInstanceStatusManager {
         return this._statusManager;
+    }
+
+    getLog(): ModuleInstanceLog {
+        return this._log;
     }
 
     private setModuleInstanceState(moduleInstanceState: ModuleInstanceLifeCycleState): void {
