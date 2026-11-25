@@ -1,12 +1,17 @@
 import React from "react";
 
-import { ArrowBack, Close, ExpandLess, ExpandMore, Settings } from "@mui/icons-material";
+import { Close, ExpandLess, ExpandMore } from "@mui/icons-material";
 
-import { GuiState, useSetGuiState } from "@framework/GuiMessageBroker";
+import { GuiState, LeftSettingsPanelContent, useGuiValue, useSetGuiState } from "@framework/GuiMessageBroker";
 import { useDashboard } from "@framework/internal/components/DashboardContext";
+import { DashboardTopic } from "@framework/internal/Dashboard";
 import type { StatusEntry } from "@framework/internal/ModuleInstanceStatusManager";
 import { ModuleInstanceStatusManagerTopic } from "@framework/internal/ModuleInstanceStatusManager";
-import { makeDisplayedStatusEntries } from "@framework/internal/statusEntryUtils";
+import {
+    countStatusEntries,
+    makeActionRequiredText,
+    makeDisplayedStatusEntries,
+} from "@framework/internal/statusEntryUtils";
 import type { ModuleInstance } from "@framework/ModuleInstance";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import type { Workbench } from "@framework/Workbench";
@@ -16,6 +21,7 @@ import { usePublishSubscribeTopicValue } from "@lib/utils/PublishSubscribeDelega
 import { resolveClassNames } from "@lib/utils/resolveClassNames";
 
 import { StatusCategoryIcon } from "./statusCategoryIcon";
+import { Chip } from "@lib/components/Chip";
 
 type StatusBannersProps = {
     workbench: Workbench;
@@ -27,6 +33,19 @@ type StatusBannersProps = {
  */
 export function StatusBanners(props: StatusBannersProps): React.ReactNode {
     const { dashboard } = useDashboard();
+    const activeModuleInstanceId = usePublishSubscribeTopicValue(dashboard, DashboardTopic.ACTIVE_MODULE_INSTANCE_ID);
+    const isLeftSettingsPanelCollapsed = useGuiValue(
+        props.workbench.getGuiMessageBroker(),
+        GuiState.LeftSettingsPanelIsCollapsed,
+    );
+    const leftSettingsPanelContent = useGuiValue(
+        props.workbench.getGuiMessageBroker(),
+        GuiState.LeftSettingsPanelContent,
+    );
+    const setLeftSettingsPanelContent = useSetGuiState(
+        props.workbench.getGuiMessageBroker(),
+        GuiState.LeftSettingsPanelContent,
+    );
     const setLeftSettingsPanelIsCollapsed = useSetGuiState(
         props.workbench.getGuiMessageBroker(),
         GuiState.LeftSettingsPanelIsCollapsed,
@@ -39,14 +58,22 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
     const bannerEntries = makeDisplayedStatusEntries(statusEntries, isLoading).filter(function isBannerShown(entry) {
         return !entry.acknowledged;
     });
-    const bannerItems = makeBannerItems(bannerEntries);
+    const { numActionRequired } = countStatusEntries(bannerEntries);
+    const bannerItems = makeBannerItems(
+        bannerEntries.filter((entry) => entry.category !== StatusCategory.ACTION_REQUIRED),
+    );
+    const areSettingsVisible =
+        !isLeftSettingsPanelCollapsed &&
+        leftSettingsPanelContent === LeftSettingsPanelContent.ModuleSettings &&
+        activeModuleInstanceId === props.moduleInstance.getId();
 
-    if (bannerItems.length === 0) {
+    if (numActionRequired === 0 && bannerItems.length === 0) {
         return null;
     }
 
     function handleGoToSettings() {
         dashboard.setActiveModuleInstanceId(props.moduleInstance.getId());
+        setLeftSettingsPanelContent(LeftSettingsPanelContent.ModuleSettings);
         setLeftSettingsPanelIsCollapsed(false);
     }
 
@@ -66,6 +93,25 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
 
     return (
         <div className="z-overlay absolute flex max-h-[40%] w-full flex-col overflow-y-auto select-none">
+            {numActionRequired > 0 && (
+                <div className={makeBannerClassName(false)}>
+                    <div className="gap-x-2xs flex min-w-0 items-center">
+                        <span className="flex shrink-0 items-center">
+                            <StatusCategoryIcon category={StatusCategory.ACTION_REQUIRED} />
+                        </span>
+                        <Typography as="span" size="xs" layoutClassName="min-w-0 truncate">
+                            {makeActionRequiredText(numActionRequired)}
+                        </Typography>
+                    </div>
+                    <div className="gap-x-2xs flex min-h-6 shrink-0 items-center">
+                        {!areSettingsVisible && (
+                            <Button size="small" variant="outlined" tone="danger" onClick={handleGoToSettings}>
+                                Open settings
+                            </Button>
+                        )}
+                    </div>
+                </div>
+            )}
             {bannerItems.map((item) =>
                 item.entries.length > 1 && item.stack ? (
                     <StackedWarningBanner
@@ -80,7 +126,6 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
                     <StatusBanner
                         key={item.entries[0].id}
                         entry={item.entries[0]}
-                        onGoToSettings={handleGoToSettings}
                         onRetry={handleRetry}
                         onAcknowledge={handleAcknowledge}
                     />
@@ -154,7 +199,7 @@ function StackedWarningBanner(props: StackedWarningBannerProps): React.ReactNode
     }
 
     return (
-        <div className="flex shrink-0 flex-col">
+        <div className="my-4xs border-l-warning-strong flex shrink-0 flex-col border-l-4">
             <div className={makeBannerClassName(true)}>
                 <div className="gap-x-2xs flex min-w-0 items-center">
                     <span className="flex shrink-0 items-center">
@@ -169,12 +214,14 @@ function StackedWarningBanner(props: StackedWarningBannerProps): React.ReactNode
                         size="small"
                         variant="ghost"
                         tone="neutral"
-                        iconOnly
                         aria-label={isExpanded ? "Hide details" : "Show details"}
                         title={isExpanded ? "Hide details" : "Show details"}
                         aria-expanded={isExpanded}
                         onClick={handleToggleExpanded}
                     >
+                        <span className="bg-warning text-warning-subtle text-body-xs py-4xs px-2xs rounded">
+                            {props.entries.length}
+                        </span>
                         {isExpanded ? <ExpandLess /> : <ExpandMore />}
                     </Button>
                     <Button
@@ -232,7 +279,6 @@ function StackedWarningRow(props: StackedWarningRowProps): React.ReactNode {
 
 type StatusBannerProps = {
     entry: StatusEntry;
-    onGoToSettings: () => void;
     onRetry: (id: string) => void;
     onAcknowledge: (id: string) => void;
 };

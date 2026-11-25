@@ -38,13 +38,20 @@ export function makeDisplayedStatusEntries(statusEntries: readonly StatusEntry[]
     });
 }
 
+export function makeActionRequiredText(count: number): string {
+    return `${count} ${count === 1 ? "setting has" : "settings have"} invalid values`;
+}
+
 /**
  * Counts the unacknowledged entries per kind. Data errors and retryable errors both count as errors.
  */
-export function countStatusEntries(statusEntries: readonly StatusEntry[]): StatusCounts {
+export function countStatusEntries(
+    statusEntries: readonly StatusEntry[],
+    predicate?: (entry: StatusEntry) => boolean,
+): StatusCounts {
     const counts: StatusCounts = { numActionRequired: 0, numErrors: 0, numWarnings: 0 };
     for (const entry of statusEntries) {
-        if (entry.acknowledged) {
+        if (predicate && !predicate(entry)) {
             continue;
         }
         if (entry.category === StatusCategory.ACTION_REQUIRED) {

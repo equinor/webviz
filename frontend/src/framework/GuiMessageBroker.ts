@@ -16,8 +16,14 @@ export enum RightDrawerContent {
     ColorPaletteSettings = "ColorPaletteSettings",
 }
 
+export enum LeftSettingsPanelContent {
+    ModuleSettings = "ModuleSettings",
+    SyncSettings = "SyncSettings",
+}
+
 export enum GuiState {
     RightDrawerContent = "rightDrawerContent",
+    LeftSettingsPanelContent = "leftSettingsPanelContent",
     LeftSettingsPanelIsCollapsed = "leftSettingsPanelIsCollapsed",
     LeftSettingsPanelWidthInPercent = "leftSettingsPanelWidthInPercent",
     DataChannelConnectionLayerVisible = "dataChannelConnectionLayerVisible",
@@ -116,6 +122,7 @@ export type GuiEventPayloads = {
 
 type GuiStateValueTypes = {
     [GuiState.RightDrawerContent]: RightDrawerContent | undefined;
+    [GuiState.LeftSettingsPanelContent]: LeftSettingsPanelContent;
     [GuiState.LeftSettingsPanelIsCollapsed]: boolean;
     [GuiState.LeftSettingsPanelWidthInPercent]: number;
     [GuiState.DataChannelConnectionLayerVisible]: boolean;
@@ -150,6 +157,7 @@ type GuiStateValueTypes = {
 
 const defaultStates: Map<GuiState, any> = new Map();
 defaultStates.set(GuiState.RightDrawerContent, undefined);
+defaultStates.set(GuiState.LeftSettingsPanelContent, LeftSettingsPanelContent.ModuleSettings);
 defaultStates.set(GuiState.LeftSettingsPanelIsCollapsed, false);
 defaultStates.set(GuiState.LeftSettingsPanelWidthInPercent, 30);
 defaultStates.set(GuiState.DataChannelConnectionLayerVisible, false);
