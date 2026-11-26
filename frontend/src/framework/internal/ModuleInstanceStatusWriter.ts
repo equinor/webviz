@@ -6,7 +6,7 @@ import type { AddStatusOptions, StatusWriter } from "@framework/StatusWriter";
 
 import type { ModuleInstanceStatusManager } from "./ModuleInstanceStatusManager";
 
-type StatusManagerForWriters = Pick<ModuleInstanceStatusManager, "setGroup" | "clearGroup" | "setLoading">;
+type StatusManagerForWriters = Pick<ModuleInstanceStatusManager, "setGroup" | "clearGroup">;
 
 /**
  * Collects the statuses of one contributor and publishes them as its group in the status manager.
@@ -78,8 +78,7 @@ export class ModuleInstanceStatusWriter implements StatusWriter {
             this._statusManager.clearGroup(this._publishedGroupKey);
         }
 
-        this._statusManager.setGroup(this._groupKey, this._statuses);
-        this._statusManager.setLoading(this._groupKey, this._isLoading);
+        this._statusManager.setGroup(this._groupKey, this._statuses, this._isLoading);
         this._publishedGroupKey = this._groupKey;
     }
 

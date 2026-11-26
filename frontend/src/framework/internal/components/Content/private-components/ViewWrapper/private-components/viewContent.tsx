@@ -28,6 +28,7 @@ import { StatusBanners } from "./statusBanners";
 type ViewContentProps = {
     moduleInstance: ModuleInstance<any, any>;
     workbench: Workbench;
+    warningStatusIconRef: React.RefObject<HTMLSpanElement>;
 };
 
 export const ViewContent = React.memo((props: ViewContentProps) => {
@@ -153,7 +154,11 @@ export const ViewContent = React.memo((props: ViewContentProps) => {
     return (
         <ErrorBoundary moduleInstance={props.moduleInstance}>
             <div className="relative h-full w-full">
-                <StatusBanners workbench={props.workbench} moduleInstance={props.moduleInstance} />
+                <StatusBanners
+                    workbench={props.workbench}
+                    moduleInstance={props.moduleInstance}
+                    warningStatusIconRef={props.warningStatusIconRef}
+                />
                 <div className="px-2xs py-2xs h-full w-full">
                     <DebugProfiler
                         id={`${props.moduleInstance.getId()}-view`}

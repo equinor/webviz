@@ -22,6 +22,7 @@ import {
     Refresh,
     Save,
     SaveAs,
+    Settings,
 } from "@mui/icons-material";
 
 import { FmuLogo } from "@assets/FmuLogo";
@@ -94,6 +95,7 @@ export function TopBar(props: TopBarProps): React.ReactNode {
                     )}
                     <Separator orientation="vertical" />
                     <DisplayOptions workbench={props.workbench} />
+                    <GlobalSettingsMenu />
                     <Separator orientation="vertical" />
                     <FullscreenToggleButton />
                     <Separator orientation="vertical" />
@@ -249,6 +251,50 @@ function DisplayOptions(props: DisplayOptionsProps): React.ReactNode {
                 </MenuCompositions.Default>
             </div>
         </>
+    );
+}
+
+function GlobalSettingsMenu(): React.ReactNode {
+    const { settings, setColorScheme, setDensity, setShowStatusBanners } = useUserSettings();
+
+    function handleMenuAction(actionId: string) {
+        if (actionId === "dark-mode") {
+            setColorScheme(settings.colorScheme === "dark" ? "light" : "dark");
+        } else if (actionId === "dense-mode") {
+            setDensity(settings.density === "comfortable" ? "spacious" : "comfortable");
+        } else if (actionId === "status-banners") {
+            setShowStatusBanners(!settings.showStatusBanners);
+        }
+    }
+
+    const menuItems: MenuItem[] = [
+        {
+            id: "dark-mode",
+            label: "Dark mode",
+            icon: <DarkMode />,
+            checked: settings.colorScheme === "dark",
+        },
+        {
+            id: "dense-mode",
+            label: "Dense mode",
+            icon: <DensitySmall />,
+            checked: settings.density === "comfortable",
+        },
+        { type: "divider" },
+        {
+            id: "status-banners",
+            label: "Show status banners",
+            description: "Applies to all modules",
+            checked: settings.showStatusBanners,
+        },
+    ];
+
+    return (
+        <MenuCompositions.Default onActionClicked={handleMenuAction} items={menuItems}>
+            <Button variant="ghost" tone="accent" iconOnly aria-label="Global settings" title="Global settings">
+                <Settings fontSize="small" />
+            </Button>
+        </MenuCompositions.Default>
     );
 }
 

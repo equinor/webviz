@@ -9,9 +9,9 @@ import { PublishSubscribeDelegate, type PublishSubscribe } from "@lib/utils/Publ
  * Actions go through the manager by ID, which always uses the latest reported callbacks.
  */
 export type StatusEntry = {
-    /** Unique per entry: group key and identity */
+    /** Unique per entry: group key, identity and occurrence */
     id: string;
-    /** Used for acknowledgement: category, and the status' key or message. Equal statuses from several groups share it */
+    /** Category, key, message and details. Equal statuses share it */
     identity: string;
     groupKey: StatusGroupKey;
     category: StatusCategory;
@@ -20,7 +20,6 @@ export type StatusEntry = {
     canRetry: boolean;
     /** Only set for warnings. Without `summarize`, which is used through the manager */
     stack: Omit<StatusStack, "summarize"> | null;
-    acknowledged: boolean;
 };
 
 export enum ModuleInstanceStatusManagerTopic {
@@ -33,12 +32,7 @@ export type ModuleInstanceStatusManagerTopicPayloads = {
     [ModuleInstanceStatusManagerTopic.LOADING]: boolean;
 };
 
-const ACKNOWLEDGEABLE_CATEGORIES: ReadonlySet<StatusCategory> = new Set([
-    StatusCategory.WARNING,
-    StatusCategory.RETRYABLE_ERROR,
-]);
-
-type StoredStatus = Omit<StatusEntry, "acknowledged"> & {
+type StoredStatus = StatusEntry & {
     retry: (() => void) | null;
     summarizeStack: StatusStack["summarize"] | null;
 };
@@ -47,16 +41,12 @@ type StoredStatus = Omit<StatusEntry, "acknowledged"> & {
  * Holds the current status of one module instance: the statuses reported by its contributors, grouped by
  * group key, and whether any contributor is loading. Status is the state of what the view shows right now - it is
  * not logged.
- *
- * Acknowledgements are kept for the lifetime of the module instance, so an acknowledged status stays
- * acknowledged when it is reported again - also by another contributor, or after a remount.
  */
 export class ModuleInstanceStatusManager implements PublishSubscribe<ModuleInstanceStatusManagerTopicPayloads> {
     private readonly _publishSubscribeDelegate =
         new PublishSubscribeDelegate<ModuleInstanceStatusManagerTopicPayloads>();
     private readonly _groups = new Map<string, StoredStatus[]>();
     private readonly _loadingGroups = new Set<string>();
-    private readonly _acknowledgedIdentities = new Set<string>();
     private _statusEntries: readonly StatusEntry[] = [];
     private _isLoading = false;
 
@@ -86,64 +76,64 @@ export class ModuleInstanceStatusManager implements PublishSubscribe<ModuleInsta
         return this._isLoading;
     }
 
-    /**
-     * Replaces all statuses of a group. An empty list removes the group's statuses, but not its loading state.
-     */
-    setGroup(groupKey: StatusGroupKey, statuses: readonly Status[]): void {
+    /** Publishes a contributor's current statuses and loading state. */
+    setGroup(groupKey: StatusGroupKey, statuses: readonly Status[], isLoading: boolean): void {
         const serializedGroupKey = JSON.stringify(groupKey);
-
-        if (statuses.length === 0) {
-            this._groups.delete(serializedGroupKey);
-        } else {
-            this._groups.set(serializedGroupKey, makeStoredStatuses(groupKey, statuses));
-        }
-
-        this.publishStatusEntriesIfChanged();
-    }
-
-    /**
-     * Removes all statuses and the loading state of a group, e.g. when its contributor unmounts.
-     */
-    clearGroup(groupKey: StatusGroupKey): void {
-        this.setGroup(groupKey, []);
-        this.setLoading(groupKey, false);
-    }
-
-    /**
-     * Sets the loading state of a group. The module instance is loading while any group is loading.
-     */
-    setLoading(groupKey: StatusGroupKey, isLoading: boolean): void {
-        const serializedGroupKey = JSON.stringify(groupKey);
+        this._groups.set(serializedGroupKey, makeStoredStatuses(groupKey, statuses));
         if (isLoading) {
             this._loadingGroups.add(serializedGroupKey);
         } else {
             this._loadingGroups.delete(serializedGroupKey);
         }
+        this.publishGroupChanges();
+    }
 
+    /** Removes a contributor and its current status and loading state. */
+    clearGroup(groupKey: StatusGroupKey): void {
+        const serializedGroupKey = JSON.stringify(groupKey);
+        this._groups.delete(serializedGroupKey);
+        this._loadingGroups.delete(serializedGroupKey);
+        this.publishGroupChanges();
+    }
+
+    private publishGroupChanges(): void {
         const isAnyGroupLoading = this._loadingGroups.size > 0;
-        if (this._isLoading === isAnyGroupLoading) {
-            return;
-        }
+        const loadingChanged = this._isLoading !== isAnyGroupLoading;
         this._isLoading = isAnyGroupLoading;
-        this._publishSubscribeDelegate.notifySubscribers(ModuleInstanceStatusManagerTopic.LOADING);
+
+        this.publishStatusEntriesIfChanged();
+        if (loadingChanged) {
+            this._publishSubscribeDelegate.notifySubscribers(ModuleInstanceStatusManagerTopic.LOADING);
+        }
     }
 
-    /**
-     * Acknowledges (or dismisses) a status, and all equal statuses from other groups.
-     * Only warnings and retryable errors can be acknowledged.
-     */
-    acknowledge(id: string): void {
+    /** Retries all active requests represented by the displayed status. */
+    retry(id: string): void {
         const status = this.findStoredStatus(id);
-        if (!status || !ACKNOWLEDGEABLE_CATEGORIES.has(status.category)) {
+        if (!status) {
             return;
         }
 
-        this._acknowledgedIdentities.add(status.identity);
-        this.publishStatusEntriesIfChanged();
+        this.retryMatching(status.identity);
     }
 
-    retry(id: string): void {
-        this.findStoredStatus(id)?.retry?.();
+    /** Retries every active request with a retry callback. */
+    retryAll(): void {
+        this.retryMatching(null);
+    }
+
+    private retryMatching(identity: string | null): void {
+        const callbacks: (() => void)[] = [];
+        for (const statuses of this._groups.values()) {
+            for (const status of statuses) {
+                if (status.retry && (identity === null || status.identity === identity)) {
+                    callbacks.push(status.retry);
+                }
+            }
+        }
+        for (const callback of callbacks) {
+            callback();
+        }
     }
 
     /**
@@ -151,9 +141,19 @@ export class ModuleInstanceStatusManager implements PublishSubscribe<ModuleInsta
      * their stack. Returns null if their stack has no `summarize`.
      */
     summarizeStack(ids: readonly string[]): string | null {
-        const statuses = ids
-            .map((id) => this.findStoredStatus(id))
-            .filter((status): status is StoredStatus => status !== undefined);
+        const requestedIds = new Set(ids);
+        const statusesById = new Map<string, StoredStatus>();
+        for (const groupStatuses of this._groups.values()) {
+            for (const status of groupStatuses) {
+                if (requestedIds.has(status.id)) {
+                    statusesById.set(status.id, status);
+                }
+            }
+        }
+        const statuses = ids.flatMap((id) => {
+            const status = statusesById.get(id);
+            return status ? [status] : [];
+        });
         const summarize = statuses.find((status) => status.summarizeStack)?.summarizeStack;
         if (!summarize) {
             return null;
@@ -187,7 +187,6 @@ export class ModuleInstanceStatusManager implements PublishSubscribe<ModuleInsta
                     additionalInfo: status.additionalInfo,
                     canRetry: status.canRetry,
                     stack: status.stack,
-                    acknowledged: this._acknowledgedIdentities.has(status.identity),
                 });
             }
         }
@@ -202,18 +201,23 @@ export class ModuleInstanceStatusManager implements PublishSubscribe<ModuleInsta
 }
 
 function makeStoredStatuses(groupKey: StatusGroupKey, statuses: readonly Status[]): StoredStatus[] {
-    const storedStatuses = new Map<string, StoredStatus>();
+    const storedStatuses: StoredStatus[] = [];
+    const occurrences = new Map<string, number>();
 
     for (const status of statuses) {
-        const identity = JSON.stringify([status.category, status.key ?? status.message]);
-        const id = JSON.stringify([groupKey, identity]);
-        if (storedStatuses.has(id)) {
-            continue;
-        }
+        const details = status.additionalInfo
+            ? Object.entries(status.additionalInfo).sort(([left], [right]) =>
+                  left < right ? -1 : left > right ? 1 : 0,
+              )
+            : null;
+        const identity = JSON.stringify([status.category, status.key ?? null, status.message, details]);
+        const occurrence = occurrences.get(identity) ?? 0;
+        occurrences.set(identity, occurrence + 1);
+        const id = JSON.stringify([groupKey, identity, occurrence]);
 
         const retry = status.category === StatusCategory.RETRYABLE_ERROR ? (status.retry ?? null) : null;
         const stack = status.category === StatusCategory.WARNING ? (status.stack ?? null) : null;
-        storedStatuses.set(id, {
+        storedStatuses.push({
             id,
             identity,
             groupKey: [...groupKey],
@@ -227,5 +231,5 @@ function makeStoredStatuses(groupKey: StatusGroupKey, statuses: readonly Status[
         });
     }
 
-    return Array.from(storedStatuses.values());
+    return storedStatuses;
 }

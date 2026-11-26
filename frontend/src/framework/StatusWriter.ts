@@ -9,10 +9,10 @@ import { Origin, StatusMessageType, StatusSource } from "./ModuleInstanceStatusC
 
 export type StatusWriterOptions = {
     /**
-     * Identifies this writer's statuses. Defaults to a key generated per hook instance.
-     * Set it to keep the same group across remounts. Writers sharing a group key replace each other's statuses.
+     * Stable across dashboard reloads and unique within the module instance.
+     * Writers sharing a group key replace each other's statuses.
      */
-    groupKey?: StatusGroupKey;
+    groupKey: StatusGroupKey;
     /**
      * Whether the statuses are reset on every render. Defaults to `true`: statuses added during a render are
      * published after it, as the current status of what was rendered.
@@ -24,10 +24,10 @@ export type StatusWriterOptions = {
 };
 
 export type AddStatusOptions = {
-    /** Used instead of the message to identify the status when acknowledged, see `Status.key` */
+    /** Contributes to the status identity, see `Status.key` */
     key?: string;
     additionalInfo?: StatusAdditionalInfo;
-    /** Stacks the status with others of the same type in one banner, see `Status.stack` */
+    /** Stacks the status with others of the same type in the status overview, see `Status.stack` */
     stack?: StatusStack;
 };
 
@@ -38,7 +38,7 @@ export interface StatusWriter {
     addError(message: string, options?: AddStatusOptions): void;
     addWarning(message: string, options?: AddStatusOptions): void;
     flagActionRequired(message: string, options?: AddStatusOptions): void;
-    /** Without `retry`, the error can only be dismissed */
+    /** Without `retry`, the error has no retry action */
     addRetryableError(message: string, retry?: () => void, options?: AddStatusOptions): void;
     /** Replaces all statuses of this writer */
     set(statuses: readonly Status[]): void;
@@ -52,11 +52,10 @@ export interface StatusWriter {
  * Each call is a separate contributor, so nested components don't replace each other's statuses.
  * Its statuses are removed when the component unmounts.
  */
-export function useStatusWriter(options?: StatusWriterOptions): StatusWriter {
+export function useStatusWriter(options: StatusWriterOptions): StatusWriter {
     const statusManager = useModuleInstanceReactContext().getStatusManager();
-    const generatedId = React.useId();
-    const groupKey = options?.groupKey ?? [generatedId];
-    const resetOnRender = options?.resetOnRender ?? true;
+    const groupKey = options.groupKey;
+    const resetOnRender = options.resetOnRender ?? true;
 
     const [statusWriter] = React.useState(() => new ModuleInstanceStatusWriter(statusManager, groupKey, resetOnRender));
     statusWriter.beginRender(groupKey, resetOnRender);

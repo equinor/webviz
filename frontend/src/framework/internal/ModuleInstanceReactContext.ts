@@ -14,7 +14,7 @@ import type { ModuleInstanceStatusManager } from "./ModuleInstanceStatusManager"
  * components (and everything rendered within them) get no further access to the module instance.
  */
 export type ModuleInstanceReactContextValue = {
-    getStatusManager(): Pick<ModuleInstanceStatusManager, "setGroup" | "clearGroup" | "setLoading">;
+    getStatusManager(): Pick<ModuleInstanceStatusManager, "setGroup" | "clearGroup">;
     getLog(): ModuleLogger;
     getChannelManager(): ChannelManager;
     getUniDirectionalSettingsToViewInterface(): UniDirectionalModuleComponentsInterface<InterfaceBaseType>;

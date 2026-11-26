@@ -30,7 +30,9 @@ function summarizeMissingVectors(items: readonly StackedStatusItem[]): string {
     for (const item of items) {
         const ensembleName = String(item.additionalInfo?.ensemble ?? "");
         const vectorName = String(item.additionalInfo?.vector ?? "");
-        vectorNamesPerEnsemble.set(ensembleName, [...(vectorNamesPerEnsemble.get(ensembleName) ?? []), vectorName]);
+        const vectorNames = vectorNamesPerEnsemble.get(ensembleName) ?? [];
+        vectorNames.push(vectorName);
+        vectorNamesPerEnsemble.set(ensembleName, vectorNames);
     }
 
     return Array.from(vectorNamesPerEnsemble.entries())
@@ -51,8 +53,8 @@ function summarizeMissingVectors(items: readonly StackedStatusItem[]): string {
 export function useMakeSettingsStatusWriterMessages(): {
     handlePanelAnnotationsChange: (annotations: FieldAnnotations) => void;
 } {
-    const statusWriter = useStatusWriter();
-    const annotationsStatusWriter = useStatusWriter({ resetOnRender: false });
+    const statusWriter = useStatusWriter({ groupKey: ["settings", "data"] });
+    const annotationsStatusWriter = useStatusWriter({ groupKey: ["settings", "annotations"], resetOnRender: false });
     const vectorListQueries = useAtomValue(vectorListQueriesAtom);
     const ensembleSet = useAtomValue(EnsembleSetAtom);
     const ensembleVectorListsHelper = useAtomValue(ensembleVectorListsHelperAtom);
@@ -93,7 +95,6 @@ export function useMakeSettingsStatusWriterMessages(): {
             if (ensembleVectorListsHelper.isVectorInEnsemble(ensembleIdent, vectorName)) {
                 continue;
             }
-            // One warning per vector and ensemble, so each can be acknowledged on its own
             statusWriter.addWarning(`Vector ${vectorName} does not exist in ensemble ${ensembleDisplayName}`, {
                 stack: MISSING_VECTORS_STACK,
                 additionalInfo: { vector: vectorName, ensemble: ensembleDisplayName },
