@@ -92,7 +92,7 @@ async def _wait_for_primary_ready_async(primary_backend_url: str, shutdown_event
             )
             response.raise_for_status()
             if not shutdown_event.is_set():
-                _logger.info(f"Primary backend is ready")
+                _logger.info("Primary backend is ready")
                 return True
         except httpx.HTTPError as exc:
             _logger.warning(f"Waiting for primary backend to become ready ({attempt=}): {repr(exc)}")
