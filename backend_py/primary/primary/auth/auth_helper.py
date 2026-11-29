@@ -183,11 +183,11 @@ class AuthHelper:
             LOGGER.error("Failed to build initial user auth info from sign-in result")
             return _make_html_err_resp("Could not get user details to complete sign-in. Please try again.", 500)
 
-        # Check that a SUMO access token was acquired, and report an error if not.
-        # No point in having a logged in user, but without SUMO access.
+        # Check that a Sumo access token was acquired, and report an error if not.
+        # No point in having a logged in user, but without Sumo access.
         if not new_user_auth_info.access_tokens.get("sumo"):
-            LOGGER.error("Failed to acquire SUMO access token")
-            return _make_html_err_resp("Sign-in verified, but could not get SUMO access token. Please try again.", 500)
+            LOGGER.error("Failed to acquire Sumo access token")
+            return _make_html_err_resp("Sign-in verified, but could not get Sumo access token. Please try again.", 500)
 
         # Rotate the session ID after authentication to prevent a known pre-login ID from becoming authenticated.
         # SessionMiddleware sends the new ID in the response cookie.
