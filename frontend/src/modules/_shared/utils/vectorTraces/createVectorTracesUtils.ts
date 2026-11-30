@@ -184,10 +184,12 @@ export function createHistoricalVectorTrace({
     name: name,
     legendRank,
 }: CreateHistoricalVectorTraceOptions): Partial<TimeSeriesPlotData> {
+    const traceName = name ? name : "History";
     const hoverText = name ? `History: ${name}` : "History";
     return {
         ...makeTimeSeriesLine(type, { shape: lineShape, color: color, width: lineWidth }),
         mode: "lines",
+        name: traceName,
         x: vectorHistoricalData.timestampsUtcMs,
         y: vectorHistoricalData.values,
         hovertext: hoverText,
