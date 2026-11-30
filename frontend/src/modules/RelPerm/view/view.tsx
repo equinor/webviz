@@ -1,5 +1,7 @@
 import React from "react";
 
+import { useAtomValue } from "jotai";
+
 import type { ModuleViewProps } from "@framework/Module";
 import { useViewStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
@@ -12,6 +14,7 @@ import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/prop
 
 import type { Interfaces } from "../interfaces";
 
+import { relPermRealizationDataQueriesAtom } from "./atoms/queryAtoms";
 import { makeRelPermPlotTitle } from "./utils/createTitle";
 import { RelPermPlotBuilder } from "./utils/RelPermPlotBuilder";
 
@@ -29,7 +32,7 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
     const curveType = viewContext.useSettingsToViewInterfaceValue("curveType");
     const visualizationSettings = viewContext.useSettingsToViewInterfaceValue("visualizationSettings");
     const highlightedRealization = viewContext.useSettingsToViewInterfaceValue("highlightedRealization");
-    const relPermDataAccessorStatus = viewContext.useSettingsToViewInterfaceValue("relPermDataAccessorStatus");
+    const relPermDataAccessorStatus = useAtomValue(relPermRealizationDataQueriesAtom);
     const propagatedErrorMessages = propagateAllApiErrorsToStatusWriter(relPermDataAccessorStatus.errors, statusWriter);
     const propagatedErrorMessage = propagatedErrorMessages[0] ?? null;
 

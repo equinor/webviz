@@ -35,7 +35,6 @@ import {
     showIndividualRealizationsAtom,
     showStatisticalFanAtom,
     showStatisticalLinesAtom,
-    validRealizationNumbersAtom,
 } from "./atoms/baseAtoms";
 import {
     availableCurveNamesAtom,
@@ -97,7 +96,6 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
 
     const selectedEnsembleIdents = useAtomValue(selectedEnsembleIdentsAtom).value;
     const setSelectedEnsembleIdents = useSetAtom(selectedEnsembleIdentsAtom);
-    const setValidRealizationNumbers = useSetAtom(validRealizationNumbersAtom);
 
     const [selectedCurveType, setSelectedCurveType] = useAtom(selectedCurveTypeAtom);
     const [showIndividualRealizations, setShowIndividualRealizations] = useAtom(showIndividualRealizationsAtom);
@@ -135,20 +133,6 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
     const availableSatnums = useAtomValue(availableSatnumsAtom);
     const selectedSatnums = useAtomValue(selectedSatnumsAtom).value;
     const setSelectedSatnums = useSetAtom(selectedSatnumsAtom);
-
-    const validRealizations = React.useMemo(() => {
-        const realizationSet = new Set<number>();
-        for (const ensembleIdent of selectedEnsembleIdents) {
-            for (const realization of filterEnsembleRealizationsFunc(ensembleIdent)) {
-                realizationSet.add(realization);
-            }
-        }
-        return Array.from(realizationSet).sort((a, b) => a - b);
-    }, [filterEnsembleRealizationsFunc, selectedEnsembleIdents]);
-
-    React.useEffect(() => {
-        setValidRealizationNumbers(validRealizations);
-    }, [setValidRealizationNumbers, validRealizations]);
 
     function handleEnsembleSelectionChange(ensembleIdents: RegularEnsembleIdent[]) {
         setSelectedEnsembleIdents(ensembleIdents);
