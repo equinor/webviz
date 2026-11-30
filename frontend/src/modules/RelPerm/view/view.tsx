@@ -28,6 +28,7 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
     const satnums = viewContext.useSettingsToViewInterfaceValue("satnums");
     const curveType = viewContext.useSettingsToViewInterfaceValue("curveType");
     const visualizationSettings = viewContext.useSettingsToViewInterfaceValue("visualizationSettings");
+    const highlightedRealization = viewContext.useSettingsToViewInterfaceValue("highlightedRealization");
     const relPermDataAccessorStatus = viewContext.useSettingsToViewInterfaceValue("relPermDataAccessorStatus");
     const propagatedErrorMessages = propagateAllApiErrorsToStatusWriter(relPermDataAccessorStatus.errors, statusWriter);
     const propagatedErrorMessage = propagatedErrorMessages[0] ?? null;
@@ -99,11 +100,17 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
                       shownLegendColorByValues,
                   )
                 : []),
-            ...(visualizationSettings.showIndividualRealizations
+            // A highlighted realization is shown even when the individual realizations are hidden
+            ...(visualizationSettings.showIndividualRealizations || highlightedRealization !== null
                 ? plotBuilder.makeIndividualRealizationTraces(
                       visualizationSettings.colorBy,
                       visualizationSettings.groupBy,
                       shownLegendColorByValues,
+                      highlightedRealization,
+                      !visualizationSettings.showIndividualRealizations,
+                      // Only while highlighting - otherwise the individual realizations keep their regular color
+                      highlightedRealization !== null &&
+                          (visualizationSettings.showStatisticalLines || visualizationSettings.showStatisticalFan),
                   )
                 : []),
         ];
