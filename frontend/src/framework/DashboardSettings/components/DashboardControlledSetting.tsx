@@ -2,6 +2,7 @@ import React from "react";
 
 import type { SettingAnnotation } from "@lib/components/Setting";
 import { useSettingReportFieldAnnotations, useSettingReportFieldStatus } from "@lib/components/Setting";
+import { resolveClassNames } from "@lib/utils/resolveClassNames";
 
 import type { DashboardSettingDefinition } from "../DashboardSettingDefinition";
 
@@ -16,6 +17,9 @@ export type DashboardControlledSettingProps<TValue> = {
     isValueValidHere: boolean;
     // Whether the setting is currently controlled by the dashboard setting
     isControlled: boolean;
+    // Whether the setting is disabled (e.g. not applicable in the current mode) - the dashboard value is still shown,
+    // muted, but an invalid value is not reported
+    isDisabled?: boolean;
     // The dashboard setting controlling the value - provides the default representation of it
     controlledBy: DashboardSettingDefinition<TValue, any>;
     // Opt-out of the dashboard setting's value representation
@@ -32,15 +36,16 @@ export type DashboardControlledSettingProps<TValue> = {
  */
 export function DashboardControlledSetting<TValue>(props: DashboardControlledSettingProps<TValue>): React.ReactNode {
     const isInvalidDashboardValue = props.isControlled && !props.isValueValidHere;
+    const shouldReportInvalidDashboardValue = isInvalidDashboardValue && !props.isDisabled;
 
     const annotations = React.useMemo<SettingAnnotation[] | null>(
         () =>
-            isInvalidDashboardValue
+            shouldReportInvalidDashboardValue
                 ? [{ type: "error", message: `Dashboard setting value for "${props.label}" is not valid here` }]
                 : null,
-        [isInvalidDashboardValue, props.label],
+        [shouldReportInvalidDashboardValue, props.label],
     );
-    const fieldStatus = isInvalidDashboardValue
+    const fieldStatus = shouldReportInvalidDashboardValue
         ? { hasInvalidValue: true, hasError: false, hasWarning: false, hasInfo: false }
         : null;
 
@@ -66,11 +71,19 @@ export function DashboardControlledSetting<TValue>(props: DashboardControlledSet
         }
 
         if (!props.isValueValidHere) {
-            return <i className="text-warning-subtle text-body-sm">Dashboard value not valid here</i>;
+            return (
+                <i
+                    className={resolveClassNames("text-warning-subtle text-body-sm", {
+                        "opacity-50": props.isDisabled,
+                    })}
+                >
+                    Dashboard value not valid here
+                </i>
+            );
         }
 
         return (
-            <span className="text-body-sm">
+            <span className={resolveClassNames("text-body-sm", { "opacity-50": props.isDisabled })}>
                 {props.valueRepresentation
                     ? props.valueRepresentation(props.value)
                     : props.controlledBy.valueRepresentation(props.value)}
