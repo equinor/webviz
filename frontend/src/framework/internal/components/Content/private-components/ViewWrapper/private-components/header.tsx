@@ -1,18 +1,6 @@
 import React from "react";
 
-import {
-    Block,
-    Close,
-    CloseFullscreen,
-    Error,
-    History,
-    Input,
-    Link,
-    MoreVert,
-    OpenInFull,
-    Output,
-    Warning,
-} from "@mui/icons-material";
+import { Close, CloseFullscreen, History, Input, Link, MoreVert, OpenInFull, Output } from "@mui/icons-material";
 
 import { GuiEvent, GuiState, RightDrawerContent, useGuiValue, useSetGuiState } from "@framework/GuiMessageBroker";
 import { useDashboard } from "@framework/internal/components/DashboardContext";
@@ -23,7 +11,11 @@ import {
 import { ChannelManagerNotificationTopic } from "@framework/internal/DataChannels/ChannelManager";
 import type { StatusEntry } from "@framework/internal/ModuleInstanceStatusManager";
 import { ModuleInstanceStatusManagerTopic } from "@framework/internal/ModuleInstanceStatusManager";
-import { countStatusEntries, makeDisplayedStatusEntries } from "@framework/internal/statusEntryUtils";
+import {
+    countStatusEntries,
+    makeDisplayedStatusEntries,
+    type StatusCounts,
+} from "@framework/internal/statusEntryUtils";
 import { PrivateWorkbenchSessionTopic } from "@framework/internal/WorkbenchSession/PrivateWorkbenchSession";
 import type { ModuleInstance } from "@framework/ModuleInstance";
 import { ModuleInstanceTopic, useModuleInstanceTopicValue } from "@framework/ModuleInstance";
@@ -42,8 +34,8 @@ import { useElementSize } from "@lib/hooks/useElementSize";
 import { usePublishSubscribeTopicValue } from "@lib/utils/PublishSubscribeDelegate";
 import { resolveClassNames } from "@lib/utils/resolveClassNames";
 
+import { StatusCategoryIcon } from "./statusCategoryIcon";
 import { StatusOverview } from "./statusOverview";
-import { useModuleSettingsNavigation } from "./useModuleSettingsNavigation";
 
 export type HeaderProps = {
     workbench: Workbench;
@@ -51,7 +43,7 @@ export type HeaderProps = {
     isMinimized?: boolean;
     moduleInstance: ModuleInstance<any, any>;
     isDragged: boolean;
-    warningStatusIconRef?: React.RefObject<HTMLSpanElement>;
+    statusIconRef?: React.RefObject<HTMLSpanElement>;
     onPointerDown?: (event: React.PointerEvent<HTMLDivElement>) => void;
 };
 
@@ -139,8 +131,8 @@ export const Header: React.FC<HeaderProps> = (props) => {
     }
 
     const displayedStatusEntries = makeDisplayedStatusEntries(statusEntries, isLoading);
-    const { numErrors, numWarnings, numActionRequired } = countStatusEntries(displayedStatusEntries);
-    const hasErrors = numErrors > 0;
+    const statusCounts = countStatusEntries(displayedStatusEntries);
+    const hasErrors = statusCounts.numActionRequired + statusCounts.numErrors + statusCounts.numRequestFailures > 0;
     const hasWarnings = displayedStatusEntries.some((entry) => entry.category === StatusCategory.WARNING);
 
     const sharedActionProps: HeaderActionsProps = {
@@ -156,9 +148,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
     const compactActionProps: CompactHeaderActionsProps = {
         ...sharedActionProps,
         isLoading,
-        numErrors,
-        numWarnings,
-        numActionRequired,
+        statusCounts,
         hasDataReceiver: receivers.length > 0,
         onEditConnections: editConnections,
     };
@@ -166,7 +156,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
     return (
         <div
             ref={headerRef}
-            data-warning-status-layer
+            data-status-layer
             className={resolveClassNames(
                 "px-xs gap-4xs bg-neutral shadow-elevation-raised py-4xs text-body-lg border-neutral-subtle relative flex touch-none items-center border select-none",
                 {
@@ -192,7 +182,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
                 moduleInstance={props.moduleInstance}
                 isMinimized={props.isMinimized}
                 isCompact={isCompact}
-                warningStatusIconRef={props.warningStatusIconRef}
+                statusIconRef={props.statusIconRef}
             />
 
             {!isCompact ? (
@@ -295,30 +285,27 @@ function DefaultHeaderActions(props: HeaderActionsProps): React.ReactNode {
 }
 
 type MenuBadgeProps = {
-    numErrors: number;
-    numWarnings: number;
-    numActionRequired: number;
+    statusCounts: StatusCounts;
     numSyncedSettings: number;
     children: React.ReactNode;
 };
 
 function MenuBadge(props: MenuBadgeProps): React.ReactNode {
-    const hasErrors = props.numErrors > 0;
-    const hasActionRequired = props.numActionRequired > 0;
-    const hasWarnings = props.numWarnings > 0;
+    const { numActionRequired, numRequestFailures, numErrors, numWarnings } = props.statusCounts;
+    const numErrorsAndActionRequired = numActionRequired + numRequestFailures + numErrors;
     const hasSyncedSettings = props.numSyncedSettings > 0;
 
-    if (hasErrors || hasActionRequired) {
+    if (numErrorsAndActionRequired > 0) {
         return (
-            <Badge badgeContent={props.numErrors + props.numActionRequired} tone="danger">
+            <Badge badgeContent={numErrorsAndActionRequired} tone="danger">
                 {props.children}
             </Badge>
         );
     }
 
-    if (hasWarnings) {
+    if (numWarnings > 0) {
         return (
-            <Badge badgeContent={props.numWarnings} tone="warning">
+            <Badge badgeContent={numWarnings} tone="warning">
                 {props.children}
             </Badge>
         );
@@ -335,42 +322,40 @@ function MenuBadge(props: MenuBadgeProps): React.ReactNode {
     return props.children;
 }
 
-function makeStatusIcon(numErrors: number, numWarnings: number, numActionRequired: number): React.ReactNode {
-    if (numActionRequired > 0) {
-        return (
-            <span className="relative flex size-[1em] items-center justify-center">
-                <Block fontSize="inherit" color="error" />
-            </span>
-        );
+function makeStatusIcon(statusCounts: StatusCounts): React.ReactNode {
+    // Most severe first, overlapping the next one
+    const categories: StatusCategory[] = [];
+    if (statusCounts.numRequestFailures > 0) {
+        categories.push(StatusCategory.RETRYABLE_ERROR);
     }
-
-    if (numErrors > 0) {
-        return (
-            <span className="relative flex size-[1em] items-center justify-center">
-                <Error fontSize="inherit" color="error" />
-                {numWarnings > 0 && (
-                    <Warning
-                        fontSize="inherit"
-                        color="warning"
-                        className="absolute -right-[4px] -bottom-[4px] text-[0.65em]!"
-                    />
-                )}
-            </span>
-        );
+    if (statusCounts.numErrors > 0) {
+        categories.push(StatusCategory.DATA_ERROR);
+    }
+    if (statusCounts.numWarnings > 0) {
+        categories.push(StatusCategory.WARNING);
     }
 
     return (
-        <span className="relative flex size-[1em] items-center justify-center">
-            <Warning fontSize="inherit" color="warning" />
+        <span className="relative flex items-center justify-center">
+            {categories.map((category, index) => (
+                <span
+                    key={category}
+                    className={resolveClassNames("relative flex", { "-ml-2xs": index > 0 })}
+                    style={{ zIndex: categories.length - index }}
+                >
+                    <StatusCategoryIcon category={category} />
+                </span>
+            ))}
         </span>
     );
 }
 
-function makeStatusText(numErrors: number, numWarnings: number, numActionRequired: number): string {
+function makeStatusText(statusCounts: StatusCounts): string {
+    const { numRequestFailures, numErrors, numWarnings } = statusCounts;
     const parts: string[] = [];
 
-    if (numActionRequired > 0) {
-        parts.push(`${numActionRequired} action${numActionRequired > 1 ? "s" : ""} required`);
+    if (numRequestFailures > 0) {
+        parts.push(`${numRequestFailures} request failure${numRequestFailures > 1 ? "s" : ""}`);
     }
     if (numErrors > 0) {
         parts.push(`${numErrors} error${numErrors > 1 ? "s" : ""}`);
@@ -384,9 +369,7 @@ function makeStatusText(numErrors: number, numWarnings: number, numActionRequire
 
 type CompactHeaderActionsProps = HeaderActionsProps & {
     isLoading: boolean;
-    numErrors: number;
-    numWarnings: number;
-    numActionRequired: number;
+    statusCounts: StatusCounts;
     hasDataReceiver: boolean;
     onEditConnections: () => void;
 };
@@ -409,12 +392,7 @@ function CompactHeaderActions(props: CompactHeaderActionsProps): React.ReactNode
             <Menu.Root>
                 <Menu.Trigger>
                     <Button variant="ghost" size="small" tone="neutral" iconOnly title="More options">
-                        <MenuBadge
-                            numErrors={props.numErrors}
-                            numWarnings={props.numWarnings}
-                            numActionRequired={props.numActionRequired}
-                            numSyncedSettings={syncedSettings.length}
-                        >
+                        <MenuBadge statusCounts={props.statusCounts} numSyncedSettings={syncedSettings.length}>
                             <MoreVert fontSize="inherit" />
                         </MenuBadge>
                     </Button>
@@ -682,12 +660,11 @@ type StatusIndicatorProps = {
     moduleInstance: ModuleInstance<any, any>;
     isMinimized?: boolean;
     isCompact: boolean;
-    warningStatusIconRef?: React.RefObject<HTMLSpanElement>;
+    statusIconRef?: React.RefObject<HTMLSpanElement>;
 };
 
 function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
     const showModuleLog = useShowModuleLog(props.workbench, props.moduleInstance.getId());
-    const { openSettings } = useModuleSettingsNavigation(props.workbench, props.moduleInstance.getId());
 
     const statusManager = props.moduleInstance.getStatusManager();
     const statusEntries = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.STATUSES);
@@ -695,10 +672,9 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
     const highlightWarnings = useWarningHighlight(statusEntries);
 
     const displayedEntries = makeDisplayedStatusEntries(statusEntries, isLoading);
-    const { numErrors, numWarnings, numActionRequired } = countStatusEntries(displayedEntries);
-    const numStatuses = numErrors + numWarnings;
-
-    const hasActionRequired = displayedEntries.some((entry) => entry.category === StatusCategory.ACTION_REQUIRED);
+    const statusCounts = countStatusEntries(displayedEntries);
+    const { numWarnings } = statusCounts;
+    const numStatuses = statusCounts.numRequestFailures + statusCounts.numErrors + numWarnings;
 
     const stateIndicators: React.ReactNode[] = [];
 
@@ -712,28 +688,14 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
         );
     }
 
-    if (hasActionRequired) {
-        const title = `${makeStatusText(0, 0, numActionRequired)}; open settings`;
-        stateIndicators.push(
-            <Tooltip key="header-action-required" content={title} side="bottom">
-                <Button variant="ghost" size="small" iconOnly tone="neutral" aria-label={title} onClick={openSettings}>
-                    <Badge badgeContent={numActionRequired} invisible={props.isMinimized} tone="danger">
-                        <Block fontSize="inherit" color="error" />
-                    </Badge>
-                </Button>
-            </Tooltip>,
-        );
-    }
-
     if (numStatuses > 0) {
-        const badgeTitle = makeStatusText(numErrors, numWarnings, 0);
+        const badgeTitle = makeStatusText(statusCounts);
 
         stateIndicators.push(
             <Popover.Root key="state-indicator-warning">
                 <Popover.Trigger
                     variant="ghost"
                     size="small"
-                    iconOnly
                     tone="neutral"
                     aria-label={badgeTitle}
                     layoutClassName={resolveClassNames({
@@ -741,13 +703,9 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
                     })}
                 >
                     <Tooltip content={badgeTitle} side="bottom">
-                        <Badge
-                            ref={props.warningStatusIconRef}
-                            badgeContent={numStatuses}
-                            invisible={props.isMinimized}
-                        >
+                        <Badge ref={props.statusIconRef} badgeContent={numStatuses} invisible={props.isMinimized}>
                             <span className="inline-flex items-center justify-center">
-                                {makeStatusIcon(numErrors, numWarnings, 0)}
+                                {makeStatusIcon(statusCounts)}
                             </span>
                         </Badge>
                     </Tooltip>

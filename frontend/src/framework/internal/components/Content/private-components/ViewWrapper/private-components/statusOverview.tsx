@@ -1,11 +1,12 @@
 import React from "react";
 
-import { ExpandLess, ExpandMore } from "@mui/icons-material";
+import { ExpandLess, ExpandMore, Replay } from "@mui/icons-material";
 
 import type { ModuleInstanceStatusManager, StatusEntry } from "@framework/internal/ModuleInstanceStatusManager";
 import { makeStatusItems } from "@framework/internal/statusEntryUtils";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import { Button } from "@lib/components/Button";
+import { Tooltip } from "@lib/components/Tooltip";
 import { Typography } from "@lib/components/Typography";
 import { useElementSize } from "@lib/hooks/useElementSize";
 import { resolveClassNames } from "@lib/utils/resolveClassNames";
@@ -91,16 +92,24 @@ function StatusSection(props: StatusSectionProps): React.ReactNode {
         <section className="py-2xs px-2xs">
             <div
                 ref={sectionTitleRef}
-                className="menu__item menu__label gap-2xs top-0 flex flex-wrap items-center justify-between"
+                className="menu__item menu__label gap-2xs top-0 flex items-center justify-between pr-0!"
             >
                 <Typography as="h3" size="sm" weight="bolder">{`${props.title} (${props.entries.length})`}</Typography>
-                {props.onRetryAll && props.entries.some((entry) => entry.canRetry) && (
-                    <Button size="small" variant="outlined" tone="danger" onClick={props.onRetryAll}>
-                        Retry all
-                    </Button>
+                {props.onRetryAll && props.entries.filter((entry) => entry.canRetry).length > 1 && (
+                    <Tooltip content="Retry all">
+                        <Button
+                            size="small"
+                            variant="ghost"
+                            tone="accent"
+                            onClick={props.onRetryAll}
+                            layoutClassName="shrink-0"
+                        >
+                            <Replay /> all
+                        </Button>
+                    </Tooltip>
                 )}
             </div>
-            <ul className="gap-y-2xs [&>li:nth-child(even)]:bg-neutral/20 flex flex-col">
+            <ul className="gap-y-4xs [&>li:nth-child(even)]:bg-neutral/20 flex flex-col">
                 {items.map((item) =>
                     item.stack && item.entries.length > 1 ? (
                         <StackedStatus
@@ -140,11 +149,11 @@ function StackedStatus(props: StackedStatusProps): React.ReactNode {
         <li>
             <div
                 style={{ top: props.sectionTitleHeight }}
-                className={resolveClassNames("bg-floating z-elevated gap-x-xs py-2xs sticky flex items-center", {
-                    "shadow-elevation-raised": isExpanded,
-                })}
+                className={resolveClassNames("bg-floating z-elevated gap-x-2xs px-3xs py-2xs sticky flex items-start")}
             >
-                <StatusCategoryIcon category={StatusCategory.WARNING} />
+                <FirstLineSlot>
+                    <StatusCategoryIcon category={StatusCategory.WARNING} />
+                </FirstLineSlot>
                 <div className="static min-w-0 flex-1">
                     <div className="gap-x-2xs flex items-center justify-between">
                         <Typography
@@ -156,32 +165,32 @@ function StackedStatus(props: StackedStatusProps): React.ReactNode {
                         >
                             {`${props.title} (${props.entries.length})`}
                         </Typography>
-                        <Button
-                            size="small"
-                            variant="ghost"
-                            tone="accent"
-                            onClick={handleToggleExpanded}
-                            aria-expanded={isExpanded}
-                            aria-controls={stackContentId}
-                        >
-                            {isExpanded ? <ExpandLess /> : <ExpandMore />}
-                            {isExpanded ? "Hide details" : `Show details`}
-                        </Button>
+                        <FirstLineSlot>
+                            <Button
+                                size="small"
+                                variant="ghost"
+                                tone="accent"
+                                onClick={handleToggleExpanded}
+                                aria-expanded={isExpanded}
+                                aria-controls={stackContentId}
+                            >
+                                {isExpanded ? <ExpandLess /> : <ExpandMore />}
+                                {isExpanded ? "less" : `more`}
+                            </Button>
+                        </FirstLineSlot>
                     </div>
                     {props.summary && (
-                        <Typography
-                            as="p"
-                            size="xs"
-                            tone="neutral"
-                            layoutClassName="mt-3xs min-w-0 [overflow-wrap:anywhere]"
-                        >
+                        <Typography as="p" size="xs" tone="neutral" layoutClassName="mt-3xs min-w-0 wrap-anywhere">
                             {props.summary}
                         </Typography>
                     )}
                 </div>
             </div>
             {isExpanded && (
-                <ul id={stackContentId} className="ml-2xs gap-y-2xs border-l-neutral flex flex-col border-l">
+                <ul
+                    id={stackContentId}
+                    className="ml-2xs gap-y-4xs border-l-neutral bg-neutral/10 border-b-neutral-subtle pb-xs flex flex-col border-b border-l"
+                >
                     {props.entries.map((entry) => (
                         <StatusRow key={entry.id} entry={entry} onRetry={props.onRetry} isChild />
                     ))}
@@ -203,10 +212,12 @@ function StatusRow(props: StatusRowProps): React.ReactNode {
     }
 
     return (
-        <li className="gap-2xs ml-2xs flex flex-wrap items-center">
-            {!props.isChild && <StatusCategoryIcon category={props.entry.category} />}
-            {props.isChild && <span className="bg-neutral-strong -ml-2xs h-px w-2 shrink-0" />}
-            <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <li className="gap-2xs p-3xs flex items-start">
+            <FirstLineSlot>
+                {!props.isChild && <StatusCategoryIcon category={props.entry.category} />}
+                {props.isChild && <span className="bg-neutral-strong -ml-3xs h-px w-2" />}
+            </FirstLineSlot>
+            <div className="min-w-0 flex-1 wrap-anywhere">
                 <Typography as="span" size="xs">
                     {props.entry.message}
                 </Typography>
@@ -219,10 +230,23 @@ function StatusRow(props: StatusRowProps): React.ReactNode {
                 )}
             </div>
             {props.entry.category === StatusCategory.RETRYABLE_ERROR && props.entry.canRetry && (
-                <Button size="small" variant="outlined" tone="danger" onClick={handleRetry}>
-                    Retry
-                </Button>
+                <FirstLineSlot>
+                    <Tooltip content="Retry">
+                        <Button size="small" variant="ghost" tone="accent" onClick={handleRetry}>
+                            <Replay />
+                        </Button>
+                    </Tooltip>
+                </FirstLineSlot>
             )}
         </li>
     );
+}
+
+type FirstLineSlotProps = {
+    children: React.ReactNode;
+};
+
+// One xs text line high, so icons and buttons center on the first line of the adjacent text
+function FirstLineSlot(props: FirstLineSlotProps): React.ReactNode {
+    return <span className="text-body-xs leading-body-xs flex h-[1lh] shrink-0 items-center">{props.children}</span>;
 }

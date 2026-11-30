@@ -11,6 +11,9 @@ const CATEGORY_DISPLAY_ORDER: readonly StatusCategory[] = [
 
 export type StatusCounts = {
     numActionRequired: number;
+    /** Retryable errors */
+    numRequestFailures: number;
+    /** Data errors */
     numErrors: number;
     numWarnings: number;
 };
@@ -78,13 +81,15 @@ export function countStatusEntries(
     statusEntries: readonly StatusEntry[],
     predicate?: (entry: StatusEntry) => boolean,
 ): StatusCounts {
-    const counts: StatusCounts = { numActionRequired: 0, numErrors: 0, numWarnings: 0 };
+    const counts: StatusCounts = { numActionRequired: 0, numRequestFailures: 0, numErrors: 0, numWarnings: 0 };
     for (const entry of statusEntries) {
         if (predicate && !predicate(entry)) {
             continue;
         }
         if (entry.category === StatusCategory.ACTION_REQUIRED) {
             counts.numActionRequired++;
+        } else if (entry.category === StatusCategory.RETRYABLE_ERROR) {
+            counts.numRequestFailures++;
         } else if (entry.category === StatusCategory.WARNING) {
             counts.numWarnings++;
         } else {

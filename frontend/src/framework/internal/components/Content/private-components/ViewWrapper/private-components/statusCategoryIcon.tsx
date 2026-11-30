@@ -1,6 +1,6 @@
 import type React from "react";
 
-import { Block, CloudOff, Error, Warning } from "@mui/icons-material";
+import { Block, Error, SyncDisabled, Warning } from "@mui/icons-material";
 
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 
@@ -9,13 +9,17 @@ export type StatusCategoryIconProps = {
 };
 
 export function StatusCategoryIcon(props: StatusCategoryIconProps): React.ReactNode {
-    switch (props.category) {
+    return <span className="text-body-lg flex shrink-0">{makeIcon(props.category)}</span>;
+}
+
+function makeIcon(category: StatusCategory): React.ReactNode {
+    switch (category) {
         case StatusCategory.ACTION_REQUIRED:
             return <Block fontSize="inherit" color="error" />;
         case StatusCategory.DATA_ERROR:
             return <Error fontSize="inherit" color="error" />;
         case StatusCategory.RETRYABLE_ERROR:
-            return <CloudOff fontSize="inherit" color="error" />;
+            return <SyncDisabled fontSize="inherit" color="error" />;
         case StatusCategory.WARNING:
             return <Warning fontSize="inherit" color="warning" />;
     }

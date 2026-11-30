@@ -255,15 +255,13 @@ function DisplayOptions(props: DisplayOptionsProps): React.ReactNode {
 }
 
 function GlobalSettingsMenu(): React.ReactNode {
-    const { settings, setColorScheme, setDensity, setShowStatusBanners } = useUserSettings();
+    const { settings, setColorScheme, setDensity } = useUserSettings();
 
     function handleMenuAction(actionId: string) {
         if (actionId === "dark-mode") {
             setColorScheme(settings.colorScheme === "dark" ? "light" : "dark");
         } else if (actionId === "dense-mode") {
             setDensity(settings.density === "comfortable" ? "spacious" : "comfortable");
-        } else if (actionId === "status-banners") {
-            setShowStatusBanners(!settings.showStatusBanners);
         }
     }
 
@@ -279,13 +277,6 @@ function GlobalSettingsMenu(): React.ReactNode {
             label: "Dense mode",
             icon: <DensitySmall />,
             checked: settings.density === "comfortable",
-        },
-        { type: "divider" },
-        {
-            id: "status-banners",
-            label: "Show status banners",
-            description: "Applies to all modules",
-            checked: settings.showStatusBanners,
         },
     ];
 

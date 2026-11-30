@@ -6,5 +6,5 @@ ModuleRegistry.registerModule<ModuleInterfaceTypes>({
     defaultTitle: "Debug Query Errors",
     category: ModuleCategory.DEBUG,
     devState: ModuleDevState.DEV,
-    description: "Trigger backend errors to inspect HTTP mappings, query error toasts, and Retry actions.",
+    description: "Trigger backend errors to inspect their HTTP status codes and error responses.",
 });

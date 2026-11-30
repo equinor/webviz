@@ -32,6 +32,7 @@ import "./WellLogViewer/registerModule";
         await import("./Map/registerModule");
         await import("./DbgPerformanceTest/registerModule");
         await import("./DbgQueryErrors/registerModule");
+        await import("./DbgModuleStatus/registerModule");
         await import("./MyModule/registerModule");
         await import("./DbgWorkbenchSpy/registerModule");
     }
