@@ -25,8 +25,9 @@ _tracer = trace.get_tracer(__name__)
 async def process_message_async(
     receiver: ServiceBusReceiver,
     msg: ServiceBusReceivedMessage,
+    max_delivery_count: int,
     task_services: TaskServices,
-    _abort_signal: AbortSignal,
+    abort_signal: AbortSignal,
 ) -> None:
     """
     Processes a single Service Bus message, dispatching to the appropriate handler based on the
@@ -55,7 +56,7 @@ async def process_message_async(
 
                     case WorkerOperation.DEV_TEST_USER:
                         await run_tracked_user_task_async(
-                            msg, 10, task_services, _abort_signal, dev_test_user_task_async
+                            msg, max_delivery_count, task_services, abort_signal, dev_test_user_task_async
                         )
 
                     case _:
