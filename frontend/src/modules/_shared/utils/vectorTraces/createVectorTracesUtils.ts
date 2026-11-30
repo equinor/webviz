@@ -1,24 +1,41 @@
-import type {
-    SummaryVectorDateObservation_api,
-    VectorHistoricalData_api,
-    VectorRealizationData_api,
-    VectorStatisticData_api,
-} from "@api";
+import type { SummaryVectorDateObservation_api } from "@api";
 import { DerivedVectorType_api, StatisticFunction_api } from "@api";
-
-import { makeTimeSeriesLine, type TimeSeriesPlotData } from "../timeSeriesPlotData";
 
 import type { FanchartData, FreeLineData, LowHighData, MinMaxData } from "./fanchartPlotting";
 import { createFanchartTraces } from "./fanchartPlotting";
 import type { LineData, StatisticsData } from "./statisticsPlotting";
 import { createStatisticsTraces } from "./statisticsPlotting";
+import { makeTimeSeriesLine, type TimeSeriesPlotData } from "./timeSeriesPlotData";
 
+export type LineShape = "linear" | "spline" | "hv" | "vh" | "hvh" | "vhv";
 
-function isDerivedVectorOfType(
-    vectorData: VectorRealizationData_api | VectorStatisticData_api | VectorHistoricalData_api,
-    type: DerivedVectorType_api,
-): boolean {
-    return "derivedVectorInfo" in vectorData && vectorData.derivedVectorInfo?.type === type;
+/** Minimal vector properties needed to decide line shape. API vector data types satisfy this structurally. */
+export type VectorShapeInfo = {
+    isRate: boolean;
+    derivedVectorInfo?: { type: DerivedVectorType_api } | null;
+};
+
+/** Minimal shape of vector realization data. */
+export type VectorRealizationLike = VectorShapeInfo & {
+    realization: number;
+    timestampsUtcMs: number[];
+    values: number[];
+};
+
+/** Minimal shape of historical vector data. */
+export type VectorHistoricalLike = VectorShapeInfo & {
+    timestampsUtcMs: number[];
+    values: number[];
+};
+
+/** Minimal shape of vector statistic data. */
+export type VectorStatisticLike = VectorShapeInfo & {
+    timestampsUtcMs: number[];
+    valueObjects: { statisticFunction: StatisticFunction_api; values: number[] }[];
+};
+
+function isDerivedVectorOfType(vectorData: VectorShapeInfo, type: DerivedVectorType_api): boolean {
+    return vectorData.derivedVectorInfo?.type === type;
 }
 
 /**
@@ -26,9 +43,7 @@ function isDerivedVectorOfType(
  *
  * Default is "linear", rate vectors are "vh", and custom calculated vectors are "hv".
  */
-export function getTraceLineShape(
-    vectorData: VectorRealizationData_api | VectorStatisticData_api | VectorHistoricalData_api,
-): "linear" | "hv" | "vh" {
+export function getTraceLineShape(vectorData: VectorShapeInfo): "linear" | "hv" | "vh" {
     if (
         isDerivedVectorOfType(vectorData, DerivedVectorType_api.PER_DAY) ||
         isDerivedVectorOfType(vectorData, DerivedVectorType_api.PER_INTVL)
@@ -51,7 +66,8 @@ type CreateRealizationTraceBaseOptions = {
     color: string;
     legendGroup: string;
     hoverTemplate?: string;
-    lineShape?: "linear" | "spline" | "hv" | "vh" | "hvh" | "vhv";
+    lineShape?: LineShape;
+    lineWidth?: number;
     showLegend?: boolean;
     yaxis?: string;
     xaxis?: string;
@@ -63,7 +79,7 @@ type CreateRealizationTraceBaseOptions = {
     for given vector.
  */
 export type CreateVectorRealizationTraceOptions = CreateRealizationTraceBaseOptions & {
-    vectorRealizationData: VectorRealizationData_api;
+    vectorRealizationData: VectorRealizationLike;
 };
 export function createVectorRealizationTrace({
     vectorRealizationData,
@@ -72,6 +88,7 @@ export function createVectorRealizationTrace({
     legendGroup,
     hoverTemplate = "",
     lineShape = "linear",
+    lineWidth = 1,
     showLegend = false,
     yaxis = "y",
     xaxis = "x",
@@ -84,7 +101,7 @@ export function createVectorRealizationTrace({
     return {
         x: vectorRealizationData.timestampsUtcMs,
         y: vectorRealizationData.values,
-        ...makeTimeSeriesLine(type, { width: 1, color: color, shape: lineShape }),
+        ...makeTimeSeriesLine(type, { width: lineWidth, color: color, shape: lineShape }),
         mode: "lines",
         hovertemplate: `${hoverTemplate}Realization: ${vectorRealizationData.realization}`,
         name: name,
@@ -100,7 +117,7 @@ export function createVectorRealizationTrace({
     for given vector.
  */
 export type CreateVectorRealizationTracesOptions = CreateRealizationTraceBaseOptions & {
-    vectorRealizationsData: VectorRealizationData_api[];
+    vectorRealizationsData: VectorRealizationLike[];
 };
 export function createVectorRealizationTraces({
     vectorRealizationsData: vectorRealizationDataArray,
@@ -109,6 +126,7 @@ export function createVectorRealizationTraces({
     legendGroup,
     hoverTemplate = "",
     lineShape = "linear",
+    lineWidth,
     showLegend = false,
     yaxis = "y",
     xaxis = "x",
@@ -122,6 +140,7 @@ export function createVectorRealizationTraces({
             legendGroup,
             hoverTemplate,
             lineShape,
+            lineWidth,
             showLegend,
             yaxis,
             xaxis,
@@ -134,13 +153,14 @@ export function createVectorRealizationTraces({
     Utility function for creating trace for historical vector data
  */
 export type CreateHistoricalVectorTraceOptions = {
-    vectorHistoricalData: VectorHistoricalData_api;
+    vectorHistoricalData: VectorHistoricalLike;
     color?: string;
     yaxis?: string;
     xaxis?: string;
     showLegend?: boolean;
     type?: "scatter" | "scattergl";
-    lineShape?: "linear" | "spline" | "hv" | "vh" | "hvh" | "vhv";
+    lineShape?: LineShape;
+    lineWidth?: number;
     name?: string;
     legendRank?: number;
 };
@@ -152,12 +172,13 @@ export function createHistoricalVectorTrace({
     showLegend = false,
     type = "scatter",
     lineShape = "linear",
+    lineWidth,
     name: name,
     legendRank,
 }: CreateHistoricalVectorTraceOptions): Partial<TimeSeriesPlotData> {
     const hoverText = name ? `History: ${name}` : "History";
     return {
-        ...makeTimeSeriesLine(type, { shape: lineShape, color: color }),
+        ...makeTimeSeriesLine(type, { shape: lineShape, color: color, width: lineWidth }),
         mode: "lines",
         x: vectorHistoricalData.timestampsUtcMs,
         y: vectorHistoricalData.values,
@@ -236,13 +257,13 @@ export function createVectorObservationsTraces({
     is presented in the data. Similarly, MIN/MAX is neglected if only MIN or MAX is presented in the data.
  */
 export type CreateVectorFanchartTracesOptions = {
-    vectorStatisticData: VectorStatisticData_api;
+    vectorStatisticData: VectorStatisticLike;
     hexColor: string;
     legendGroup: string;
     name?: string;
     yaxis?: string;
     xaxis?: string;
-    lineShape?: "vh" | "linear" | "spline" | "hv" | "hvh" | "vhv";
+    lineShape?: LineShape;
     hoverTemplate?: string;
     showLegend?: boolean;
     legendRank?: number;
@@ -321,13 +342,13 @@ export function createVectorFanchartTraces({
     dashed lines for the remaining statistics.
  */
 export type CreateVectorStatisticsTracesOptions = {
-    vectorStatisticData: VectorStatisticData_api;
+    vectorStatisticData: VectorStatisticLike;
     hexColor: string;
     legendGroup: string;
     name?: string;
     yaxis?: string;
     xaxis?: string;
-    lineShape?: "vh" | "linear" | "spline" | "hv" | "hvh" | "vhv";
+    lineShape?: LineShape;
     lineWidth?: number;
     hoverTemplate?: string;
     showLegend?: boolean;
@@ -382,7 +403,7 @@ export function createVectorStatisticsTraces({
 }
 
 function getVectorStatisticLineDataForFunction(
-    vectorStatisticData: VectorStatisticData_api,
+    vectorStatisticData: VectorStatisticLike,
     statisticFunction: StatisticFunction_api,
 ): LineData | undefined {
     const valueObject = vectorStatisticData.valueObjects.find((v) => v.statisticFunction === statisticFunction);
