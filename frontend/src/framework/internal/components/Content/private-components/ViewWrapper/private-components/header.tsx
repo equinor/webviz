@@ -9,7 +9,6 @@ import {
     SETTINGS_PANEL_MIN_VISIBLE_WIDTH_PERCENT,
 } from "@framework/internal/components/SettingsContentPanels";
 import { ChannelManagerNotificationTopic } from "@framework/internal/DataChannels/ChannelManager";
-import type { StatusEntry } from "@framework/internal/ModuleInstanceStatusManager";
 import { ModuleInstanceStatusManagerTopic } from "@framework/internal/ModuleInstanceStatusManager";
 import {
     countStatusEntries,
@@ -669,12 +668,10 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
     const statusManager = props.moduleInstance.getStatusManager();
     const statusEntries = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.STATUSES);
     const isLoading = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.LOADING);
-    const highlightWarnings = useWarningHighlight(statusEntries);
 
     const displayedEntries = makeDisplayedStatusEntries(statusEntries, isLoading);
     const statusCounts = countStatusEntries(displayedEntries);
-    const { numWarnings } = statusCounts;
-    const numStatuses = statusCounts.numRequestFailures + statusCounts.numErrors + numWarnings;
+    const numStatuses = statusCounts.numRequestFailures + statusCounts.numErrors + statusCounts.numWarnings;
 
     const stateIndicators: React.ReactNode[] = [];
 
@@ -693,15 +690,7 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
 
         stateIndicators.push(
             <Popover.Root key="state-indicator-warning">
-                <Popover.Trigger
-                    variant="ghost"
-                    size="small"
-                    tone="neutral"
-                    aria-label={badgeTitle}
-                    layoutClassName={resolveClassNames({
-                        "rounded-sm motion-safe:animate-pulse": highlightWarnings && numWarnings > 0,
-                    })}
-                >
+                <Popover.Trigger variant="ghost" size="small" tone="neutral" aria-label={badgeTitle}>
                     <Tooltip content={badgeTitle} side="bottom">
                         <Badge ref={props.statusIconRef} badgeContent={numStatuses} invisible={props.isMinimized}>
                             <span className="inline-flex items-center justify-center">
@@ -739,49 +728,6 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
     }
 
     return <>{stateIndicators}</>;
-}
-
-function useWarningHighlight(entries: readonly StatusEntry[]): boolean {
-    const [highlighted, setHighlighted] = React.useState(false);
-    const previousWarningsRef = React.useRef<ReadonlySet<string>>(new Set());
-    const timerRef = React.useRef<number | null>(null);
-
-    React.useEffect(
-        function highlightAddedWarnings() {
-            const warnings = new Set(
-                entries.filter((entry) => entry.category === StatusCategory.WARNING).map((entry) => entry.identity),
-            );
-            const hasAddedWarning = Array.from(warnings).some((identity) => !previousWarningsRef.current.has(identity));
-            previousWarningsRef.current = warnings;
-            if (!hasAddedWarning) {
-                return;
-            }
-
-            if (timerRef.current !== null) {
-                window.clearTimeout(timerRef.current);
-            }
-            // The highlight responds to changes in the external status snapshot.
-            // eslint-disable-next-line @eslint-react/set-state-in-effect
-            setHighlighted(true);
-            timerRef.current = window.setTimeout(function clearHighlight() {
-                setHighlighted(false);
-                timerRef.current = null;
-            }, 3000);
-        },
-        [entries],
-    );
-
-    React.useEffect(function clearHighlightOnUnmount() {
-        return function cleanup() {
-            if (timerRef.current !== null) {
-                window.clearTimeout(timerRef.current);
-            }
-            timerRef.current = null;
-            previousWarningsRef.current = new Set();
-        };
-    }, []);
-
-    return highlighted;
 }
 
 function useShowModuleLog(workbench: Workbench, moduleInstanceId: string): () => void {
