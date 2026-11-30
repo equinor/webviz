@@ -104,10 +104,10 @@ export class RftPlotBuilder {
                 name: ensembleDisplayName,
                 legendgroup: ensembleKey,
                 showlegend: shouldShowLegend(ensembleKey, shownLegendEnsembles),
-                opacity: isDimmed ? 0.15 : isHighlighted ? 1 : 0.35,
+                opacity: isDimmed ? 0.3 : isHighlighted ? 1 : 0.35,
                 line: {
                     // Lighter than the statistics, which keep the regular color
-                    color: useIncreasedBrightness ? scaleColorLightness(ensembleColor, 1.3) : ensembleColor,
+                    color: useIncreasedBrightness ? scaleColorLightness(ensembleColor, 1.15) : ensembleColor,
                     width: isHighlighted ? 2.5 : 0.75,
                 },
                 hovertemplate:

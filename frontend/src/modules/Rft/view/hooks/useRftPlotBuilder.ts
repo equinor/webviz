@@ -88,7 +88,8 @@ export function useRftPlotBuilder(params: UseRftPlotBuilderParams): RftPlotConte
                           shownLegendEnsembles,
                           highlightedRealization,
                           !visualizationSettings.showIndividualRealizations,
-                          visualizationSettings.showStatisticalLines || visualizationSettings.showStatisticalFan,
+                          highlightedRealization !== null &&
+                              (visualizationSettings.showStatisticalLines || visualizationSettings.showStatisticalFan),
                       )
                     : []),
                 ...(visualizationSettings.showObservations
