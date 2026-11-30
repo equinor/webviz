@@ -8,12 +8,14 @@ import { ApiErrorHelper } from "@framework/utils/ApiErrorHelper";
  */
 export type QueryResultWithError = {
     error: Error | null;
+    errorUpdateCount: number;
     isEnabled: boolean;
     refetch: () => unknown;
 };
 
 /**
  * Reports errors from enabled queries, with retryable errors using the query's `refetch`.
+ * Each failure of a query is a new status, so e.g. a failed retry is announced again.
  */
 export function reportQueryErrors(statusWriter: StatusWriter, queryResults: readonly QueryResultWithError[]): void {
     for (const queryResult of queryResults) {
@@ -21,7 +23,12 @@ export function reportQueryErrors(statusWriter: StatusWriter, queryResults: read
             continue;
         }
 
-        reportError(statusWriter, queryResult.error, makeRefetchRetry(queryResult));
+        reportError(
+            statusWriter,
+            queryResult.error,
+            makeRefetchRetry(queryResult),
+            `failure-${queryResult.errorUpdateCount}`,
+        );
     }
 }
 
@@ -31,7 +38,7 @@ export function reportQueryErrors(statusWriter: StatusWriter, queryResults: read
  */
 export function reportApiErrors(statusWriter: StatusWriter, errors: readonly Error[], retry?: () => void): void {
     for (const error of errors) {
-        reportError(statusWriter, error, retry);
+        reportError(statusWriter, error, retry, undefined);
     }
 }
 
@@ -41,7 +48,12 @@ function makeRefetchRetry(queryResult: QueryResultWithError): () => void {
     };
 }
 
-function reportError(statusWriter: StatusWriter, error: Error, retry: (() => void) | undefined): void {
+function reportError(
+    statusWriter: StatusWriter,
+    error: Error,
+    retry: (() => void) | undefined,
+    key: string | undefined,
+): void {
     if (error instanceof CancelledError) {
         return;
     }
@@ -58,6 +70,7 @@ function reportError(statusWriter: StatusWriter, error: Error, retry: (() => voi
 
     const message = apiErrorHelper.makeUserFacingMessage();
     const options: AddStatusOptions = {
+        key,
         additionalInfo: makeApiErrorDetails(apiErrorHelper),
     };
 

@@ -1,0 +1,359 @@
+import React from "react";
+
+import { isEqual } from "lodash-es";
+
+import type { StatusEntry } from "@framework/internal/ModuleInstanceStatusManager";
+
+const MS_PER_CHARACTER = 40;
+// Long texts are truncated in the banner and shown in full in its tooltip, so reading time beyond this doesn't help
+const MAX_TIMEOUT_MS = 15000;
+
+export type TransientStatusBannerOptions = {
+    /** Statuses that can be announced. Must be reference stable while unchanged */
+    activeEntries: readonly StatusEntry[];
+    isLoading: boolean;
+    /** The banner is shown at least this long, longer for long texts (up to 15 s) */
+    minTimeoutMs: number;
+    /** The banner text, used to make the timeout longer for long texts */
+    makeText: (entries: readonly StatusEntry[]) => string;
+    /** When the banner times out, it flies to this element, e.g. the status indicator in the header */
+    flightTargetRef?: React.RefObject<HTMLElement | null>;
+};
+
+export type TransientStatusBanner = {
+    /** The statuses the banner announces. Empty while no banner is shown */
+    entries: readonly StatusEntry[];
+    bannerRef: React.RefObject<HTMLDivElement>;
+    countdownRef: React.RefObject<HTMLDivElement>;
+    /** Hides the banner without waiting for the countdown, flying it to the flight target like a timeout does */
+    dismiss: () => void;
+    pauseCountdown: () => void;
+    resumeCountdown: () => void;
+};
+
+// The countdown runs only while there is no reason to pause it
+type CountdownPauseReason = "hover" | "windowInactive";
+
+/**
+ * Announces new statuses in a banner that hides itself after a timeout, shown as a countdown bar.
+ * Statuses are only announced when they first appear - re-renders with the same statuses don't show the banner again.
+ * Statuses appearing while the banner is shown are added to it, and restart the countdown.
+ * The countdown pauses while the banner is hovered (`pauseCountdown`/`resumeCountdown`) and while the window is inactive.
+ */
+export function useTransientStatusBanner(options: TransientStatusBannerOptions): TransientStatusBanner {
+    const [entries, setEntries] = React.useState<readonly StatusEntry[]>([]);
+    const [countdownRevision, setCountdownRevision] = React.useState(0);
+
+    const bannerRef = React.useRef<HTMLDivElement>(null);
+    const countdownRef = React.useRef<HTMLDivElement>(null);
+    const hasInitialSnapshotRef = React.useRef(false);
+    const previousIdentitiesRef = React.useRef<ReadonlySet<string>>(new Set());
+    const shownIdentitiesRef = React.useRef<ReadonlySet<string>>(new Set());
+    const pendingCountdownMsRef = React.useRef<number | null>(null);
+    const countdownAnimationRef = React.useRef<Animation | null>(null);
+    const flightAnimationRef = React.useRef<Animation | null>(null);
+    const flightCleanupRef = React.useRef<(() => void) | null>(null);
+    const pauseReasonsRef = React.useRef<Set<CountdownPauseReason>>(new Set());
+
+    // Read in effects and callbacks without making them re-run when a new function is passed on every render
+    const latestOptionsRef = React.useRef(options);
+    latestOptionsRef.current = options;
+
+    const applyPauseState = React.useCallback(function applyPauseState() {
+        const animation = countdownAnimationRef.current;
+        if (!animation) {
+            return;
+        }
+        if (pauseReasonsRef.current.size > 0) {
+            animation.pause();
+        } else {
+            animation.play();
+        }
+    }, []);
+
+    const cancelFlight = React.useCallback(function cancelFlight() {
+        flightAnimationRef.current?.cancel();
+        flightCleanupRef.current?.();
+        flightAnimationRef.current = null;
+        flightCleanupRef.current = null;
+    }, []);
+
+    const hide = React.useCallback(
+        function hide(withFlight: boolean) {
+            countdownAnimationRef.current?.cancel();
+            countdownAnimationRef.current = null;
+            pendingCountdownMsRef.current = null;
+
+            if (withFlight && shownIdentitiesRef.current.size > 0) {
+                cancelFlight();
+                const flight = makeBannerFlight(
+                    bannerRef.current,
+                    latestOptionsRef.current.flightTargetRef?.current ?? null,
+                );
+                if (flight) {
+                    flightAnimationRef.current = flight.animation;
+                    flightCleanupRef.current = flight.cleanup;
+                    flight.animation.onfinish = cancelFlight;
+                }
+            }
+
+            shownIdentitiesRef.current = new Set();
+            setEntries([]);
+        },
+        [cancelFlight],
+    );
+
+    const { activeEntries, isLoading } = options;
+
+    React.useEffect(
+        function trackNewStatuses() {
+            // While loading, the final status is unknown, so wait for it
+            if (isLoading) {
+                return;
+            }
+
+            const activeEntriesByIdentity = new Map(activeEntries.map((entry) => [entry.identity, entry]));
+            const activeIdentities = new Set(activeEntriesByIdentity.keys());
+
+            // Statuses present when the component mounts were already there before - don't announce them
+            if (!hasInitialSnapshotRef.current) {
+                previousIdentitiesRef.current = activeIdentities;
+                hasInitialSnapshotRef.current = true;
+                return;
+            }
+
+            const newEntries = activeEntries.filter((entry) => !previousIdentitiesRef.current.has(entry.identity));
+            previousIdentitiesRef.current = activeIdentities;
+
+            // New statuses are added to the announced ones, and announced statuses that resolved are removed
+            const nextShownIdentities = new Set([
+                ...Array.from(shownIdentitiesRef.current).filter((identity) => activeIdentities.has(identity)),
+                ...newEntries.map((entry) => entry.identity),
+            ]);
+            shownIdentitiesRef.current = nextShownIdentities;
+
+            const nextEntries = Array.from(nextShownIdentities).flatMap((identity) => {
+                const entry = activeEntriesByIdentity.get(identity);
+                return entry ? [entry] : [];
+            });
+            // Reflects new statuses, and removes ones that resolved before the timeout
+            // eslint-disable-next-line @eslint-react/set-state-in-effect
+            setEntries((previous) => (isEqual(previous, nextEntries) ? previous : nextEntries));
+
+            if (newEntries.length === 0) {
+                if (nextShownIdentities.size === 0) {
+                    countdownAnimationRef.current?.cancel();
+                    countdownAnimationRef.current = null;
+                }
+                return;
+            }
+
+            cancelFlight();
+            const { minTimeoutMs, makeText } = latestOptionsRef.current;
+            pendingCountdownMsRef.current = Math.min(
+                MAX_TIMEOUT_MS,
+                Math.max(minTimeoutMs, makeText(nextEntries).length * MS_PER_CHARACTER),
+            );
+            // Starts the countdown once the banner with its countdown bar is rendered
+            // eslint-disable-next-line @eslint-react/set-state-in-effect
+            setCountdownRevision((previous) => previous + 1);
+        },
+        [activeEntries, isLoading, cancelFlight],
+    );
+
+    React.useEffect(
+        function startCountdown() {
+            const durationMs = pendingCountdownMsRef.current;
+            const countdown = countdownRef.current;
+            if (durationMs === null || !countdown) {
+                return;
+            }
+            pendingCountdownMsRef.current = null;
+
+            countdownAnimationRef.current?.cancel();
+            const animation = countdown.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], {
+                duration: durationMs,
+                easing: "linear",
+                fill: "forwards",
+            });
+            animation.onfinish = function handleCountdownFinished() {
+                countdownAnimationRef.current = null;
+                hide(true);
+            };
+            countdownAnimationRef.current = animation;
+            applyPauseState();
+        },
+        [countdownRevision, hide, applyPauseState],
+    );
+
+    React.useEffect(
+        function pauseWhileWindowInactive() {
+            function setWindowInactive(isInactive: boolean) {
+                if (isInactive) {
+                    pauseReasonsRef.current.add("windowInactive");
+                } else {
+                    pauseReasonsRef.current.delete("windowInactive");
+                }
+                applyPauseState();
+            }
+
+            function handleBlur() {
+                setWindowInactive(true);
+            }
+
+            function handleFocus() {
+                setWindowInactive(false);
+            }
+
+            setWindowInactive(!document.hasFocus());
+            window.addEventListener("blur", handleBlur);
+            window.addEventListener("focus", handleFocus);
+            return function removeWindowListeners() {
+                window.removeEventListener("blur", handleBlur);
+                window.removeEventListener("focus", handleFocus);
+            };
+        },
+        [applyPauseState],
+    );
+
+    React.useEffect(
+        function cleanUpOnUnmount() {
+            return function cleanUp() {
+                countdownAnimationRef.current?.cancel();
+                countdownAnimationRef.current = null;
+                cancelFlight();
+                hasInitialSnapshotRef.current = false;
+                previousIdentitiesRef.current = new Set();
+                shownIdentitiesRef.current = new Set();
+                pendingCountdownMsRef.current = null;
+            };
+        },
+        [cancelFlight],
+    );
+
+    const dismiss = React.useCallback(
+        function dismiss() {
+            hide(true);
+        },
+        [hide],
+    );
+
+    const pauseCountdown = React.useCallback(
+        function pauseCountdown() {
+            pauseReasonsRef.current.add("hover");
+            applyPauseState();
+        },
+        [applyPauseState],
+    );
+
+    const resumeCountdown = React.useCallback(
+        function resumeCountdown() {
+            pauseReasonsRef.current.delete("hover");
+            applyPauseState();
+        },
+        [applyPauseState],
+    );
+
+    return { entries, bannerRef, countdownRef, dismiss, pauseCountdown, resumeCountdown };
+}
+
+function makeBannerFlight(
+    source: HTMLElement | null,
+    target: HTMLElement | null,
+): { animation: Animation; cleanup: () => void } | null {
+    if (!source || !target || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        return null;
+    }
+
+    const layer = target.closest<HTMLElement>("[data-status-layer]");
+    const targetButton = target.closest<HTMLButtonElement>("button");
+    if (!layer || !targetButton) {
+        return null;
+    }
+    const button = targetButton;
+
+    const sourceRect = source.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const layerRect = layer.getBoundingClientRect();
+    if (
+        sourceRect.width === 0 ||
+        sourceRect.height === 0 ||
+        targetRect.width === 0 ||
+        targetRect.height === 0 ||
+        layerRect.width === 0 ||
+        layerRect.height === 0
+    ) {
+        return null;
+    }
+
+    // A plain pill instead of a clone of the banner: nothing to repaint while it flies
+    const pill = document.createElement("div");
+    pill.setAttribute("aria-hidden", "true");
+    Object.assign(pill.style, {
+        position: "absolute",
+        top: `${sourceRect.top - layerRect.top}px`,
+        left: `${sourceRect.left - layerRect.left}px`,
+        width: `${sourceRect.width}px`,
+        height: `${sourceRect.height}px`,
+        margin: "0",
+        zIndex: "calc(var(--z-overlay) + 1)",
+        pointerEvents: "none",
+        borderRadius: "9999px",
+        backgroundColor: window.getComputedStyle(source).backgroundColor,
+        transformOrigin: "top left",
+        willChange: "opacity, transform",
+    });
+    layer.append(pill);
+
+    const highlightClasses = ["relative", "z-toast", "rounded-sm", "motion-safe:animate-pulse"];
+    const addedHighlightClasses = highlightClasses.filter((className) => !button.classList.contains(className));
+    button.classList.add(...highlightClasses);
+
+    const deltaX = targetRect.left + targetRect.width / 2 - (sourceRect.left + sourceRect.width / 2);
+    const deltaY = targetRect.top + targetRect.height / 2 - (sourceRect.top + sourceRect.height / 2);
+    const controlX = deltaX * 0.5;
+    const controlY = deltaY * 0.5 - Math.max(96, sourceRect.height * 2.5);
+    const keyframes: Keyframe[] = Array.from({ length: 9 }, function makeArcKeyframe(_, index) {
+        const progress = index / 8;
+        const inverseProgress = 1 - progress;
+        const centerX = 2 * inverseProgress * progress * controlX + progress ** 2 * deltaX;
+        const centerY = 2 * inverseProgress * progress * controlY + progress ** 2 * deltaY;
+        const widthProgress = progress ** 0.65;
+        const heightProgress = progress ** 1.7;
+        const width = sourceRect.width + (targetRect.width - sourceRect.width) * widthProgress;
+        const height = sourceRect.height + (targetRect.height - sourceRect.height) * heightProgress;
+        const translateX = centerX + (sourceRect.width - width) / 2;
+        const translateY = centerY + (sourceRect.height - height) / 2;
+
+        return {
+            transform: `translate3d(${translateX}px, ${translateY}px, 0)`,
+            width: `${width}px`,
+            height: `${height}px`,
+            opacity: Math.max(0, 1 - (progress - 0.8) / 0.2),
+            borderRadius: `${widthProgress * 50}%`,
+            offset: progress,
+        };
+    });
+    const animation = clone.animate(keyframes, {
+        duration: 850,
+        easing: "ease-in-out",
+        fill: "forwards",
+    });
+    const iconAnimation = target.animate(
+        [
+            { transform: "scale(1)", offset: 0 },
+            { transform: "scale(1)", offset: 0.65 },
+            { transform: "scale(1.12)", offset: 0.88 },
+            { transform: "scale(1)", offset: 1 },
+        ],
+        { duration: 850, easing: "cubic-bezier(0.35, 0, 0.65, 1)" },
+    );
+    function cleanup() {
+        clone.remove();
+        iconAnimation.cancel();
+        for (const className of addedHighlightClasses) {
+            button.classList.remove(className);
+        }
+    }
+    return { animation, cleanup };
+}

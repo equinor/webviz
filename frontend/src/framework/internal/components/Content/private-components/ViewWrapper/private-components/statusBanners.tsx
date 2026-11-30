@@ -1,11 +1,12 @@
 import React from "react";
 
+import { Close, Replay } from "@mui/icons-material";
+
 import {
     ModuleInstanceStatusManagerTopic,
     type ModuleInstanceStatusManager,
     type StatusEntry,
 } from "@framework/internal/ModuleInstanceStatusManager";
-import { useUserSettings } from "@framework/internal/providers/UserSettingsProvider";
 import {
     makeActionRequiredText,
     makeDisplayedStatusEntries,
@@ -15,27 +16,26 @@ import type { ModuleInstance } from "@framework/ModuleInstance";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import type { Workbench } from "@framework/Workbench";
 import { Button } from "@lib/components/Button";
-import { Popover } from "@lib/components/Popover";
 import { Tooltip } from "@lib/components/Tooltip";
 import { Typography } from "@lib/components/Typography";
 import { usePublishSubscribeTopicValue } from "@lib/utils/PublishSubscribeDelegate";
 import { resolveClassNames } from "@lib/utils/resolveClassNames";
 
 import { StatusCategoryIcon } from "./statusCategoryIcon";
-import { StatusOverview } from "./statusOverview";
 import { useModuleSettingsNavigation } from "./useModuleSettingsNavigation";
+import { useTransientStatusBanner, type TransientStatusBanner } from "./useTransientStatusBanner";
 
 type StatusBannersProps = {
     workbench: Workbench;
     moduleInstance: ModuleInstance<any, any>;
-    warningStatusIconRef: React.RefObject<HTMLSpanElement>;
+    statusIconRef: React.RefObject<HTMLSpanElement>;
 };
 
 const DATA_STATUS_BANNER_MIN_TIMEOUT_MS = 5000;
-const DATA_STATUS_BANNER_MS_PER_CHARACTER = 40;
+// Longer, since the banner offers an action
+const REQUEST_FAILURE_BANNER_MIN_TIMEOUT_MS = 10000;
 
 export function StatusBanners(props: StatusBannersProps): React.ReactNode {
-    const { settings, setShowStatusBanners } = useUserSettings();
     const { areSettingsVisible, openSettings } = useModuleSettingsNavigation(
         props.workbench,
         props.moduleInstance.getId(),
@@ -48,205 +48,102 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
         [statusEntries, isLoading],
     );
     const actionRequired = entries.filter((entry) => entry.category === StatusCategory.ACTION_REQUIRED);
-    const requestFailures = entries.filter((entry) => entry.category === StatusCategory.RETRYABLE_ERROR);
-    const activeDataStatuses = React.useMemo(
-        () =>
-            entries.filter(
-                (entry) => entry.category === StatusCategory.DATA_ERROR || entry.category === StatusCategory.WARNING,
-            ),
+    const requestFailures = React.useMemo(
+        () => entries.filter((entry) => entry.category === StatusCategory.RETRYABLE_ERROR),
         [entries],
     );
-    const details = entries.filter((entry) => entry.category !== StatusCategory.ACTION_REQUIRED);
-
-    const [transientDataStatuses, setTransientDataStatuses] = React.useState<StatusEntry[]>([]);
-    const hasInitialStatusSnapshotRef = React.useRef(false);
-    const previousDataStatusIdentitiesRef = React.useRef<ReadonlySet<string>>(new Set());
-    const transientDataStatusIdentitiesRef = React.useRef<ReadonlySet<string>>(new Set());
-    const previousCountdownIdentitiesRef = React.useRef<ReadonlySet<string>>(new Set());
-    const warningBannerRef = React.useRef<HTMLDivElement>(null);
-    const countdownRef = React.useRef<HTMLDivElement>(null);
-    const timeoutRef = React.useRef<number | null>(null);
-    const countdownDurationRef = React.useRef(DATA_STATUS_BANNER_MIN_TIMEOUT_MS);
-    const countdownAnimationRef = React.useRef<Animation | null>(null);
-    const flightAnimationRef = React.useRef<Animation | null>(null);
-    const flightCleanupRef = React.useRef<(() => void) | null>(null);
-
-    React.useEffect(
-        function trackNewDataStatuses() {
-            const activeEntriesByIdentity = new Map(activeDataStatuses.map((entry) => [entry.identity, entry]));
-            const activeIdentities = new Set(activeEntriesByIdentity.keys());
-            if (!hasInitialStatusSnapshotRef.current) {
-                if (isLoading) {
-                    return;
-                }
-                previousDataStatusIdentitiesRef.current = activeIdentities;
-                hasInitialStatusSnapshotRef.current = true;
-                return;
-            }
-
-            if (isLoading) {
-                return;
-            }
-
-            const newEntries = activeDataStatuses.filter(
-                (entry) => !previousDataStatusIdentitiesRef.current.has(entry.identity),
-            );
-            previousDataStatusIdentitiesRef.current = activeIdentities;
-
-            if (!settings.showStatusBanners) {
-                if (timeoutRef.current !== null) {
-                    window.clearTimeout(timeoutRef.current);
-                    timeoutRef.current = null;
-                }
-                transientDataStatusIdentitiesRef.current = new Set();
-                // Clear pending transient banners when the global preference is disabled.
-                // eslint-disable-next-line @eslint-react/set-state-in-effect
-                setTransientDataStatuses([]);
-                return;
-            }
-
-            const nextTransientIdentities =
-                newEntries.length > 0
-                    ? new Set(newEntries.map((entry) => entry.identity))
-                    : new Set(
-                          Array.from(transientDataStatusIdentitiesRef.current).filter((identity) =>
-                              activeIdentities.has(identity),
-                          ),
-                      );
-            transientDataStatusIdentitiesRef.current = nextTransientIdentities;
-            const nextTransientStatuses = Array.from(nextTransientIdentities).flatMap((identity) => {
-                const entry = activeEntriesByIdentity.get(identity);
-                return entry ? [entry] : [];
-            });
-            // Reflect new statuses and remove ones that resolved before their timeout.
-            // eslint-disable-next-line @eslint-react/set-state-in-effect
-            setTransientDataStatuses(nextTransientStatuses);
-
-            if (newEntries.length === 0) {
-                if (nextTransientIdentities.size === 0 && timeoutRef.current !== null) {
-                    window.clearTimeout(timeoutRef.current);
-                    timeoutRef.current = null;
-                }
-                return;
-            }
-
-            if (timeoutRef.current !== null) {
-                window.clearTimeout(timeoutRef.current);
-            }
-            const bannerSummary = makeNewDataStatusSummary(nextTransientStatuses, statusManager);
-            const timeoutDuration = Math.max(
-                DATA_STATUS_BANNER_MIN_TIMEOUT_MS,
-                bannerSummary.length * DATA_STATUS_BANNER_MS_PER_CHARACTER,
-            );
-            countdownDurationRef.current = timeoutDuration;
-            flightAnimationRef.current?.cancel();
-            flightCleanupRef.current?.();
-            flightAnimationRef.current = null;
-            flightCleanupRef.current = null;
-            timeoutRef.current = window.setTimeout(function handleDataStatusTimeout() {
-                timeoutRef.current = null;
-                if (transientDataStatusIdentitiesRef.current.size > 0) {
-                    const flight = makeBannerFlight(warningBannerRef.current, props.warningStatusIconRef.current);
-                    if (flight) {
-                        flightAnimationRef.current = flight.animation;
-                        flightCleanupRef.current = flight.cleanup;
-                        flight.animation.onfinish = function removeBannerFlight() {
-                            flight.cleanup();
-                            flightAnimationRef.current = null;
-                            flightCleanupRef.current = null;
-                        };
-                    }
-                }
-                transientDataStatusIdentitiesRef.current = new Set();
-                setTransientDataStatuses([]);
-            }, timeoutDuration);
-        },
-        [activeDataStatuses, isLoading, props.warningStatusIconRef, settings.showStatusBanners, statusManager],
+    const dataErrors = React.useMemo(
+        () => entries.filter((entry) => entry.category === StatusCategory.DATA_ERROR),
+        [entries],
+    );
+    const warnings = React.useMemo(
+        () => entries.filter((entry) => entry.category === StatusCategory.WARNING),
+        [entries],
     );
 
-    React.useEffect(
-        function animateCountdownBar() {
-            const currentIdentities = new Set(transientDataStatuses.map((entry) => entry.identity));
-            const hasNewStatuses = Array.from(currentIdentities).some(
-                (identity) => !previousCountdownIdentitiesRef.current.has(identity),
-            );
-            previousCountdownIdentitiesRef.current = currentIdentities;
-
-            if (currentIdentities.size === 0) {
-                countdownAnimationRef.current?.cancel();
-                countdownAnimationRef.current = null;
-                return;
-            }
-            if (!hasNewStatuses) {
-                return;
-            }
-
-            const countdown = countdownRef.current;
-            if (!countdown) {
-                return;
-            }
-            countdownAnimationRef.current?.cancel();
-            countdownAnimationRef.current = countdown.animate(
-                [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
-                {
-                    duration: countdownDurationRef.current,
-                    easing: "linear",
-                    fill: "forwards",
-                },
-            );
-        },
-        [transientDataStatuses],
-    );
-
-    React.useEffect(function cleanUpBannerTimeoutAndFlight() {
-        return function cleanUp() {
-            if (timeoutRef.current !== null) {
-                window.clearTimeout(timeoutRef.current);
-                timeoutRef.current = null;
-            }
-            countdownAnimationRef.current?.cancel();
-            flightAnimationRef.current?.cancel();
-            flightCleanupRef.current?.();
-            countdownAnimationRef.current = null;
-            flightAnimationRef.current = null;
-            flightCleanupRef.current = null;
-            previousDataStatusIdentitiesRef.current = new Set();
-            hasInitialStatusSnapshotRef.current = false;
-            transientDataStatusIdentitiesRef.current = new Set();
-            previousCountdownIdentitiesRef.current = new Set();
-        };
-    }, []);
-
-    const hasVisibleBanners =
-        actionRequired.length > 0 || requestFailures.length > 0 || transientDataStatuses.length > 0;
-    if (!settings.showStatusBanners || !hasVisibleBanners) {
-        return null;
+    const requestFailureBanner = useTransientStatusBanner({
+        activeEntries: requestFailures,
+        isLoading,
+        minTimeoutMs: REQUEST_FAILURE_BANNER_MIN_TIMEOUT_MS,
+        makeText: makeRequestFailureText,
+        flightTargetRef: props.statusIconRef,
+    });
+    function makeDataStatusText(dataStatuses: readonly StatusEntry[]) {
+        return makeNewDataStatusSummary(dataStatuses, statusManager);
     }
 
-    function hideBanners() {
-        if (timeoutRef.current !== null) {
-            window.clearTimeout(timeoutRef.current);
-            timeoutRef.current = null;
-        }
-        transientDataStatusIdentitiesRef.current = new Set();
-        setTransientDataStatuses([]);
-        setShowStatusBanners(false);
+    const dataErrorBanner = useTransientStatusBanner({
+        activeEntries: dataErrors,
+        isLoading,
+        minTimeoutMs: DATA_STATUS_BANNER_MIN_TIMEOUT_MS,
+        makeText: makeDataStatusText,
+        flightTargetRef: props.statusIconRef,
+    });
+    const warningBanner = useTransientStatusBanner({
+        activeEntries: warnings,
+        isLoading,
+        minTimeoutMs: DATA_STATUS_BANNER_MIN_TIMEOUT_MS,
+        makeText: makeDataStatusText,
+        flightTargetRef: props.statusIconRef,
+    });
+
+    const hasVisibleBanners =
+        actionRequired.length > 0 ||
+        requestFailureBanner.entries.length > 0 ||
+        dataErrorBanner.entries.length > 0 ||
+        warningBanner.entries.length > 0;
+
+    const { resumeCountdown: resumeRequestFailureCountdown } = requestFailureBanner;
+    const { resumeCountdown: resumeDataErrorCountdown } = dataErrorBanner;
+    const { resumeCountdown: resumeWarningCountdown } = warningBanner;
+    React.useEffect(
+        // Closing the last banner while hovering removes the container without a pointer leave event
+        function releaseHoverPauseWithoutBanners() {
+            if (hasVisibleBanners) {
+                return;
+            }
+            resumeRequestFailureCountdown();
+            resumeDataErrorCountdown();
+            resumeWarningCountdown();
+        },
+        [hasVisibleBanners, resumeRequestFailureCountdown, resumeDataErrorCountdown, resumeWarningCountdown],
+    );
+
+    if (!hasVisibleBanners) {
+        return null;
     }
 
     function retryAll() {
         statusManager.retryAll();
     }
 
-    const transientSummary = makeNewDataStatusSummary(transientDataStatuses, statusManager);
+    const retryableFailures = requestFailureBanner.entries.filter((entry) => entry.canRetry);
+
+    function retrySingleFailure() {
+        statusManager.retry(retryableFailures[0].id);
+    }
+
+    // Hovering any banner pauses all countdowns, so no banner disappears while the user is reading or acting
+    function pauseCountdowns() {
+        requestFailureBanner.pauseCountdown();
+        dataErrorBanner.pauseCountdown();
+        warningBanner.pauseCountdown();
+    }
+
+    function resumeCountdowns() {
+        requestFailureBanner.resumeCountdown();
+        dataErrorBanner.resumeCountdown();
+        warningBanner.resumeCountdown();
+    }
 
     return (
-        <div className="z-overlay absolute top-0 max-h-full w-full overflow-y-auto select-none">
+        <div
+            className="z-overlay absolute top-0 max-h-full w-full overflow-y-auto select-none"
+            onPointerEnter={pauseCountdowns}
+            onPointerLeave={resumeCountdowns}
+        >
             {actionRequired.length > 0 && (
-                <Banner
-                    category={StatusCategory.ACTION_REQUIRED}
-                    text={makeActionRequiredText(actionRequired.length)}
-                    onHide={hideBanners}
-                >
+                <Banner category={StatusCategory.ACTION_REQUIRED} text={makeActionRequiredText(actionRequired.length)}>
                     {!areSettingsVisible && (
                         <Button size="small" variant="outlined" tone="danger" onClick={openSettings}>
                             Open settings
@@ -254,37 +151,39 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
                     )}
                 </Banner>
             )}
-            {requestFailures.length > 0 && (
-                <Popover.Root>
-                    <Banner
-                        category={StatusCategory.RETRYABLE_ERROR}
-                        text={`${requestFailures.length} request ${requestFailures.length === 1 ? "failure" : "failures"}`}
-                        onHide={hideBanners}
-                        showDetails
-                    >
-                        {requestFailures.some((entry) => entry.canRetry) && (
-                            <Button size="small" variant="outlined" tone="danger" onClick={retryAll}>
-                                Retry all
-                            </Button>
-                        )}
-                    </Banner>
-                    <Popover.Popup align="start">
-                        <Popover.Title fontSize="sm">Module status</Popover.Title>
-                        <StatusOverview statusManager={statusManager} entries={details} />
-                    </Popover.Popup>
-                </Popover.Root>
-            )}
-            {transientDataStatuses.length > 0 && (
+            {requestFailureBanner.entries.length > 0 && (
                 <Banner
-                    category={
-                        transientDataStatuses.some((entry) => entry.category === StatusCategory.DATA_ERROR)
-                            ? StatusCategory.DATA_ERROR
-                            : StatusCategory.WARNING
-                    }
-                    text={transientSummary}
-                    onHide={hideBanners}
-                    elementRef={warningBannerRef}
-                    countdownRef={countdownRef}
+                    category={StatusCategory.RETRYABLE_ERROR}
+                    text={makeRequestFailureText(requestFailureBanner.entries)}
+                    details={makeStatusDetailsText(requestFailureBanner.entries, statusManager)}
+                    transientBanner={requestFailureBanner}
+                >
+                    {retryableFailures.length === 1 && (
+                        <Button size="small" variant="outlined" tone="neutral" onClick={retrySingleFailure}>
+                            <Replay /> Retry
+                        </Button>
+                    )}
+                    {retryableFailures.length > 1 && (
+                        <Button size="small" variant="outlined" tone="neutral" onClick={retryAll}>
+                            <Replay /> Retry all
+                        </Button>
+                    )}
+                </Banner>
+            )}
+            {dataErrorBanner.entries.length > 0 && (
+                <Banner
+                    category={StatusCategory.DATA_ERROR}
+                    text={makeNewDataStatusSummary(dataErrorBanner.entries, statusManager)}
+                    details={makeStatusDetailsText(dataErrorBanner.entries, statusManager)}
+                    transientBanner={dataErrorBanner}
+                />
+            )}
+            {warningBanner.entries.length > 0 && (
+                <Banner
+                    category={StatusCategory.WARNING}
+                    text={makeNewDataStatusSummary(warningBanner.entries, statusManager)}
+                    details={makeStatusDetailsText(warningBanner.entries, statusManager)}
+                    transientBanner={warningBanner}
                 />
             )}
         </div>
@@ -294,27 +193,31 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
 type BannerProps = {
     category: StatusCategory;
     text: string;
-    onHide: () => void;
-    showDetails?: boolean;
+    /** Read-only overview of the banner's statuses, shown in a tooltip when hovering the text */
+    details?: string;
+    /** Makes the banner hide itself after a countdown, and adds a close button */
+    transientBanner?: TransientStatusBanner;
     children?: React.ReactNode;
-    elementRef?: React.RefObject<HTMLDivElement>;
-    countdownRef?: React.RefObject<HTMLDivElement>;
 };
 
 function Banner(props: BannerProps): React.ReactNode {
     const isWarning = props.category === StatusCategory.WARNING;
-    const summary = (
-        <>
-            <StatusCategoryIcon category={props.category} />
-            <span className="min-w-0 truncate" title={props.text}>
-                {props.text}
-            </span>
-        </>
-    );
 
+    const content = (
+        <Typography
+            as="span"
+            size="xs"
+            layoutClassName={resolveClassNames("gap-x-2xs flex min-w-0 flex-1 items-center", {
+                "cursor-help": props.details !== undefined,
+            })}
+        >
+            <StatusCategoryIcon category={props.category} />
+            <span className="min-w-0 truncate">{props.text}</span>
+        </Typography>
+    );
     return (
         <div
-            ref={props.elementRef}
+            ref={props.transientBanner?.bannerRef}
             className={resolveClassNames(
                 "px-xs gap-x-xs py-4xs text-body-lg shadow-elevation-raised relative flex shrink-0 items-center justify-between border-b backdrop-blur-xs",
                 {
@@ -323,43 +226,80 @@ function Banner(props: BannerProps): React.ReactNode {
                 },
             )}
         >
-            {props.showDetails ? (
-                <Popover.Trigger
-                    variant="ghost"
-                    tone="neutral"
-                    size="small"
-                    layoutClassName="min-w-0 flex-1 justify-start"
-                    aria-label={`${props.text}; show status details`}
-                >
-                    {summary}
-                </Popover.Trigger>
+            {props.details !== undefined ? (
+                <Tooltip content={props.details} side="bottom" align="start">
+                    {content}
+                </Tooltip>
             ) : (
-                <Typography as="span" size="xs" layoutClassName="gap-x-2xs flex min-w-0 flex-1 items-center">
-                    {summary}
-                </Typography>
+                content
             )}
             <div className="gap-x-2xs flex min-h-6 shrink-0 items-center">
                 {props.children}
-                <Tooltip content="Restore banners in Global settings in the top bar.">
-                    <Button size="small" variant="ghost" tone="neutral" onClick={props.onHide}>
-                        <Typography as="span" size="xs">
-                            Hide all banners
-                        </Typography>
+                {props.transientBanner && (
+                    <Button
+                        size="small"
+                        variant="ghost"
+                        tone="neutral"
+                        iconOnly
+                        aria-label="Close"
+                        title="Close"
+                        onClick={props.transientBanner.dismiss}
+                    >
+                        <Close fontSize="inherit" />
                     </Button>
-                </Tooltip>
+                )}
             </div>
-            {props.countdownRef && (
+            {props.transientBanner && (
                 <div
-                    ref={props.countdownRef}
+                    ref={props.transientBanner.countdownRef}
                     aria-hidden="true"
-                    className={resolveClassNames("absolute inset-x-0 bottom-0 h-[2px] origin-left", {
-                        "bg-warning-strong": isWarning,
-                        "bg-danger-strong": !isWarning,
-                    })}
+                    className={resolveClassNames(
+                        "absolute inset-x-0 bottom-0 h-[2px] origin-left [transform:scaleX(0)]",
+                        {
+                            "bg-warning-strong": isWarning,
+                            "bg-danger-strong": !isWarning,
+                        },
+                    )}
                 />
             )}
         </div>
     );
+}
+
+// Short causes of retryable request failures, by HTTP status code (as reported in `additionalInfo.statusCode`)
+const REQUEST_FAILURE_CAUSES: Partial<Record<number, string>> = {
+    408: "Request timed out",
+    429: "Too many requests",
+    502: "Service unavailable",
+    503: "Service unavailable",
+    504: "Request timed out",
+};
+
+/**
+ * A single failure shows its message. Several show their count, followed by their causes - each once, with its
+ * count, e.g. "3 request failures: Service unavailable (2), Request timed out".
+ * Failures without a known status code, e.g. network errors, use their message as cause.
+ */
+function makeRequestFailureText(entries: readonly StatusEntry[]): string {
+    if (entries.length === 1) {
+        return entries[0].message;
+    }
+
+    const countsPerCause = new Map<string, number>();
+    for (const entry of entries) {
+        const cause = getRequestFailureCause(entry);
+        countsPerCause.set(cause, (countsPerCause.get(cause) ?? 0) + 1);
+    }
+    const causes = Array.from(countsPerCause.entries()).map(function makeCauseWithCount([cause, count]) {
+        return count > 1 ? `${cause} (${count})` : cause;
+    });
+
+    return `${entries.length} request failures: ${causes.join(", ")}`;
+}
+
+function getRequestFailureCause(entry: StatusEntry): string {
+    const statusCode = entry.additionalInfo?.statusCode;
+    return (typeof statusCode === "number" ? REQUEST_FAILURE_CAUSES[statusCode] : undefined) ?? entry.message;
 }
 
 function makeNewDataStatusSummary(entries: readonly StatusEntry[], statusManager: ModuleInstanceStatusManager): string {
@@ -374,102 +314,25 @@ function makeNewDataStatusSummary(entries: readonly StatusEntry[], statusManager
         .join(" · ");
 }
 
-function makeBannerFlight(
-    source: HTMLElement | null,
-    target: HTMLElement | null,
-): { animation: Animation; cleanup: () => void } | null {
-    if (!source || !target || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        return null;
-    }
+/**
+ * One line per status (stacks summarized), followed by its additional info, e.g. status code and endpoint.
+ */
+function makeStatusDetailsText(entries: readonly StatusEntry[], statusManager: ModuleInstanceStatusManager): string {
+    return makeStatusItems(entries)
+        .map(function makeStatusItemDetails(item) {
+            if (item.stack && item.entries.length > 1) {
+                const summary = statusManager.summarizeStack(item.entries.map((entry) => entry.id));
+                return `• ${item.stack.title} (${item.entries.length})${summary ? `: ${summary}` : ""}`;
+            }
 
-    const layer = target.closest<HTMLElement>("[data-warning-status-layer]");
-    const targetButton = target.closest<HTMLButtonElement>("button");
-    if (!layer || !targetButton) {
-        return null;
-    }
-    const button = targetButton;
-
-    const sourceRect = source.getBoundingClientRect();
-    const targetRect = target.getBoundingClientRect();
-    const layerRect = layer.getBoundingClientRect();
-    if (
-        sourceRect.width === 0 ||
-        sourceRect.height === 0 ||
-        targetRect.width === 0 ||
-        targetRect.height === 0 ||
-        layerRect.width === 0 ||
-        layerRect.height === 0
-    ) {
-        return null;
-    }
-
-    const clone = source.cloneNode(true) as HTMLElement;
-    clone.setAttribute("aria-hidden", "true");
-    clone.inert = true;
-    Object.assign(clone.style, {
-        position: "absolute",
-        top: `${sourceRect.top - layerRect.top}px`,
-        left: `${sourceRect.left - layerRect.left}px`,
-        width: `${sourceRect.width}px`,
-        height: `${sourceRect.height}px`,
-        margin: "0",
-        zIndex: "calc(var(--z-overlay) + 1)",
-        pointerEvents: "none",
-        overflow: "hidden",
-        transformOrigin: "top left",
-        willChange: "height, opacity, transform, width",
-    });
-    layer.append(clone);
-
-    const highlightClasses = ["relative", "z-toast", "rounded-sm", "motion-safe:animate-pulse"];
-    const addedHighlightClasses = highlightClasses.filter((className) => !button.classList.contains(className));
-    button.classList.add(...highlightClasses);
-
-    const deltaX = targetRect.left + targetRect.width / 2 - (sourceRect.left + sourceRect.width / 2);
-    const deltaY = targetRect.top + targetRect.height / 2 - (sourceRect.top + sourceRect.height / 2);
-    const controlX = deltaX * 0.5;
-    const controlY = deltaY * 0.5 - Math.max(96, sourceRect.height * 2.5);
-    const keyframes: Keyframe[] = Array.from({ length: 9 }, function makeArcKeyframe(_, index) {
-        const progress = index / 8;
-        const inverseProgress = 1 - progress;
-        const centerX = 2 * inverseProgress * progress * controlX + progress ** 2 * deltaX;
-        const centerY = 2 * inverseProgress * progress * controlY + progress ** 2 * deltaY;
-        const widthProgress = progress ** 0.65;
-        const heightProgress = progress ** 1.7;
-        const width = sourceRect.width + (targetRect.width - sourceRect.width) * widthProgress;
-        const height = sourceRect.height + (targetRect.height - sourceRect.height) * heightProgress;
-        const translateX = centerX + (sourceRect.width - width) / 2;
-        const translateY = centerY + (sourceRect.height - height) / 2;
-
-        return {
-            transform: `translate3d(${translateX}px, ${translateY}px, 0)`,
-            width: `${width}px`,
-            height: `${height}px`,
-            opacity: Math.max(0, 1 - (progress - 0.8) / 0.2),
-            borderRadius: `${widthProgress * 50}%`,
-            offset: progress,
-        };
-    });
-    const animation = clone.animate(keyframes, {
-        duration: 850,
-        easing: "ease-in-out",
-        fill: "forwards",
-    });
-    const iconAnimation = target.animate(
-        [
-            { transform: "scale(1)", offset: 0 },
-            { transform: "scale(1)", offset: 0.65 },
-            { transform: "scale(1.12)", offset: 0.88 },
-            { transform: "scale(1)", offset: 1 },
-        ],
-        { duration: 850, easing: "cubic-bezier(0.35, 0, 0.65, 1)" },
-    );
-    function cleanup() {
-        clone.remove();
-        iconAnimation.cancel();
-        for (const className of addedHighlightClasses) {
-            button.classList.remove(className);
-        }
-    }
-    return { animation, cleanup };
+            const entry = item.entries[0];
+            if (!entry.additionalInfo) {
+                return `• ${entry.message}`;
+            }
+            const additionalInfo = Object.entries(entry.additionalInfo)
+                .map(([key, value]) => `${key}: ${value}`)
+                .join(" · ");
+            return `• ${entry.message}\n   ${additionalInfo}`;
+        })
+        .join("\n");
 }

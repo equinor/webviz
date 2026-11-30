@@ -42,7 +42,7 @@ export const ViewWrapper: React.FC<ViewWrapperProps> = (props) => {
     const isActive = props.moduleInstance.getId() === activeModuleInstanceId;
 
     const ref = React.useRef<HTMLDivElement>(null);
-    const warningStatusIconRef = React.useRef<HTMLSpanElement>(null);
+    const statusIconRef = React.useRef<HTMLSpanElement>(null);
 
     const guiMessageBroker = props.workbench.getGuiMessageBroker();
 
@@ -107,7 +107,7 @@ export const ViewWrapper: React.FC<ViewWrapperProps> = (props) => {
         handleModuleClick();
     }
 
-    function makeHeader(statusIconRef?: React.RefObject<HTMLSpanElement>) {
+    function makeHeader(headerStatusIconRef?: React.RefObject<HTMLSpanElement>) {
         return (
             <Header
                 workbench={props.workbench}
@@ -115,7 +115,7 @@ export const ViewWrapper: React.FC<ViewWrapperProps> = (props) => {
                 isMinimized={props.isMinimized}
                 moduleInstance={props.moduleInstance}
                 isDragged={props.isDragged}
-                warningStatusIconRef={statusIconRef}
+                statusIconRef={headerStatusIconRef}
                 onPointerDown={handleHeaderPointerDown}
             />
         );
@@ -181,7 +181,7 @@ export const ViewWrapper: React.FC<ViewWrapperProps> = (props) => {
                             },
                         )}
                     />
-                    {makeHeader(warningStatusIconRef)}
+                    {makeHeader(statusIconRef)}
                     <div
                         className={resolveClassNames("h-0 grow overflow-auto", {
                             hidden: props.changingLayout || props.isMinimized,
@@ -191,7 +191,7 @@ export const ViewWrapper: React.FC<ViewWrapperProps> = (props) => {
                         <ViewContent
                             workbench={props.workbench}
                             moduleInstance={props.moduleInstance}
-                            warningStatusIconRef={warningStatusIconRef}
+                            statusIconRef={statusIconRef}
                         />
                         <ChannelReceiverNodesWrapper
                             forwardedRef={ref}
