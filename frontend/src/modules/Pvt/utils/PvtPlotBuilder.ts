@@ -137,10 +137,16 @@ export class PvtPlotBuilder {
         phase: PhaseType,
         colorBy: GroupBy,
         colorSet: ColorSet,
+        highlightedRealization: number | null = null,
     ): void {
         const figure = this.getFigureAndAssertValidity();
 
         const tableCollections = this._pvtDataAccessor.getTableCollections();
+
+        // A highlighted realization that isn't among the plotted ones highlights nothing, and dims nothing
+        const activeHighlightedRealization = tableCollections.some((el) => el.realization === highlightedRealization)
+            ? highlightedRealization
+            : null;
 
         const colors = this.makeColorsArray(colorBy, colorSet, pvtNums.length, tableCollections.length);
 
@@ -196,6 +202,12 @@ export class PvtPlotBuilder {
                         }
                     }
 
+                    const isDimmed =
+                        activeHighlightedRealization !== null &&
+                        tableCollection.realization !== activeHighlightedRealization;
+                    const opacity = isDimmed ? 0.2 : 1;
+                    const lineWidth = activeHighlightedRealization !== null && !isDimmed ? 3 : 2;
+
                     let i = 0;
                     let color = colors[collectionIndex];
                     if (colorBy === GroupBy.PVT_NUM) {
@@ -217,8 +229,10 @@ export class PvtPlotBuilder {
                                 x: tracePointDataArray.map((el) => el.pressure),
                                 y: tracePointDataArray.map((el) => el.dependentVariableValue),
                                 mode: "lines+markers",
+                                opacity,
                                 line: {
                                     color,
+                                    width: lineWidth,
                                 },
                                 name: "",
                                 showlegend: false,
@@ -242,8 +256,10 @@ export class PvtPlotBuilder {
                             y: borderTracePoints.map((el) => el.dependentVariableValue),
                             mode: "lines",
                             name: `PVTNum ${table.pvtnum}`,
+                            opacity,
                             line: {
                                 color,
+                                width: lineWidth,
                             },
                             showlegend: false,
                             legendgroup: `group-${legendGroupIndex}`,
@@ -271,8 +287,10 @@ export class PvtPlotBuilder {
                                 y: [null],
                                 mode: "lines+markers",
                                 name: traceLegendName,
+                                opacity,
                                 line: {
                                     color,
+                                    width: lineWidth,
                                 },
                                 legendgroup: `group-${legendGroupIndex}`,
                                 showlegend: true,

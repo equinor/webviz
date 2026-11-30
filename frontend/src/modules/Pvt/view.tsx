@@ -25,6 +25,7 @@ export function View({ viewContext, workbenchSettings, workbenchSession }: Modul
     const selectedPhase = viewContext.useSettingsToViewInterfaceValue("selectedPhase");
     const selectedGroupBy = viewContext.useSettingsToViewInterfaceValue("selectedGroupBy");
     const selectedPlots = viewContext.useSettingsToViewInterfaceValue("selectedDependentVariables");
+    const highlightedRealization = viewContext.useSettingsToViewInterfaceValue("highlightedRealization");
     const { pvtDataAccessor, isFetching, allQueriesFailed } =
         viewContext.useSettingsToViewInterfaceValue("pvtDataAccessorWithStatus");
 
@@ -47,7 +48,9 @@ export function View({ viewContext, workbenchSettings, workbenchSession }: Modul
         }
 
         if (!pvtDataAccessor) {
-            return <ContentMessage type={ContentMessageType.INFO}>No data loaded yet.</ContentMessage>;
+            return (
+                <ContentMessage type={ContentMessageType.INFO}>No PVT data to show. Check the settings.</ContentMessage>
+            );
         }
 
         if (!selectedPvtNums) {
@@ -72,7 +75,14 @@ export function View({ viewContext, workbenchSettings, workbenchSession }: Modul
 
         const pvtPlotBuilder = new PvtPlotBuilder(pvtDataAccessor, makeEnsembleDisplayName);
         pvtPlotBuilder.makeLayout(selectedPhase, selectedPlots, wrapperDivSize);
-        pvtPlotBuilder.makeTraces(selectedPlots, selectedPvtNums, selectedPhase, selectedGroupBy, colorSet);
+        pvtPlotBuilder.makeTraces(
+            selectedPlots,
+            selectedPvtNums,
+            selectedPhase,
+            selectedGroupBy,
+            colorSet,
+            highlightedRealization,
+        );
 
         return <Plot layout={pvtPlotBuilder.makePlotLayout()} data={pvtPlotBuilder.makePlotData()} />;
     }
