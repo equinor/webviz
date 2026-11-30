@@ -80,24 +80,35 @@ export function useTransientStatusBanner(options: TransientStatusBannerOptions):
 
     const hide = React.useCallback(
         function hide(withFlight: boolean) {
+            // Nothing shown, or already leaving (the banner stays while it darkens before the flight)
+            if (shownIdentitiesRef.current.size === 0) {
+                return;
+            }
+
             countdownAnimationRef.current?.cancel();
             countdownAnimationRef.current = null;
             pendingCountdownMsRef.current = null;
+            shownIdentitiesRef.current = new Set();
 
-            if (withFlight && shownIdentitiesRef.current.size > 0) {
+            if (withFlight) {
                 cancelFlight();
                 const flight = makeBannerFlight(
                     bannerRef.current,
+                    countdownRef.current,
                     latestOptionsRef.current.flightTargetRef?.current ?? null,
                 );
                 if (flight) {
                     flightAnimationRef.current = flight.animation;
                     flightCleanupRef.current = flight.cleanup;
                     flight.animation.onfinish = cancelFlight;
+                    // The darkened block covers the banner now. Not called if new statuses cancel the flight
+                    flight.darkening.onfinish = function removeDarkenedBanner() {
+                        setEntries([]);
+                    };
+                    return;
                 }
             }
 
-            shownIdentitiesRef.current = new Set();
             setEntries([]);
         },
         [cancelFlight],
@@ -124,6 +135,11 @@ export function useTransientStatusBanner(options: TransientStatusBannerOptions):
 
             const newEntries = activeEntries.filter((entry) => !previousIdentitiesRef.current.has(entry.identity));
             previousIdentitiesRef.current = activeIdentities;
+
+            // Nothing to show or update; also keeps a leaving banner until its darkening has finished
+            if (newEntries.length === 0 && shownIdentitiesRef.current.size === 0) {
+                return;
+            }
 
             // New statuses are added to the announced ones, and announced statuses that resolved are removed
             const nextShownIdentities = new Set([
@@ -257,10 +273,15 @@ export function useTransientStatusBanner(options: TransientStatusBannerOptions):
     return { entries, bannerRef, countdownRef, dismiss, pauseCountdown, resumeCountdown };
 }
 
+// The flying block first fades in over the banner, turning it into the countdown bar's colour, then flies
+const FLIGHT_DARKEN_MS = 400;
+const FLIGHT_MS = 850;
+
 function makeBannerFlight(
     source: HTMLElement | null,
+    colorSource: HTMLElement | null,
     target: HTMLElement | null,
-): { animation: Animation; cleanup: () => void } | null {
+): { animation: Animation; darkening: Animation; cleanup: () => void } | null {
     if (!source || !target || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         return null;
     }
@@ -286,7 +307,7 @@ function makeBannerFlight(
         return null;
     }
 
-    // A plain pill instead of a clone of the banner: nothing to repaint while it flies
+    // A plain block with the banner's shape instead of a clone of the banner: nothing to repaint while it flies
     const pill = document.createElement("div");
     pill.setAttribute("aria-hidden", "true");
     Object.assign(pill.style, {
@@ -298,14 +319,13 @@ function makeBannerFlight(
         margin: "0",
         zIndex: "calc(var(--z-overlay) + 1)",
         pointerEvents: "none",
-        borderRadius: "9999px",
-        backgroundColor: window.getComputedStyle(source).backgroundColor,
+        backgroundColor: window.getComputedStyle(colorSource ?? source).backgroundColor,
         transformOrigin: "top left",
         willChange: "opacity, transform",
     });
     layer.append(pill);
 
-    const highlightClasses = ["relative", "z-toast", "rounded-sm", "motion-safe:animate-pulse"];
+    const highlightClasses = ["relative", "z-toast", "rounded-sm"];
     const addedHighlightClasses = highlightClasses.filter((className) => !button.classList.contains(className));
     button.classList.add(...highlightClasses);
 
@@ -324,18 +344,25 @@ function makeBannerFlight(
         const height = sourceRect.height + (targetRect.height - sourceRect.height) * heightProgress;
         const translateX = centerX + (sourceRect.width - width) / 2;
         const translateY = centerY + (sourceRect.height - height) / 2;
+        const scaleX = width / sourceRect.width;
+        const scaleY = height / sourceRect.height;
 
+        // Only transform and opacity, so the browser can run the flight off the main thread
         return {
-            transform: `translate3d(${translateX}px, ${translateY}px, 0)`,
-            width: `${width}px`,
-            height: `${height}px`,
+            transform: `translate3d(${translateX}px, ${translateY}px, 0) scale(${scaleX}, ${scaleY})`,
             opacity: Math.max(0, 1 - (progress - 0.8) / 0.2),
-            borderRadius: `${widthProgress * 50}%`,
             offset: progress,
         };
     });
-    const animation = clone.animate(keyframes, {
-        duration: 850,
+    const darkening = pill.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: FLIGHT_DARKEN_MS,
+        easing: "linear",
+        fill: "forwards",
+    });
+    // No backwards fill, so the darkening applies until the flight starts
+    const animation = pill.animate(keyframes, {
+        delay: FLIGHT_DARKEN_MS,
+        duration: FLIGHT_MS,
         easing: "ease-in-out",
         fill: "forwards",
     });
@@ -346,14 +373,15 @@ function makeBannerFlight(
             { transform: "scale(1.12)", offset: 0.88 },
             { transform: "scale(1)", offset: 1 },
         ],
-        { duration: 850, easing: "cubic-bezier(0.35, 0, 0.65, 1)" },
+        { delay: FLIGHT_DARKEN_MS, duration: FLIGHT_MS, easing: "cubic-bezier(0.35, 0, 0.65, 1)" },
     );
     function cleanup() {
-        clone.remove();
+        darkening.cancel();
+        pill.remove();
         iconAnimation.cancel();
         for (const className of addedHighlightClasses) {
             button.classList.remove(className);
         }
     }
-    return { animation, cleanup };
+    return { animation, darkening, cleanup };
 }
