@@ -1,24 +1,34 @@
+import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import type { InterfaceInitialization } from "@framework/UniDirectionalModuleComponentsInterface";
 
 import { selectedCurveTypeAtom } from "./settings/atoms/baseAtoms";
 import { highlightedRealizationAtom } from "./settings/atoms/dashboardSettingAtoms";
-import { relPermDataAccessorStatusAtom, visualizationSettingsAtom } from "./settings/atoms/derivedAtoms";
+import {
+    isRealizationDataQueryEnabledAtom,
+    tableDefinitionRealizationsAtom,
+    validRealizationNumbersAtom,
+    visualizationSettingsAtom,
+} from "./settings/atoms/derivedAtoms";
 import {
     selectedCurveNamesAtom,
+    selectedEnsembleIdentsAtom,
     selectedSaturationAxisNameAtom,
     selectedSatnumsAtom,
     selectedTableNameAtom,
 } from "./settings/atoms/persistableFixableAtoms";
-import type { CurveType, RelPermDataAccessorStatus, VisualizationSettings } from "./typesAndEnums";
+import type { CurveType, VisualizationSettings } from "./typesAndEnums";
 
-type SettingsToViewInterface = {
+export type SettingsToViewInterface = {
+    ensembleIdents: RegularEnsembleIdent[];
     tableName: string | null;
     saturationAxisName: string | null;
     curveNames: string[];
     satnums: number[];
     curveType: CurveType;
     visualizationSettings: VisualizationSettings;
-    relPermDataAccessorStatus: RelPermDataAccessorStatus;
+    isRealizationDataQueryEnabled: boolean;
+    validRealizationNumbers: number[];
+    tableDefinitionRealizations: (number[] | null)[];
     highlightedRealization: number | null;
 };
 
@@ -27,12 +37,15 @@ export type Interfaces = {
 };
 
 export const settingsToViewInterfaceInitialization: InterfaceInitialization<SettingsToViewInterface> = {
+    ensembleIdents: (get) => get(selectedEnsembleIdentsAtom).value,
     tableName: (get) => get(selectedTableNameAtom).value,
     saturationAxisName: (get) => get(selectedSaturationAxisNameAtom).value,
     curveNames: (get) => get(selectedCurveNamesAtom).value,
     satnums: (get) => get(selectedSatnumsAtom).value,
     curveType: (get) => get(selectedCurveTypeAtom),
     visualizationSettings: (get) => get(visualizationSettingsAtom),
-    relPermDataAccessorStatus: (get) => get(relPermDataAccessorStatusAtom),
+    isRealizationDataQueryEnabled: (get) => get(isRealizationDataQueryEnabledAtom),
+    validRealizationNumbers: (get) => get(validRealizationNumbersAtom),
+    tableDefinitionRealizations: (get) => get(tableDefinitionRealizationsAtom),
     highlightedRealization: (get) => get(highlightedRealizationAtom),
 };
