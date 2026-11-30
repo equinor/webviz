@@ -63,7 +63,8 @@ export function createRealizationLineTraces(
             lineWidth: isHighlighted ? 2 : 1,
             lineShape: getTraceLineShape(vec),
             legendGroup: sensitivityName,
-            hoverTemplate: `Sensitivity:<b>${sensitivityName}</b>  <br> Value: %{y} <br> Date: %{x}<br>`,
+            hoverTemplate: `Sensitivity:<b>${sensitivityName}</b><br>Value: %{y} <br>Date: %{x}<br>`,
+            hideTraceNameInHover: true,
         });
 
         if (isHighlighted) {

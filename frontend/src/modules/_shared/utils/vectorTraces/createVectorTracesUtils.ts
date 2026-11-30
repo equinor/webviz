@@ -66,6 +66,7 @@ type CreateRealizationTraceBaseOptions = {
     color: string;
     legendGroup: string;
     hoverTemplate?: string;
+    hideTraceNameInHover?: boolean;
     lineShape?: LineShape;
     lineWidth?: number;
     showLegend?: boolean;
@@ -87,6 +88,7 @@ export function createVectorRealizationTrace({
     color,
     legendGroup,
     hoverTemplate = "",
+    hideTraceNameInHover = false,
     lineShape = "linear",
     lineWidth = 1,
     showLegend = false,
@@ -98,12 +100,16 @@ export function createVectorRealizationTrace({
     // - type: "scattergl" or "scatter"? Maximum 8 WebGL contexts in Chrome gives issues?
     //         "scattergl" hides traces when zooming and panning for Ruben on work computer.
 
+    // Empty <extra></extra> hides the trace name in hover info, and must be last in the template
+    const hoverTemplateEnd = hideTraceNameInHover ? "<extra></extra>" : "";
+    const realizationHoverTemplate = `${hoverTemplate}Realization: ${vectorRealizationData.realization}${hoverTemplateEnd}`;
+
     return {
         x: vectorRealizationData.timestampsUtcMs,
         y: vectorRealizationData.values,
         ...makeTimeSeriesLine(type, { width: lineWidth, color: color, shape: lineShape }),
         mode: "lines",
-        hovertemplate: `${hoverTemplate}Realization: ${vectorRealizationData.realization}`,
+        hovertemplate: realizationHoverTemplate,
         name: name,
         legendgroup: legendGroup,
         showlegend: vectorRealizationData.realization === 0 && showLegend ? true : false,
@@ -125,6 +131,7 @@ export function createVectorRealizationTraces({
     color,
     legendGroup,
     hoverTemplate = "",
+    hideTraceNameInHover,
     lineShape = "linear",
     lineWidth,
     showLegend = false,
@@ -139,6 +146,7 @@ export function createVectorRealizationTraces({
             color,
             legendGroup,
             hoverTemplate,
+            hideTraceNameInHover,
             lineShape,
             lineWidth,
             showLegend,
