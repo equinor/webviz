@@ -1,7 +1,7 @@
 import { formatRgb, modeRgb, useMode } from "culori";
 import type { ScatterData } from "plotly.js";
 
-import { makeTimeSeriesLine, type TimeSeriesPlotData } from "../timeSeriesPlotData";
+import { makeTimeSeriesLine, type TimeSeriesPlotData } from "./timeSeriesPlotData";
 
 /**
     Definition of statistics data for free line trace in fanchart
