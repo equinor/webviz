@@ -7,12 +7,13 @@ from typing import Annotated, Literal
 import httpx
 import starsessions
 from fastapi import APIRouter, Depends, HTTPException, Query, Path, Response, Request
+from fastapi.responses import HTMLResponse
 from azure.servicebus import ServiceBusMessage
 from opentelemetry import trace
 from cryptography.fernet import Fernet
 
 from webviz_core_utils.background_tasks import run_in_background_task
-from webviz_server_schemas.pyworker.messages import DevTestMsg, WorkerOperation
+from webviz_server_schemas.pyworker.messages import DevTestMsg, DevTestUserMsg, WorkerOperation
 from webviz_services.user_session_manager.user_session_manager import UserSessionManager
 from webviz_services.user_session_manager.user_session_manager import UserComponent
 from webviz_services.user_session_manager.user_session_manager import _USER_SESSION_DEFS
@@ -390,7 +391,7 @@ async def get_send_sb_msg(
             if new_task_meta is None:
                 LOGGER.error(f"Task {task_id} could not be retrieved")
             elif new_task_meta.state != TaskState.RUNNING:
-                LOGGER.error(f"Task {task_id} is not in PENDING state ({task_meta.state=})")
+                LOGGER.error(f"Task {task_id} is not in RUNNING state ({task_meta.state=})")
 
             LOGGER.info(f"Sent message {i} on service bus {sb_msg.message_id=}")
         if i == 0:
@@ -411,6 +412,83 @@ async def get_send_sb_msg(
         f"Sent {count} message(s) with {msg_text=} on service bus queue {queue_name} in {perf_metrics.to_string()}"
     )
     return f"Sent {count} message(s) with {msg_text=} on service bus queue {queue_name} in {perf_metrics.to_string()}"
+
+
+@router.get("/sbu/{msg_text}")
+async def get_send_sb_msg(
+    request: Request,
+    response: Response,
+    authenticated_user: Annotated[AuthenticatedUser, Depends(AuthHelper.get_authenticated_user)],
+    msg_text: Annotated[str, Path(description="The string to send")],
+    count: Annotated[int, Query(description="Number of messages to send")] = 1,
+) -> HTMLResponse:
+
+    queue_name = config.SERVICE_BUS_DEFAULT_QUEUE
+    LOGGER.info(f"About to send user message on service bus {queue_name=} {msg_text=}")
+
+    message_bus: MessageBus = MessageBusSingleton.get_instance()
+
+    task_tracker = get_task_meta_tracker_for_user(authenticated_user)
+    my_task_ids: list[str] = []
+
+    for i in range(count):
+        message_ttl_s = 60
+        task_ttl_s =60
+
+        task_id = task_tracker.generate_task_id("testUserTaskId")
+        await task_tracker.register_task_async(task_id, ttl_s=task_ttl_s)
+
+        my_task_ids.append(task_id)
+
+        msg = DevTestUserMsg(
+            task_id=task_id,
+            user_id=authenticated_user.get_user_id(),
+            text=msg_text,
+            sleep_duration_s=5,
+        )
+
+        sb_msg = ServiceBusMessage(
+            subject=WorkerOperation.DEV_TEST_USER,
+            body=msg.model_dump_json(),
+            time_to_live=datetime.timedelta(seconds=message_ttl_s),
+        )
+        await message_bus.send_to_queue_async(queue_name=queue_name, message=sb_msg)
+        LOGGER.info(f"Sent message {i} on service bus {sb_msg.message_id=}")
+
+        task_meta = await task_tracker.get_task_meta_async(task_id)
+        if not task_meta:
+            LOGGER.error(f"Task {task_id} could not be retrieved")
+        else:
+            LOGGER.info(f"Task {task_id} is in state: ({task_meta.state=})")
+
+    # Loop and pull task state/progress while we wait for all tasks to complete
+    # Remove the task id from the list when it is no longer active
+    task_state_list: list[tuple[datetime.datetime, str, str, str]] = []
+    while len(my_task_ids) > 0:
+        for task_id in my_task_ids[:]:
+            task_meta = await task_tracker.get_task_meta_async(task_id)
+            if not task_meta:
+                task_state_list.append((datetime.datetime.now(), task_id, "NO_TASK_META", "NO_TASK_META"))
+                LOGGER.error(f"Task {task_id} could not be retrieved")
+                my_task_ids.remove(task_id)
+                continue
+
+
+            task_state_list.append((datetime.datetime.now(), task_id, str(task_meta.state), task_meta.status_message))
+            LOGGER.info(f"Task {task_id} is in state: {task_meta.state} -- {task_meta.status_message}")
+
+            if task_meta.state not in [TaskState.PENDING, TaskState.RUNNING]:
+                my_task_ids.remove(task_id)
+
+        await asyncio.sleep(1)
+
+    # I want to return a nice HTML table of task messages
+    return HTMLResponse(
+        "<table>"
+        "<tr><th>Timestamp</th><th>Task ID</th><th>State</th><th>Status Message</th></tr>"
+        + "".join(f"<tr><td>{ts[0]}</td><td>{ts[1]}</td><td>{ts[2]}</td><td>{ts[3]}</td></tr>" for ts in task_state_list)
+        + "</table>"
+    )
 
 
 # Used for troubleshooting and testing, to what the client IP is as seen by this service

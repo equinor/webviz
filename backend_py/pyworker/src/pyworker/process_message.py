@@ -13,7 +13,9 @@ from .utils.worker_logging import LogScope
 from .utils.abort_signal import AbortSignal
 from .task_services import TaskServices
 from .task_exceptions import TaskFailedError, TaskDeferredError, TaskAbortedError, TaskInternalError
+from .task_runner import run_tracked_user_task_async
 from .tasks.dev_test_task import dev_test_task_async
+from .tasks.dev_test_user_task import dev_test_user_task_async
 
 _logger = logging.getLogger(__name__)
 _tracer = trace.get_tracer(__name__)
@@ -50,6 +52,11 @@ async def process_message_async(
                 match worker_op:
                     case WorkerOperation.DEV_TEST:
                         await dev_test_task_async(msg, task_services)
+
+                    case WorkerOperation.DEV_TEST_USER:
+                        await run_tracked_user_task_async(
+                            msg, 10, task_services, _abort_signal, dev_test_user_task_async
+                        )
 
                     case _:
                         err_msg = f"Unknown worker operation: {worker_op}"
