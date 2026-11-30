@@ -7,7 +7,7 @@ import {
     type UpdateParameters,
 } from "@deck.gl/core";
 import type { ExtendedLayerProps, LayerPickInfo } from "@webviz/subsurface-viewer";
-import type { ReportBoundingBoxAction } from "@webviz/subsurface-viewer/dist/layers/utils/layerTools";
+import type { ReportBoundingBoxAction } from "@webviz/subsurface-viewer/dist/layers/utils/deckglTools";
 import type { BoundingBox3D } from "@webviz/subsurface-viewer/dist/utils";
 
 import * as vec3 from "@lib/utils/vec3";
