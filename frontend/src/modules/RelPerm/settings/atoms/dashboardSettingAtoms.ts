@@ -3,7 +3,7 @@ import { atom } from "jotai";
 import { makeDashboardSettingAtoms } from "@framework/DashboardSettings/adapters/jotai";
 import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
 
-import { validRealizationNumbersAtom } from "./baseAtoms";
+import { validRealizationNumbersAtom } from "./derivedAtoms";
 
 /**
  * The realization to highlight in the plot: the dashboard setting's realization while that is active,
@@ -15,7 +15,7 @@ export const { valueAtom: highlightedRealizationAtom } = makeDashboardSettingAto
     // No valid realizations means no opinion, rather than "no realizations"
     getConstraints: (get) => {
         const realizations = get(validRealizationNumbersAtom);
-        return realizations && realizations.length > 0 ? realizations : null;
+        return realizations.length > 0 ? realizations : null;
     },
     mapDashboardValue: (dashboardRealization) => dashboardRealization,
 });
