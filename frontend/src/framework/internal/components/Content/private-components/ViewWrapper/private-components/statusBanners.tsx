@@ -23,7 +23,11 @@ import { resolveClassNames } from "@lib/utils/resolveClassNames";
 
 import { StatusCategoryIcon } from "./statusCategoryIcon";
 import { useModuleSettingsNavigation } from "./useModuleSettingsNavigation";
-import { useTransientStatusBanner, type TransientStatusBanner } from "./useTransientStatusBanner";
+import {
+    useTransientStatusBanner,
+    type BannerPauseReason,
+    type TransientStatusBanner,
+} from "./useTransientStatusBanner";
 
 type StatusBannersProps = {
     workbench: Workbench;
@@ -93,21 +97,23 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
         dataErrorBanner.entries.length > 0 ||
         warningBanner.entries.length > 0;
 
+    const containerRef = React.useRef<HTMLDivElement>(null);
     const { resumeCountdown: resumeRequestFailureCountdown } = requestFailureBanner;
     const { resumeCountdown: resumeDataErrorCountdown } = dataErrorBanner;
     const { resumeCountdown: resumeWarningCountdown } = warningBanner;
-    React.useEffect(
-        // Closing the last banner while hovering removes the container without a pointer leave event
-        function releaseHoverPauseWithoutBanners() {
-            if (hasVisibleBanners) {
-                return;
-            }
-            resumeRequestFailureCountdown();
-            resumeDataErrorCountdown();
-            resumeWarningCountdown();
-        },
-        [hasVisibleBanners, resumeRequestFailureCountdown, resumeDataErrorCountdown, resumeWarningCountdown],
-    );
+    React.useEffect(function releasePausesLeftWithoutEvent() {
+        // Removing the hovered or focused element, e.g. by closing a banner, doesn't reliably fire pointer leave or blur
+        if (!hasVisibleBanners) {
+            resumeRequestFailureCountdown("hover");
+            resumeDataErrorCountdown("hover");
+            resumeWarningCountdown("hover");
+        }
+        if (!containerRef.current?.contains(document.activeElement)) {
+            resumeRequestFailureCountdown("focus");
+            resumeDataErrorCountdown("focus");
+            resumeWarningCountdown("focus");
+        }
+    });
 
     if (!hasVisibleBanners) {
         return null;
@@ -123,24 +129,48 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
         statusManager.retry(retryableFailures[0].id);
     }
 
-    // Hovering any banner pauses all countdowns, so no banner disappears while the user is reading or acting
-    function pauseCountdowns() {
-        requestFailureBanner.pauseCountdown();
-        dataErrorBanner.pauseCountdown();
-        warningBanner.pauseCountdown();
+    // Hovering or focusing any banner pauses all countdowns, so no banner disappears while the user is reading or
+    // acting. Hover and focus are independent pause reasons: leaving with the pointer doesn't resume a focused banner.
+    function pauseCountdowns(reason: BannerPauseReason) {
+        requestFailureBanner.pauseCountdown(reason);
+        dataErrorBanner.pauseCountdown(reason);
+        warningBanner.pauseCountdown(reason);
     }
 
-    function resumeCountdowns() {
-        requestFailureBanner.resumeCountdown();
-        dataErrorBanner.resumeCountdown();
-        warningBanner.resumeCountdown();
+    function resumeCountdowns(reason: BannerPauseReason) {
+        requestFailureBanner.resumeCountdown(reason);
+        dataErrorBanner.resumeCountdown(reason);
+        warningBanner.resumeCountdown(reason);
+    }
+
+    function handlePointerEnter() {
+        pauseCountdowns("hover");
+    }
+
+    function handlePointerLeave() {
+        resumeCountdowns("hover");
+    }
+
+    function handleFocus() {
+        pauseCountdowns("focus");
+    }
+
+    function handleBlur(event: React.FocusEvent<HTMLDivElement>) {
+        // Moving focus between the banners' controls keeps the countdowns paused
+        if (event.currentTarget.contains(event.relatedTarget)) {
+            return;
+        }
+        resumeCountdowns("focus");
     }
 
     return (
         <div
+            ref={containerRef}
             className="z-overlay absolute top-0 max-h-full w-full overflow-y-auto select-none"
-            onPointerEnter={pauseCountdowns}
-            onPointerLeave={resumeCountdowns}
+            onPointerEnter={handlePointerEnter}
+            onPointerLeave={handlePointerLeave}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
         >
             {actionRequired.length > 0 && (
                 <Banner category={StatusCategory.ACTION_REQUIRED} text={makeActionRequiredText(actionRequired.length)}>
