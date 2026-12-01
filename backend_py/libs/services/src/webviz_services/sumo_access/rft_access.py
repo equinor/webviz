@@ -114,7 +114,9 @@ class RftAccess:
             missing_realizations = set(realizations) - set(pl_df["REAL"].unique().to_list())
             if missing_realizations:
                 warnings.append(
-                    make_missing_realizations_warning(sorted(missing_realizations), data_source="Sumo RFT data")
+                    TextWarning.from_message_and_realizations(
+                        "Missing realizations in Sumo RFT data", missing_realizations
+                    )
                 )
 
         pl_table = pl_df.lazy()

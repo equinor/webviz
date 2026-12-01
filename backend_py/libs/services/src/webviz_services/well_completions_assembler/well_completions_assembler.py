@@ -94,8 +94,8 @@ class WellCompletionsAssembler:
 
             if missing_realizations:
                 self._missing_real_warnings.append(
-                    make_missing_realizations_warning(
-                        sorted(missing_realizations), data_source="Sumo well completions data"
+                    TextWarning.from_message_and_realizations(
+                        "Missing realizations in Sumo well completions data", missing_realizations
                     )
                 )
 

@@ -82,6 +82,17 @@ export function useMakeViewStatusWriterMessages(
     }
     warningMessages.forEach((message) => statusWriter.addWarning(message));
 
+    // Warnings reported by the back-end alongside the realization data
+    // Realization and statistics queries can report the same warning, so de-duplicate the messages
+    const warningMessages = new Set<string>();
+    for (const { vectorSpecification, warning } of vectorDataWarnings) {
+        const ensembleName =
+            ensembleSet.findEnsemble(vectorSpecification.ensembleIdent)?.getDisplayName() ??
+            vectorSpecification.ensembleIdent.toString();
+        warningMessages.add(`${vectorSpecification.vectorName} for \`${ensembleName}\`: ${warning}`);
+    }
+    warningMessages.forEach((message) => statusWriter.addWarning(message));
+
     // Warning for vectors without historical data (not query error, but history vector does not exist)
     if (showHistorical) {
         for (const vectorSpec of vectorSpecifications) {

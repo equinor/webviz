@@ -12,12 +12,18 @@ import { useElementSize } from "@lib/hooks/useElementSize";
 import { ColorScaleGradientType } from "@lib/utils/ColorScale";
 import { ContentError, ContentWarning } from "@modules/_shared/components/ContentMessage";
 import { Plot } from "@modules/_shared/components/Plot";
+import { getNumericPlotlyPointX } from "@modules/_shared/utils/plotlyPoint";
 
 import type { Interfaces } from "../interfaces";
 import type { VectorHexColorMap } from "../typesAndEnums";
 import { GroupBy } from "../typesAndEnums";
 
-import { queryIsFetchingAtom, realizationsQueryHasErrorAtom, statisticsQueryHasErrorAtom } from "./atoms/derivedAtoms";
+import {
+    queryIsFetchingAtom,
+    realizationsQueryHasErrorAtom,
+    selectedEnsemblesAtom,
+    statisticsQueryHasErrorAtom,
+} from "./atoms/derivedAtoms";
 import { activeTimestampUtcMsAtom } from "./atoms/persistableFixableAtoms";
 import { useDownloadData } from "./hooks/useDownloadData";
 import { useMakeResampleFrequencyWarningMessage } from "./hooks/useMakeResampleFrequencyWarningMessage";
@@ -33,8 +39,7 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
 
     const colorByParameter = viewContext.useSettingsToViewInterfaceValue("colorByParameter");
     const parameterIdent = viewContext.useSettingsToViewInterfaceValue("parameterIdent");
-    const selectedEnsembles = viewContext.useSettingsToViewInterfaceValue("selectedRegularEnsembles");
-    const selectedDeltaEnsembles = viewContext.useSettingsToViewInterfaceValue("selectedDeltaEnsembles");
+    const selectedEnsembles = useAtomValue(selectedEnsemblesAtom);
     const vectorSpecifications = viewContext.useSettingsToViewInterfaceValue("vectorSpecifications");
     const groupBy = viewContext.useSettingsToViewInterfaceValue("groupBy");
     const hasRealizationsQueryError = useAtomValue(realizationsQueryHasErrorAtom);
@@ -80,7 +85,6 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
             ),
         );
         parameterDisplayName = ensemblesParameterColoring.getParameterDisplayName();
-        ensemblesWithoutParameter.push(...selectedDeltaEnsembles);
     }
 
     useMakeViewStatusWriterMessages(viewContext, parameterDisplayName, ensemblesWithoutParameter);
@@ -98,11 +102,9 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
                 return;
             }
 
-            if (clickedPoint.pointIndex >= 0 && clickedPoint.pointIndex < clickedPoint.data.x.length) {
-                const timestampUtcMs = clickedPoint.data.x[clickedPoint.pointIndex];
-                if (typeof timestampUtcMs === "number") {
-                    setActiveTimestampUtcMs(timestampUtcMs);
-                }
+            const timestampUtcMs = getNumericPlotlyPointX(clickedPoint);
+            if (timestampUtcMs !== undefined) {
+                setActiveTimestampUtcMs(timestampUtcMs);
             }
         },
         [setActiveTimestampUtcMs, showTimestampMarker],
@@ -114,8 +116,8 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
             if (!hoveredPoint) {
                 return;
             }
-            const timestampUtcMs = hoveredPoint.data.x[hoveredPoint.pointIndex];
-            if (typeof timestampUtcMs === "number") {
+            const timestampUtcMs = getNumericPlotlyPointX(hoveredPoint);
+            if (timestampUtcMs !== undefined) {
                 setHoveredTimestamp(timestampUtcMs);
             }
         },

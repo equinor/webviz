@@ -543,7 +543,7 @@ def _make_missing_source_realizations_warnings(
     if not missing_realizations:
         return []
 
-    return [make_missing_realizations_warning(sorted(missing_realizations), data_source="Sumo surfaces")]
+    return [TextWarning.from_message_and_realizations("Missing realizations in Sumo surfaces", missing_realizations)]
 
 
 async def _start_sumo_aggregation_task_async(search_context: SearchContext, sumo_stat_op_str: str) -> str:

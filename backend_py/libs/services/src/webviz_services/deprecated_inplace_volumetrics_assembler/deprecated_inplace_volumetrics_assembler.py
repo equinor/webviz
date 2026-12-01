@@ -519,8 +519,8 @@ class DEPRECATED_InplaceVolumetricsAssembler:
 
             if missing_realizations_set:
                 warnings.append(
-                    make_missing_realizations_warning(
-                        sorted(missing_realizations_set), data_source="Sumo inplace volumes data"
+                    TextWarning.from_message_and_realizations(
+                        "Missing realizations in Sumo inplace volumes data", missing_realizations_set
                     )
                 )
 
