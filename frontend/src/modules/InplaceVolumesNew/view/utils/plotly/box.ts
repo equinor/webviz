@@ -3,6 +3,13 @@ import type { BoxData, ScatterData } from "plotly.js";
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { computeStatistics } from "@modules/_shared/utils/math/statistics";
 
+import {
+    DIMMED_OPACITY,
+    getHighlightedValues,
+    highlightPointsOfTrace,
+    makeHighlightMarkerTrace,
+} from "./highlightUtils";
+
 type BoxTrace = Partial<BoxData> & { type: "box" };
 type MarkerTrace = Partial<ScatterData> & { type: "scatter" };
 
@@ -14,15 +21,26 @@ export type PlotlyBoxPlotTracesOptions = {
     color: string;
     showStatisticalMarkers: boolean;
     showRealizationPoints: boolean;
+    highlightedRealization: number | null;
 };
 /**
  * A horizontal box in the category row named `title`.
  */
 export function makePlotlyBoxPlotTraces(options: PlotlyBoxPlotTracesOptions): (BoxTrace | MarkerTrace)[] {
-    const { title, values, realizations, resultName, color, showStatisticalMarkers, showRealizationPoints } = options;
+    const {
+        title,
+        values,
+        realizations,
+        resultName,
+        color,
+        showStatisticalMarkers,
+        showRealizationPoints,
+        highlightedRealization,
+    } = options;
     const data: (BoxTrace | MarkerTrace)[] = [];
+    const highlightedValues = getHighlightedValues(values, realizations, highlightedRealization);
 
-    data.push({
+    const boxTrace: Partial<PlotData> = {
         x: values,
         y: values.map(() => title),
         name: title,
@@ -36,10 +54,34 @@ export function makePlotlyBoxPlotTraces(options: PlotlyBoxPlotTracesOptions): (B
         hoverinfo: "x+text+name",
         // Plotly cuts the name tag at 15 characters by default; sensitivity case names are longer.
         hoverlabel: { namelength: -1 },
-    });
+    };
+    if (showRealizationPoints) {
+        highlightPointsOfTrace(boxTrace, realizations, highlightedRealization, color);
+    }
+    data.push(boxTrace);
 
     if (showStatisticalMarkers) {
-        data.push(...createQuantileAndMeanMarkerTracesForBoxPlot(title, resultName, values, color));
+        data.push(
+            ...createQuantileAndMeanMarkerTracesForBoxPlot(
+                title,
+                resultName,
+                values,
+                color,
+                highlightedValues.length > 0 ? DIMMED_OPACITY : 1,
+            ),
+        );
+    }
+
+    if (highlightedRealization !== null && highlightedValues.length > 0) {
+        data.push(
+            makeHighlightMarkerTrace({
+                title,
+                color,
+                realization: highlightedRealization,
+                x: highlightedValues,
+                y: highlightedValues.map(() => title),
+            }),
+        );
     }
 
     return data;
@@ -50,6 +92,7 @@ function createQuantileAndMeanMarkerTracesForBoxPlot(
     resultName: string,
     values: number[],
     ensembleColor: string | undefined,
+    opacity: number,
 ): MarkerTrace[] {
     const stats = computeStatistics(values);
     const { p10, p90, mean } = stats;
@@ -61,7 +104,7 @@ function createQuantileAndMeanMarkerTracesForBoxPlot(
         hoverinfo: "x+text" as const,
         hovertext: label,
         showlegend: false,
-        marker: { color: ensembleColor, symbol: "x", size: 10 },
+        marker: { color: ensembleColor, symbol: "x", size: 10, opacity },
         hovertemplate: `<b>${title}</b><br><b>${label}</b><br>${resultName}: ${formatInplaceVolumesValue(value)}<extra></extra>`,
     });
 

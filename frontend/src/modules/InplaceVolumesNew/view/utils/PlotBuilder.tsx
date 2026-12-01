@@ -132,6 +132,8 @@ export class PlotBuilder {
         if (this._histogramType) {
             figure.updateLayout({
                 barmode: this._histogramType,
+                // Plotly only defaults to no gap between bars when native histogram traces are present
+                bargap: 0,
             });
         }
         // Anchored to the figure bottom, the legend reserves its own margin below the x axes.
