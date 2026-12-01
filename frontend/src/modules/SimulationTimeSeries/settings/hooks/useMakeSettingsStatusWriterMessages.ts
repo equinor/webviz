@@ -10,7 +10,6 @@ import type { StackedStatusItem, StatusStack } from "@framework/ModuleInstanceSt
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { useStatusWriter } from "@framework/StatusWriter";
 import type { FieldAnnotations } from "@lib/components/Setting";
-import { useLogQueries } from "@modules/_shared/hooks/useLogQueries";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 import { joinStringArrayToHumanReadableString } from "@modules/SimulationTimeSeries/utils/stringUtils";
 
@@ -66,14 +65,6 @@ export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsCon
     const selectedVectorNames = useAtomValue(selectedVectorNamesAtom);
 
     reportQueryErrors(statusWriter, vectorListQueries);
-
-    useLogQueries(settingsContext, vectorListQueries, function makeVectorListLabel(index) {
-        const ensembleIdent = selectedEnsembleIdents[index];
-        const ensembleName = ensembleIdent
-            ? (ensembleSet.findEnsemble(ensembleIdent)?.getDisplayName() ?? ensembleIdent.toString())
-            : "unknown ensemble";
-        return `vector list for ${ensembleName}`;
-    });
 
     const handlePanelAnnotationsChange = React.useCallback(
         function handlePanelAnnotationsChange(annotations: FieldAnnotations) {

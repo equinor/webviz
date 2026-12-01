@@ -8,6 +8,7 @@ import { atomEffect } from "jotai-effect";
 import { UnsubscribeFunctionsManagerDelegate } from "@lib/utils/UnsubscribeFunctionsManagerDelegate";
 
 import type { AtomStore } from "./AtomStoreMaster";
+import { CurrentModuleLoggerAtom } from "./GlobalAtoms";
 import type { InitialSettings } from "./InitialSettings";
 import type { Dashboard } from "./internal/Dashboard";
 import { ChannelManager, ChannelManagerNotificationTopic } from "./internal/DataChannels/ChannelManager";
@@ -118,6 +119,7 @@ export class ModuleInstance<
         this._title = options.module.getDefaultTitle();
         this._module = options.module;
         this._atomStore = options.atomStore;
+        this._atomStore.set(CurrentModuleLoggerAtom, this._log);
 
         this._channelManager = new ChannelManager(this._id);
 

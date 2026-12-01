@@ -27,18 +27,23 @@ export type TransientStatusBanner = {
     countdownRef: React.RefObject<HTMLDivElement>;
     /** Hides the banner without waiting for the countdown, flying it to the flight target like a timeout does */
     dismiss: () => void;
-    pauseCountdown: () => void;
-    resumeCountdown: () => void;
+    /** Each reason pauses independently; the countdown resumes when no reason is left */
+    pauseCountdown: (reason: BannerPauseReason) => void;
+    resumeCountdown: (reason: BannerPauseReason) => void;
 };
 
+/** Reasons the banner's user can pause the countdown for: pointer hover, or keyboard focus within the banners */
+export type BannerPauseReason = "hover" | "focus";
+
 // The countdown runs only while there is no reason to pause it
-type CountdownPauseReason = "hover" | "windowInactive";
+type CountdownPauseReason = BannerPauseReason | "windowInactive";
 
 /**
  * Announces new statuses in a banner that hides itself after a timeout, shown as a countdown bar.
  * Statuses are only announced when they first appear - re-renders with the same statuses don't show the banner again.
  * Statuses appearing while the banner is shown are added to it, and restart the countdown.
- * The countdown pauses while the banner is hovered (`pauseCountdown`/`resumeCountdown`) and while the window is inactive.
+ * The countdown pauses while the banner is hovered or focused (`pauseCountdown`/`resumeCountdown`) and while the
+ * window is inactive.
  */
 export function useTransientStatusBanner(options: TransientStatusBannerOptions): TransientStatusBanner {
     const [entries, setEntries] = React.useState<readonly StatusEntry[]>([]);
@@ -255,16 +260,16 @@ export function useTransientStatusBanner(options: TransientStatusBannerOptions):
     );
 
     const pauseCountdown = React.useCallback(
-        function pauseCountdown() {
-            pauseReasonsRef.current.add("hover");
+        function pauseCountdown(reason: BannerPauseReason) {
+            pauseReasonsRef.current.add(reason);
             applyPauseState();
         },
         [applyPauseState],
     );
 
     const resumeCountdown = React.useCallback(
-        function resumeCountdown() {
-            pauseReasonsRef.current.delete("hover");
+        function resumeCountdown(reason: BannerPauseReason) {
+            pauseReasonsRef.current.delete(reason);
             applyPauseState();
         },
         [applyPauseState],
