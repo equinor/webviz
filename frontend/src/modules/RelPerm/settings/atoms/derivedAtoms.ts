@@ -15,7 +15,6 @@ import {
     showStatisticalLinesAtom,
 } from "./baseAtoms";
 import {
-    selectedCurveNamesAtom,
     selectedEnsembleIdentsAtom,
     selectedSaturationAxisNameAtom,
     selectedSatnumsAtom,
@@ -150,17 +149,6 @@ export const availableSatnumsAtom = atom<number[]>((get) => {
 
 export const tableDefinitionRealizationsAtom = atom<(number[] | null)[]>((get) => {
     return get(relPermTableDefinitionQueriesAtom).map((query) => query.data?.realizations ?? null);
-});
-
-// Enable flag for the view's realization data query: all selections it depends on must be valid in context
-export const isRealizationDataQueryEnabledAtom = atom<boolean>((get) => {
-    return (
-        get(selectedEnsembleIdentsAtom).isValidInContext &&
-        get(selectedTableNameAtom).isValidInContext &&
-        get(selectedSaturationAxisNameAtom).isValidInContext &&
-        get(selectedCurveNamesAtom).isValidInContext &&
-        get(selectedSatnumsAtom).isValidInContext
-    );
 });
 
 export const visualizationSettingsAtom = atom((get) => {
