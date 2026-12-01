@@ -17,7 +17,6 @@ import type { RelPermDataAccessorStatus, RelPermEnsembleRealizationData } from "
 import { RelPermDataAccessor } from "../../utils/RelPermDataAccessor";
 
 import {
-    isRealizationDataQueryEnabledAtom,
     curveNamesAtom,
     ensembleIdentsAtom,
     satnumsAtom,
@@ -44,12 +43,12 @@ export const relPermRealizationDataQueriesAtom = atomWithQueries<
 >(makeRelPermRealizationDataQueryOptions);
 
 function makeRelPermRealizationDataQueryOptions(get: Getter) {
-    const selectedEnsembleIdents = get(ensembleIdentsAtom);
-    const selectedTableName = get(tableNameAtom);
-    const selectedSaturationAxisName = get(saturationAxisNameAtom);
-    const selectedCurveNames = get(curveNamesAtom);
-    const selectedSatnums = get(satnumsAtom);
-    const isRealizationDataQueryEnabled = get(isRealizationDataQueryEnabledAtom);
+    const { value: selectedEnsembleIdents, isValidInContext: ensembleIdentsValid } = get(ensembleIdentsAtom);
+    const { value: selectedTableName, isValidInContext: tableNameValid } = get(tableNameAtom);
+    const { value: selectedSaturationAxisName, isValidInContext: saturationAxisNameValid } =
+        get(saturationAxisNameAtom);
+    const { value: selectedCurveNames, isValidInContext: curveNamesValid } = get(curveNamesAtom);
+    const { value: selectedSatnums, isValidInContext: satnumsValid } = get(satnumsAtom);
     const validRealizationNumbers = get(validRealizationNumbersAtom);
     const tableDefinitionRealizations = get(tableDefinitionRealizationsAtom);
 
@@ -63,6 +62,9 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
             tableDefinitionIsLoaded: tableDefinitionRealizations[index] != null,
         };
     }
+
+    const areSelectionsValid =
+        ensembleIdentsValid && tableNameValid && saturationAxisNameValid && curveNamesValid && satnumsValid;
 
     const queryContexts = selectedEnsembleIdents.map(makeQueryContext);
 
@@ -96,7 +98,7 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
                         selectedSatnums.length > 0 &&
                         tableDefinitionIsLoaded &&
                         filteredRealizations.length > 0 &&
-                        isRealizationDataQueryEnabled,
+                        areSelectionsValid,
                     ),
                 };
             };
@@ -106,7 +108,7 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
         ): RelPermDataAccessorStatus {
             // A disabled query keeps its cached data and error, which may not match the current selections
             // (e.g. relative-permeability curves after switching to capillary pressure)
-            if (!isRealizationDataQueryEnabled) {
+            if (!areSelectionsValid) {
                 return {
                     dataAccessor: null,
                     isFetching: false,

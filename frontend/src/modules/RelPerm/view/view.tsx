@@ -14,6 +14,7 @@ import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/prop
 
 import type { Interfaces } from "../interfaces";
 
+import { curveNamesAtom, satnumsAtom, saturationAxisNameAtom, tableNameAtom } from "./atoms/baseAtoms";
 import { relPermRealizationDataQueriesAtom } from "./atoms/queryAtoms";
 import { makeRelPermPlotTitle } from "./utils/createTitle";
 import { RelPermPlotBuilder } from "./utils/RelPermPlotBuilder";
@@ -25,10 +26,10 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
     const ensembleSet = useEnsembleSet(workbenchSession);
     const colorSet = useColorSet(workbenchSettings);
 
-    const tableName = viewContext.useSettingsToViewInterfaceValue("tableName");
-    const saturationAxisName = viewContext.useSettingsToViewInterfaceValue("saturationAxisName");
-    const curveNames = viewContext.useSettingsToViewInterfaceValue("curveNames");
-    const satnums = viewContext.useSettingsToViewInterfaceValue("satnums");
+    const { value: tableName } = useAtomValue(tableNameAtom);
+    const { value: saturationAxisName } = useAtomValue(saturationAxisNameAtom);
+    const { value: curveNames } = useAtomValue(curveNamesAtom);
+    const { value: satnums } = useAtomValue(satnumsAtom);
     const curveType = viewContext.useSettingsToViewInterfaceValue("curveType");
     const visualizationSettings = viewContext.useSettingsToViewInterfaceValue("visualizationSettings");
     const highlightedRealization = viewContext.useSettingsToViewInterfaceValue("highlightedRealization");

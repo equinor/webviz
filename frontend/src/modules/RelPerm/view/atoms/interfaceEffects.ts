@@ -3,7 +3,6 @@ import type { InterfaceEffects } from "@framework/Module";
 import type { SettingsToViewInterface } from "../../interfaces";
 
 import {
-    isRealizationDataQueryEnabledAtom,
     curveNamesAtom,
     ensembleIdentsAtom,
     satnumsAtom,
@@ -28,9 +27,6 @@ export const settingsToViewInterfaceEffects: InterfaceEffects<SettingsToViewInte
     },
     (getInterfaceValue, setAtomValue) => {
         setAtomValue(satnumsAtom, getInterfaceValue("satnums"));
-    },
-    (getInterfaceValue, setAtomValue) => {
-        setAtomValue(isRealizationDataQueryEnabledAtom, getInterfaceValue("isRealizationDataQueryEnabled"));
     },
     (getInterfaceValue, setAtomValue) => {
         setAtomValue(validRealizationNumbersAtom, getInterfaceValue("validRealizationNumbers"));
