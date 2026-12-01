@@ -1,5 +1,6 @@
 import type { PlotData } from "plotly.js";
 
+import { HistogramType, makeHistogramBins, type HistogramBins } from "@modules/_shared/histogram";
 import type { Table } from "@modules/_shared/InplaceVolumes/Table";
 import { PlotType } from "@modules/InplaceVolumesNew/typesAndEnums";
 
@@ -22,6 +23,10 @@ export type MakePlotDataOptions = {
     showStatisticalLabels: boolean;
     /** Name the subplot in hovers, e.g. the sensitivity case when the colour is a zone. */
     showSubplotLabelInHover?: boolean;
+    /** Realization to mark in the plots, if it is in the data. */
+    highlightedRealization: number | null;
+    /** Plotly only shares histogram bins between traces when the bars are not overlaid. */
+    histogramType?: HistogramType;
 };
 
 /**
@@ -39,15 +44,25 @@ export function makePlotData({
     showPercentageInBar,
     showStatisticalLabels,
     showSubplotLabelInHover = false,
+    highlightedRealization,
+    histogramType,
 }: MakePlotDataOptions): (colorEntries: ColorEntry[], subplotLabel?: string) => Partial<PlotData>[] {
     return (colorEntries: ColorEntry[], subplotLabel?: string): Partial<PlotData>[] => {
         const data: Partial<PlotData>[] = [];
+        // Plotly bins all histogram traces of a subplot like the first one, so highlighted bars must do the same
+        let sharedBins: HistogramBins | null = null;
 
         for (const entry of colorEntries) {
             const { colorLabel: title, color, table } = entry;
             const firstEntryTraceIndex = data.length;
 
             if (plotType === PlotType.HISTOGRAM) {
+                if (!sharedBins && histogramType !== HistogramType.Overlay) {
+                    const finiteValues = (
+                        (table.getColumn(firstResultName)?.getAllRowValues() ?? []) as number[]
+                    ).filter(Number.isFinite);
+                    sharedBins = finiteValues.length > 0 ? makeHistogramBins(finiteValues, histogramBins) : null;
+                }
                 data.push(
                     ...makeHistogram(
                         title,
@@ -59,10 +74,12 @@ export function makePlotData({
                         showRealizationPoints,
                         showPercentageInBar,
                         showStatisticalLabels,
+                        highlightedRealization,
+                        sharedBins,
                     ),
                 );
             } else if (plotType === PlotType.CONVERGENCE) {
-                data.push(...makeConvergencePlot(title, table, firstResultName, color));
+                data.push(...makeConvergencePlot(title, table, firstResultName, color, highlightedRealization));
             } else if (plotType === PlotType.DISTRIBUTION) {
                 data.push(
                     ...makeDensityPlot(
@@ -73,11 +90,20 @@ export function makePlotData({
                         showRealizationPoints,
                         showStatisticalMarkers,
                         showStatisticalLabels,
+                        highlightedRealization,
                     ),
                 );
             } else if (plotType === PlotType.BOX) {
                 data.push(
-                    ...makeBoxPlot(title, table, firstResultName, color, showStatisticalMarkers, showRealizationPoints),
+                    ...makeBoxPlot(
+                        title,
+                        table,
+                        firstResultName,
+                        color,
+                        showStatisticalMarkers,
+                        showRealizationPoints,
+                        highlightedRealization,
+                    ),
                 );
             } else if (plotType === PlotType.BAR) {
                 data.push(
@@ -89,6 +115,7 @@ export function makePlotData({
                         color,
                         barSortBy,
                         showStatisticalMarkers,
+                        highlightedRealization,
                     ),
                 );
             }
@@ -145,6 +172,7 @@ function makeBarPlot(
     color: string,
     barSortBy: BarSortBy,
     showStatisticalMarkers: boolean,
+    highlightedRealization: number | null,
 ): Partial<PlotData>[] {
     const resultColumn = table.getColumn(resultName);
 
@@ -165,10 +193,17 @@ function makeBarPlot(
         color,
         barSortBy,
         showStatisticalMarkers,
+        highlightedRealization,
     });
 }
 
-function makeConvergencePlot(title: string, table: Table, resultName: string, color: string): Partial<PlotData>[] {
+function makeConvergencePlot(
+    title: string,
+    table: Table,
+    resultName: string,
+    color: string,
+    highlightedRealization: number | null,
+): Partial<PlotData>[] {
     const realColumn = table.getColumn("REAL");
     const resultColumn = table.getColumn(resultName);
     if (!realColumn) {
@@ -180,7 +215,7 @@ function makeConvergencePlot(title: string, table: Table, resultName: string, co
 
     const realValues = realColumn.getAllRowValues() as number[];
     const resultValues = resultColumn.getAllRowValues() as number[];
-    return makePlotlyConvergenceTraces({ title, realValues, resultValues, color });
+    return makePlotlyConvergenceTraces({ title, realValues, resultValues, color, highlightedRealization });
 }
 
 function makeHistogram(
@@ -193,6 +228,8 @@ function makeHistogram(
     showRealizationPoints: boolean,
     showPercentageInBar: boolean,
     showStatisticalLabels: boolean,
+    highlightedRealization: number | null,
+    sharedBins: HistogramBins | null,
 ): Partial<PlotData>[] {
     const resultColumn = table.getColumn(resultName);
     if (!resultColumn) {
@@ -200,6 +237,7 @@ function makeHistogram(
     }
 
     return makePlotlyHistogramTraces({
+        sharedBins,
         title,
         values: resultColumn.getAllRowValues() as number[],
         realizations: getRealizations(table),
@@ -210,6 +248,7 @@ function makeHistogram(
         showRealizationPoints,
         showStatisticalLabels,
         showPercentageInBar,
+        highlightedRealization,
     });
 }
 
@@ -221,6 +260,7 @@ function makeDensityPlot(
     showRealizationPoints: boolean,
     showStatisticalMarkers: boolean,
     showStatisticalLabels: boolean,
+    highlightedRealization: number | null,
 ): Partial<PlotData>[] {
     const resultColumn = table.getColumn(resultName);
     if (!resultColumn) {
@@ -238,6 +278,7 @@ function makeDensityPlot(
         showRealizationPoints,
         showStatisticalMarkers,
         showStatisticalLabels,
+        highlightedRealization,
     });
 }
 
@@ -248,6 +289,7 @@ function makeBoxPlot(
     color: string,
     showStatisticalMarkers: boolean,
     showRealizationPoints: boolean,
+    highlightedRealization: number | null,
 ): Partial<PlotData>[] {
     const resultColumn = table.getColumn(resultName);
     if (!resultColumn) {
@@ -261,6 +303,7 @@ function makeBoxPlot(
         color,
         showStatisticalMarkers,
         showRealizationPoints,
+        highlightedRealization,
     });
 }
 
