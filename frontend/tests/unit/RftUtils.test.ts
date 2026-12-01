@@ -206,7 +206,7 @@ describe("RftPlotBuilder.makeIndividualRealizationTraces", () => {
         const traces = builder.makeIndividualRealizationTraces("Pressure", new Set(), 0);
         const highlighted = traces.filter((trace) => trace.opacity === 1);
         expect(highlighted.map(getRealizationOf)).toEqual([0]);
-        expect(traces.filter((trace) => trace.opacity === 0.15)).toHaveLength(2);
+        expect(traces.filter((trace) => trace.opacity === 0.3)).toHaveLength(2);
     });
 
     it("only returns the highlighted realization in highlighted-only mode", () => {
