@@ -22,9 +22,6 @@ import { RftDataAccessor } from "../../utils/RftDataAccessor";
 
 import {
     ensembleIdentsAtom,
-    isEnsembleSelectionValidAtom,
-    isResponseNameValidAtom,
-    isWellNameValidAtom,
     responseNameAtom,
     timestampAtom,
     validRealizationNumbersAtom,
@@ -34,16 +31,15 @@ import {
 type RftApiError = AxiosError<HTTPValidationError_api>;
 
 export const rftRealizationDataQueriesAtom = atomWithQueries(function makeRftRealizationDataQueryOptions(get) {
-    const selectedEnsembleIdents = get(ensembleIdentsAtom);
-    const selectedWellName = get(wellNameAtom);
-    const selectedResponseName = get(responseNameAtom);
+    const { value: selectedEnsembleIdents, isValidInContext: ensembleIdentsValid } = get(ensembleIdentsAtom);
+    const { value: selectedWellName, isValidInContext: wellNameValid } = get(wellNameAtom);
+    const { value: selectedResponseName, isValidInContext: responseNameValid } = get(responseNameAtom);
     const { value: selectedTimestampUtcMs, isValidInContext: timestampValid } = get(timestampAtom);
     const validRealizationNumbers = get(validRealizationNumbersAtom);
 
     const realizationsEncodedAsUintListStr =
         validRealizationNumbers.length > 0 ? encodeAsUintListStr(validRealizationNumbers) : null;
-    const areSelectionsValid =
-        get(isEnsembleSelectionValidAtom) && get(isWellNameValidAtom) && get(isResponseNameValidAtom) && timestampValid;
+    const areSelectionsValid = ensembleIdentsValid && wellNameValid && responseNameValid && timestampValid;
 
     const queries = selectedEnsembleIdents.map(function makeRftRealizationDataQuery(ensembleIdent) {
         const options = getRftRealizationDataOptions({
@@ -106,8 +102,7 @@ export const rftRealizationDataQueriesAtom = atomWithQueries(function makeRftRea
 });
 
 export const rftObservationsQueriesAtom = atomWithQueries(function makeRftObservationsQueryOptions(get) {
-    const selectedEnsembleIdents = get(ensembleIdentsAtom);
-    const ensembleIdentsValid = get(isEnsembleSelectionValidAtom);
+    const { value: selectedEnsembleIdents, isValidInContext: ensembleIdentsValid } = get(ensembleIdentsAtom);
 
     const queries = selectedEnsembleIdents.map(function makeRftObservationsQuery(ensembleIdent) {
         const options = getRftObservationsOptions({

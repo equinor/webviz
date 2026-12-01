@@ -4,12 +4,12 @@ import type { SettingsToViewInterface } from "../../interfaces";
 
 import {
     ensembleIdentsAtom,
-    isEnsembleSelectionValidAtom,
-    isResponseNameValidAtom,
-    isWellNameValidAtom,
+    highlightedRealizationAtom,
     responseNameAtom,
+    showDepthLineAtom,
     timestampAtom,
     validRealizationNumbersAtom,
+    visualizationSettingsAtom,
     wellNameAtom,
 } from "./baseAtoms";
 
@@ -18,24 +18,24 @@ export const settingsToViewInterfaceEffects: InterfaceEffects<SettingsToViewInte
         setAtomValue(ensembleIdentsAtom, getInterfaceValue("ensembleIdents"));
     },
     (getInterfaceValue, setAtomValue) => {
-        setAtomValue(isEnsembleSelectionValidAtom, getInterfaceValue("isEnsembleSelectionValid"));
-    },
-    (getInterfaceValue, setAtomValue) => {
         setAtomValue(wellNameAtom, getInterfaceValue("wellName"));
     },
     (getInterfaceValue, setAtomValue) => {
-        setAtomValue(isWellNameValidAtom, getInterfaceValue("isWellNameValid"));
-    },
-    (getInterfaceValue, setAtomValue) => {
         setAtomValue(responseNameAtom, getInterfaceValue("responseName"));
-    },
-    (getInterfaceValue, setAtomValue) => {
-        setAtomValue(isResponseNameValidAtom, getInterfaceValue("isResponseNameValid"));
     },
     (getInterfaceValue, setAtomValue) => {
         setAtomValue(timestampAtom, getInterfaceValue("timestamp"));
     },
     (getInterfaceValue, setAtomValue) => {
         setAtomValue(validRealizationNumbersAtom, getInterfaceValue("validRealizationNumbers"));
+    },
+    (getInterfaceValue, setAtomValue) => {
+        setAtomValue(highlightedRealizationAtom, getInterfaceValue("highlightedRealization"));
+    },
+    (getInterfaceValue, setAtomValue) => {
+        setAtomValue(visualizationSettingsAtom, getInterfaceValue("visualizationSettings"));
+    },
+    (getInterfaceValue, setAtomValue) => {
+        setAtomValue(showDepthLineAtom, getInterfaceValue("showDepthLine"));
     },
 ];

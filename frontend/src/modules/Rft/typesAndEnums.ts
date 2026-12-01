@@ -27,13 +27,18 @@ export type VisualizationSettings = {
     selectedStatistics: RftStatistic[];
 };
 
-/**
- * The effective timestamp (the dashboard setting's time while it is active, otherwise the module's own
- * selection) together with whether it is valid in the current context.
- */
-export type TimestampInfoForView = {
-    value: number | null;
+/** A setting's value together with whether it is valid in the current context (e.g. exists in the selected ensembles). */
+export type SettingValueWithValidity<TValue> = {
+    value: TValue;
     isValidInContext: boolean;
+};
+
+/**
+ * A setting's value and validity, plus whether the value is still loading. Used for values that depend on
+ * async data, such as the effective timestamp (the dashboard setting's time while that is active, otherwise
+ * the module's own selection).
+ */
+export type SettingValueWithValidityAndLoading<TValue> = SettingValueWithValidity<TValue> & {
     isLoading: boolean;
 };
 

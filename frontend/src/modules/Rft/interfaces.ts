@@ -9,26 +9,31 @@ import {
     showStatisticalFanAtom,
     showStatisticalLinesAtom,
 } from "./settings/atoms/baseAtoms";
-import {
-    effectiveTimestampUtcMsAtom,
-    highlightedRealizationAtom,
-} from "./settings/atoms/dashboardSettingAtoms";
+import { effectiveTimestampUtcMsAtom, highlightedRealizationAtom } from "./settings/atoms/dashboardSettingAtoms";
 import { validRealizationNumbersAtom } from "./settings/atoms/derivedAtoms";
 import {
     selectedEnsembleIdentsAtom,
     selectedResponseNameAtom,
     selectedWellNameAtom,
 } from "./settings/atoms/persistableFixableAtoms";
-import type { TimestampInfoForView, VisualizationSettings } from "./typesAndEnums";
+import type {
+    SettingValueWithValidity,
+    SettingValueWithValidityAndLoading,
+    VisualizationSettings,
+} from "./typesAndEnums";
+
+function toSettingValueWithValidity<TValue>(setting: {
+    value: TValue;
+    isValidInContext: boolean;
+}): SettingValueWithValidity<TValue> {
+    return { value: setting.value, isValidInContext: setting.isValidInContext };
+}
 
 export type SettingsToViewInterface = {
-    ensembleIdents: RegularEnsembleIdent[];
-    isEnsembleSelectionValid: boolean;
-    wellName: string | null;
-    isWellNameValid: boolean;
-    responseName: string | null;
-    isResponseNameValid: boolean;
-    timestamp: TimestampInfoForView;
+    ensembleIdents: SettingValueWithValidity<RegularEnsembleIdent[]>;
+    wellName: SettingValueWithValidity<string | null>;
+    responseName: SettingValueWithValidity<string | null>;
+    timestamp: SettingValueWithValidityAndLoading<number | null>;
     validRealizationNumbers: number[];
     highlightedRealization: number | null;
     visualizationSettings: VisualizationSettings;
@@ -40,12 +45,9 @@ export type Interfaces = {
 };
 
 export const settingsToViewInterfaceInitialization: InterfaceInitialization<SettingsToViewInterface> = {
-    ensembleIdents: (get) => get(selectedEnsembleIdentsAtom).value,
-    isEnsembleSelectionValid: (get) => get(selectedEnsembleIdentsAtom).isValidInContext,
-    wellName: (get) => get(selectedWellNameAtom).value,
-    isWellNameValid: (get) => get(selectedWellNameAtom).isValidInContext,
-    responseName: (get) => get(selectedResponseNameAtom).value,
-    isResponseNameValid: (get) => get(selectedResponseNameAtom).isValidInContext,
+    ensembleIdents: (get) => toSettingValueWithValidity(get(selectedEnsembleIdentsAtom)),
+    wellName: (get) => toSettingValueWithValidity(get(selectedWellNameAtom)),
+    responseName: (get) => toSettingValueWithValidity(get(selectedResponseNameAtom)),
     timestamp: (get) => {
         const { value, isValidInContext, isLoading } = get(effectiveTimestampUtcMsAtom);
         return { value, isValidInContext, isLoading };

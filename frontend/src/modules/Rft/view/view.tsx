@@ -18,6 +18,14 @@ import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/prop
 import type { Interfaces } from "../interfaces";
 import { dataChannelDepthAtom } from "../settings/atoms/baseAtoms";
 
+import {
+    highlightedRealizationAtom,
+    responseNameAtom,
+    showDepthLineAtom,
+    timestampAtom,
+    visualizationSettingsAtom,
+    wellNameAtom,
+} from "./atoms/baseAtoms";
 import { rftObservationsQueriesAtom, rftRealizationDataQueriesAtom } from "./atoms/queryAtoms";
 import { DepthLineOverlay } from "./components/DepthLineOverlay";
 import { usePlotOverlay } from "./hooks/usePlotOverlay";
@@ -34,17 +42,16 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
     const wrapperDivSize = useElementBoundingRect(wrapperDivRef);
     const ensembleSet = useEnsembleSet(workbenchSession);
 
-    const wellName = viewContext.useSettingsToViewInterfaceValue("wellName");
-    const responseName = viewContext.useSettingsToViewInterfaceValue("responseName");
+    const { value: wellName } = useAtomValue(wellNameAtom);
+    const { value: responseName } = useAtomValue(responseNameAtom);
     const {
         value: timestampUtcMs,
         isValidInContext: isTimestampValid,
         isLoading: isTimestampLoading,
-    } =
-        viewContext.useSettingsToViewInterfaceValue("timestamp");
-    const highlightedRealization = viewContext.useSettingsToViewInterfaceValue("highlightedRealization");
-    const visualizationSettings = viewContext.useSettingsToViewInterfaceValue("visualizationSettings");
-    const showDepthLine = viewContext.useSettingsToViewInterfaceValue("showDepthLine");
+    } = useAtomValue(timestampAtom);
+    const highlightedRealization = useAtomValue(highlightedRealizationAtom);
+    const visualizationSettings = useAtomValue(visualizationSettingsAtom);
+    const showDepthLine = useAtomValue(showDepthLineAtom);
     const realizationDataResult = useAtomValue(rftRealizationDataQueriesAtom);
     const observationsResult = useAtomValue(rftObservationsQueriesAtom);
     const dataAccessor = realizationDataResult.dataAccessor;
