@@ -23,9 +23,6 @@ from webviz_services.service_exceptions import (
     InvalidParameterError,
     NoDataError,
 )
-from webviz_services.service_warnings import (
-    make_missing_realizations_warning,
-)
 
 from ._field_metadata import create_vector_metadata_from_field_meta
 from ._resampling import resample_segmented_multi_real_table, resample_single_real_table

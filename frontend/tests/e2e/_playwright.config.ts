@@ -93,7 +93,6 @@ export default defineConfig({
                 // flushing the full-HD video/trace at context teardown. Point it at /tmp instead.
                 launchOptions: {
                     args: ["--disable-dev-shm-usage"],
-                    ...(isWsl ? { env: { ...process.env, ...wslGpuEnv } } : {}),
                 },
             },
         },

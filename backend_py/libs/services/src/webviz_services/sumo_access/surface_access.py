@@ -29,7 +29,6 @@ from webviz_services.service_exceptions import (
     ServiceRequestError,
     InvalidDataError,
 )
-from webviz_services.service_warnings import make_missing_realizations_warning
 
 from .surface_types import (
     InitialFluidContactSurfaceMeta,

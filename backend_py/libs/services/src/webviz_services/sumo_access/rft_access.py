@@ -13,7 +13,6 @@ from webviz_services.service_exceptions import (
     NoDataError,
     MultipleDataMatchesError,
 )
-from webviz_services.service_warnings import make_missing_realizations_warning
 
 from ._arrow_table_loader import ArrowTableLoader
 from .rft_types import RftTableDefinition, RftWellInfo, RftRealizationData
