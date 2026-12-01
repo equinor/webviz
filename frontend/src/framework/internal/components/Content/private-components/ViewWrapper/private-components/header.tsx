@@ -342,7 +342,7 @@ function makeStatusIcon(statusCounts: StatusCounts): React.ReactNode {
                     className={resolveClassNames("relative flex", { "-ml-2xs": index > 0 })}
                     style={{ zIndex: categories.length - index }}
                 >
-                    <StatusCategoryIcon category={category} />
+                    <StatusCategoryIcon category={category} size="md" />
                 </span>
             ))}
         </span>

@@ -276,6 +276,9 @@ export function useTransientStatusBanner(options: TransientStatusBannerOptions):
 // The flying block first fades in over the banner, turning it into the countdown bar's colour, then flies
 const FLIGHT_DARKEN_MS = 400;
 const FLIGHT_MS = 850;
+// Many keyframes, since the content's counter-scaling only matches the block's scaling exactly at keyframes
+const FLIGHT_KEYFRAME_COUNT = 30;
+const FLIGHT_LINE_OPACITY = 0.85;
 
 function makeBannerFlight(
     source: HTMLElement | null,
@@ -307,7 +310,7 @@ function makeBannerFlight(
         return null;
     }
 
-    // A plain block with the banner's shape instead of a clone of the banner: nothing to repaint while it flies
+    // A simplified banner (block, white icon, text placeholder) instead of a clone of the banner: nothing to repaint while it flies
     const pill = document.createElement("div");
     pill.setAttribute("aria-hidden", "true");
     Object.assign(pill.style, {
@@ -319,10 +322,15 @@ function makeBannerFlight(
         margin: "0",
         zIndex: "calc(var(--z-overlay) + 1)",
         pointerEvents: "none",
+        overflow: "hidden",
         backgroundColor: window.getComputedStyle(colorSource ?? source).backgroundColor,
         transformOrigin: "top left",
         willChange: "opacity, transform",
     });
+    const flightContent = makeFlightContent(source, sourceRect);
+    if (flightContent) {
+        pill.append(flightContent.content);
+    }
     layer.append(pill);
 
     const highlightClasses = ["relative", "z-toast", "rounded-sm"];
@@ -333,8 +341,10 @@ function makeBannerFlight(
     const deltaY = targetRect.top + targetRect.height / 2 - (sourceRect.top + sourceRect.height / 2);
     const controlX = deltaX * 0.5;
     const controlY = deltaY * 0.5 - Math.max(96, sourceRect.height * 2.5);
-    const keyframes: Keyframe[] = Array.from({ length: 9 }, function makeArcKeyframe(_, index) {
-        const progress = index / 8;
+    const keyframes: Keyframe[] = [];
+    const contentKeyframes: Keyframe[] = [];
+    for (let index = 0; index < FLIGHT_KEYFRAME_COUNT; index++) {
+        const progress = index / (FLIGHT_KEYFRAME_COUNT - 1);
         const inverseProgress = 1 - progress;
         const centerX = 2 * inverseProgress * progress * controlX + progress ** 2 * deltaX;
         const centerY = 2 * inverseProgress * progress * controlY + progress ** 2 * deltaY;
@@ -348,24 +358,53 @@ function makeBannerFlight(
         const scaleY = height / sourceRect.height;
 
         // Only transform and opacity, so the browser can run the flight off the main thread
-        return {
+        keyframes.push({
             transform: `translate3d(${translateX}px, ${translateY}px, 0) scale(${scaleX}, ${scaleY})`,
             opacity: Math.max(0, 1 - (progress - 0.8) / 0.2),
             offset: progress,
-        };
-    });
+        });
+
+        if (flightContent) {
+            // Where the icon should be, relative to the block's original position: it moves from its place in the
+            // banner to the block's center, so it lands on the target
+            const { left, top, iconWidth, iconHeight } = flightContent;
+            const iconOffsetX = left + iconWidth / 2 - sourceRect.width / 2;
+            const iconOffsetY = top + iconHeight / 2 - sourceRect.height / 2;
+            const iconLeft = sourceRect.width / 2 + centerX + iconOffsetX * (1 - widthProgress) - iconWidth / 2;
+            const iconTop = sourceRect.height / 2 + centerY + iconOffsetY * (1 - heightProgress) - iconHeight / 2;
+
+            // Undoes the block's uneven scaling, so the content keeps its shape
+            const contentTranslateX = (iconLeft - translateX) / scaleX - left;
+            const contentTranslateY = (iconTop - translateY) / scaleY - top;
+            contentKeyframes.push({
+                transform: `translate(${contentTranslateX}px, ${contentTranslateY}px) scale(${1 / scaleX}, ${1 / scaleY})`,
+                offset: progress,
+            });
+        }
+    }
     const darkening = pill.animate([{ opacity: 0 }, { opacity: 1 }], {
         duration: FLIGHT_DARKEN_MS,
         easing: "linear",
         fill: "forwards",
     });
     // No backwards fill, so the darkening applies until the flight starts
-    const animation = pill.animate(keyframes, {
+    const flightTiming: KeyframeAnimationOptions = {
         delay: FLIGHT_DARKEN_MS,
         duration: FLIGHT_MS,
         easing: "ease-in-out",
         fill: "forwards",
-    });
+    };
+    const animation = pill.animate(keyframes, flightTiming);
+    if (flightContent) {
+        // Same timing and keyframe offsets as the block, so the counter-scaling matches it
+        flightContent.content.animate(contentKeyframes, flightTiming);
+        flightContent.line?.animate([{ opacity: FLIGHT_LINE_OPACITY }, { opacity: 0 }], {
+            delay: FLIGHT_DARKEN_MS,
+            duration: FLIGHT_MS * 0.4,
+            easing: "ease-in",
+            fill: "forwards",
+        });
+    }
     const iconAnimation = target.animate(
         [
             { transform: "scale(1)", offset: 0 },
@@ -384,4 +423,69 @@ function makeBannerFlight(
         }
     }
     return { animation, darkening, cleanup };
+}
+
+type FlightContent = {
+    /** Holds the icon and the line, positioned where the banner's icon is */
+    content: HTMLElement;
+    line: HTMLElement | null;
+    left: number;
+    top: number;
+    iconWidth: number;
+    iconHeight: number;
+};
+
+/**
+ * A white copy of the banner's status icon, followed by a white line as placeholder for the text.
+ */
+function makeFlightContent(source: HTMLElement, sourceRect: DOMRect): FlightContent | null {
+    const sourceIcon = source.querySelector<SVGElement>("[data-banner-flight-icon] svg");
+    if (!sourceIcon) {
+        return null;
+    }
+    const iconRect = sourceIcon.getBoundingClientRect();
+    if (iconRect.width === 0 || iconRect.height === 0) {
+        return null;
+    }
+
+    const left = iconRect.left - sourceRect.left;
+    const top = iconRect.top - sourceRect.top;
+    const content = document.createElement("div");
+    Object.assign(content.style, {
+        position: "absolute",
+        left: `${left}px`,
+        top: `${top}px`,
+        height: `${iconRect.height}px`,
+        display: "flex",
+        alignItems: "center",
+        transformOrigin: "top left",
+        willChange: "transform",
+    });
+
+    const icon = sourceIcon.cloneNode(true) as SVGElement;
+    Object.assign(icon.style, {
+        width: `${iconRect.width}px`,
+        height: `${iconRect.height}px`,
+        flexShrink: "0",
+        color: "white",
+    });
+    content.append(icon);
+
+    let line: HTMLElement | null = null;
+    const textRect = source.querySelector("[data-banner-flight-text]")?.getBoundingClientRect();
+    if (textRect && textRect.width > 0) {
+        line = document.createElement("div");
+        Object.assign(line.style, {
+            marginLeft: `${Math.max(0, textRect.left - iconRect.right)}px`,
+            width: `${textRect.width}px`,
+            height: `${Math.max(2, Math.round(textRect.height * 0.3))}px`,
+            flexShrink: "0",
+            borderRadius: "9999px",
+            backgroundColor: "white",
+            opacity: `${FLIGHT_LINE_OPACITY}`,
+        });
+        content.append(line);
+    }
+
+    return { content, line, left, top, iconWidth: iconRect.width, iconHeight: iconRect.height };
 }
