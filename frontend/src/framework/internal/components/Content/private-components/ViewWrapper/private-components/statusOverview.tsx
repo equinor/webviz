@@ -149,42 +149,36 @@ function StackedStatus(props: StackedStatusProps): React.ReactNode {
         <li>
             <div
                 style={{ top: props.sectionTitleHeight }}
-                className={resolveClassNames("bg-floating z-elevated gap-x-2xs px-3xs py-2xs sticky flex items-start")}
+                className={resolveClassNames(
+                    "bg-floating z-elevated gap-x-2xs px-3xs py-2xs sticky grid grid-cols-[auto_minmax(0,1fr)_auto] items-center",
+                )}
             >
-                <FirstLineSlot>
-                    <StatusCategoryIcon category={StatusCategory.WARNING} />
-                </FirstLineSlot>
-                <div className="static min-w-0 flex-1">
-                    <div className="gap-x-2xs flex items-center justify-between">
-                        <Typography
-                            as="span"
-                            size="xs"
-                            weight="bolder"
-                            layoutClassName="min-w-0 flex-1 truncate"
-                            title={`${props.title} (${props.entries.length})`}
-                        >
-                            {`${props.title} (${props.entries.length})`}
-                        </Typography>
-                        <FirstLineSlot>
-                            <Button
-                                size="small"
-                                variant="ghost"
-                                tone="accent"
-                                onClick={handleToggleExpanded}
-                                aria-expanded={isExpanded}
-                                aria-controls={stackContentId}
-                            >
-                                {isExpanded ? <ExpandLess /> : <ExpandMore />}
-                                {isExpanded ? "less" : `more`}
-                            </Button>
-                        </FirstLineSlot>
-                    </div>
-                    {props.summary && (
-                        <Typography as="p" size="xs" tone="neutral" layoutClassName="mt-3xs min-w-0 wrap-anywhere">
-                            {props.summary}
-                        </Typography>
-                    )}
-                </div>
+                <StatusCategoryIcon category={StatusCategory.WARNING} />
+                <Typography
+                    as="div"
+                    size="xs"
+                    weight="bolder"
+                    layoutClassName="min-w-0 truncate"
+                    title={`${props.title} (${props.entries.length})`}
+                >
+                    {`${props.title} (${props.entries.length})`}
+                </Typography>
+                <Button
+                    size="small"
+                    variant="ghost"
+                    tone="accent"
+                    onClick={handleToggleExpanded}
+                    aria-expanded={isExpanded}
+                    aria-controls={stackContentId}
+                >
+                    {isExpanded ? <ExpandLess /> : <ExpandMore />}
+                    {isExpanded ? "less" : `more`}
+                </Button>
+                {props.summary && (
+                    <Typography as="p" size="xs" tone="neutral" layoutClassName="col-[2/-1] mt-3xs wrap-anywhere">
+                        {props.summary}
+                    </Typography>
+                )}
             </div>
             {isExpanded && (
                 <ul
@@ -211,42 +205,35 @@ function StatusRow(props: StatusRowProps): React.ReactNode {
         props.onRetry(props.entry.id);
     }
 
+    const canRetry = props.entry.category === StatusCategory.RETRYABLE_ERROR && props.entry.canRetry;
+
+    // The icon and the button are centred on the message; the details go underneath, indented to the message
     return (
-        <li className="gap-2xs p-3xs flex items-start">
-            <FirstLineSlot>
-                {!props.isChild && <StatusCategoryIcon category={props.entry.category} />}
-                {props.isChild && <span className="bg-neutral-strong -ml-3xs h-px w-2" />}
-            </FirstLineSlot>
-            <div className="min-w-0 flex-1 wrap-anywhere">
-                <Typography as="span" size="xs">
-                    {props.entry.message}
+        <li
+            className={resolveClassNames("gap-x-2xs p-3xs grid items-center", {
+                "grid-cols-[auto_minmax(0,1fr)_auto]": canRetry,
+                "grid-cols-[auto_minmax(0,1fr)]": !canRetry,
+            })}
+        >
+            {!props.isChild && <StatusCategoryIcon category={props.entry.category} />}
+            {props.isChild && <span className="bg-neutral-strong -ml-3xs h-px w-2" />}
+            <Typography as="span" size="xs" layoutClassName="wrap-anywhere">
+                {props.entry.message}
+            </Typography>
+            {canRetry && (
+                <Tooltip content="Retry">
+                    <Button size="small" variant="ghost" tone="accent" onClick={handleRetry}>
+                        <Replay />
+                    </Button>
+                </Tooltip>
+            )}
+            {props.entry.additionalInfo && (
+                <Typography as="div" size="xs" tone="neutral" layoutClassName="col-[2/-1] wrap-anywhere">
+                    {Object.entries(props.entry.additionalInfo)
+                        .map(([key, value]) => `${key}: ${value}`)
+                        .join(" · ")}
                 </Typography>
-                {props.entry.additionalInfo && (
-                    <Typography as="div" size="xs" tone="neutral">
-                        {Object.entries(props.entry.additionalInfo)
-                            .map(([key, value]) => `${key}: ${value}`)
-                            .join(" · ")}
-                    </Typography>
-                )}
-            </div>
-            {props.entry.category === StatusCategory.RETRYABLE_ERROR && props.entry.canRetry && (
-                <FirstLineSlot>
-                    <Tooltip content="Retry">
-                        <Button size="small" variant="ghost" tone="accent" onClick={handleRetry}>
-                            <Replay />
-                        </Button>
-                    </Tooltip>
-                </FirstLineSlot>
             )}
         </li>
     );
-}
-
-type FirstLineSlotProps = {
-    children: React.ReactNode;
-};
-
-// One xs text line high, so icons and buttons center on the first line of the adjacent text
-function FirstLineSlot(props: FirstLineSlotProps): React.ReactNode {
-    return <span className="text-body-xs leading-body-xs flex h-lh shrink-0 items-center">{props.children}</span>;
 }
