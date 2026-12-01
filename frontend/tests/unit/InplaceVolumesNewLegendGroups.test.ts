@@ -35,6 +35,7 @@ function makeTraces(
         showPercentageInBar: false,
         showStatisticalLabels: false,
         showSubplotLabelInHover: subplot?.showInHover,
+        highlightedRealization: null,
     })(entries, subplot?.label);
 }
 

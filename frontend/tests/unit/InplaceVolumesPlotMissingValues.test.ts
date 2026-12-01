@@ -55,5 +55,6 @@ function makeHistogramTraces(values: number[]) {
         showRealizationPoints: true,
         showStatisticalLabels: true,
         showPercentageInBar: true,
+        highlightedRealization: null,
     });
 }
