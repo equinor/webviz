@@ -74,9 +74,6 @@ export function makeActionRequiredText(count: number): string {
     return `${count} ${count === 1 ? "setting has" : "settings have"} invalid values`;
 }
 
-/**
- * Counts entries per kind. Data errors and retryable errors both count as errors.
- */
 export function countStatusEntries(
     statusEntries: readonly StatusEntry[],
     predicate?: (entry: StatusEntry) => boolean,

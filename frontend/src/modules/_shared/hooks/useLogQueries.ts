@@ -3,7 +3,7 @@ import React from "react";
 import { CancelledError } from "@tanstack/react-query";
 import { isObject } from "lodash-es";
 
-import { useLogger } from "@framework/ModuleLogger";
+import type { ModuleSideContext } from "@framework/ModuleContext";
 import { ApiErrorHelper } from "@framework/utils/ApiErrorHelper";
 import { makeApiErrorDetails } from "@modules/_shared/utils/reportErrors";
 
@@ -33,8 +33,12 @@ type TrackedQueryState = {
  * and any back-end warnings), fails or is cancelled. Results served from the cache without a request are not
  * logged. Queries are tracked by their index in `queryResults`.
  */
-export function useLogQueries(queryResults: readonly LoggableQueryResult[], label: QueryLogLabel): void {
-    const logger = useLogger();
+export function useLogQueries(
+    context: Pick<ModuleSideContext<any>, "getLogger">,
+    queryResults: readonly LoggableQueryResult[],
+    label: QueryLogLabel,
+): void {
+    const logger = context.getLogger();
     const trackedStatesRef = React.useRef<Map<number, TrackedQueryState>>(new Map());
 
     React.useEffect(function logQueryTransitions() {

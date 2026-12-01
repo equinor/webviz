@@ -1,10 +1,11 @@
-import type React from "react";
+import React from "react";
 
 import { Provider } from "jotai";
 
 import { ErrorBoundary } from "@framework/internal/components/ErrorBoundary";
 import { DashboardTopic } from "@framework/internal/Dashboard";
 import { ImportStatus } from "@framework/Module";
+import { ModuleSideContext } from "@framework/ModuleContext";
 import type { ModuleInstance } from "@framework/ModuleInstance";
 import {
     ModuleInstanceTopic,
@@ -18,7 +19,6 @@ import { CircularProgress } from "@lib/components/CircularProgress";
 import { usePublishSubscribeTopicValue } from "@lib/utils/PublishSubscribeDelegate";
 import { resolveClassNames } from "@lib/utils/resolveClassNames";
 
-import { ModuleInstanceReactContext } from "../../../ModuleInstanceReactContext";
 import { useActiveSession } from "../../ActiveSessionBoundary";
 import { ApplyInterfaceEffectsToSettings } from "../../ApplyInterfaceEffects/applyInterfaceEffects";
 import { useDashboard } from "../../DashboardContext";
@@ -46,6 +46,13 @@ export const ModuleSettings: React.FC<ModuleSettingsProps> = (props) => {
     const moduleInstanceSettingsStateInvalid = useModuleInstanceTopicValue(
         props.moduleInstance,
         ModuleInstanceTopic.HAS_INVALID_PERSISTED_SETTINGS,
+    );
+
+    const settingsContext = React.useMemo(
+        function makeSettingsContext() {
+            return new ModuleSideContext(props.moduleInstance, "settings");
+        },
+        [props.moduleInstance],
     );
 
     if (importState !== ImportStatus.Imported || !props.moduleInstance.isInitialized()) {
@@ -121,19 +128,17 @@ export const ModuleSettings: React.FC<ModuleSettingsProps> = (props) => {
                 <Provider store={atomStore}>
                     <HydrateQueryClientAtom>
                         <ApplyInterfaceEffectsToSettings moduleInstance={props.moduleInstance}>
-                            <ModuleInstanceReactContext.Provider value={props.moduleInstance}>
-                                {/* eslint-disable-next-line @eslint-react/static-components -- Legacy */}
-                                <Settings
-                                    settingsContext={props.moduleInstance.getContext()}
-                                    workbenchSession={props.workbench.getSessionManager().getActiveSession()}
-                                    syncSettingsService={dashboard.getSyncSettingsService()}
-                                    workbenchSettings={props.workbench
-                                        .getSessionManager()
-                                        .getActiveSession()
-                                        .getWorkbenchSettings()}
-                                    initialSettings={props.moduleInstance.getInitialSettings() || undefined}
-                                />
-                            </ModuleInstanceReactContext.Provider>
+                            {/* eslint-disable-next-line @eslint-react/static-components -- Legacy */}
+                            <Settings
+                                settingsContext={settingsContext}
+                                workbenchSession={props.workbench.getSessionManager().getActiveSession()}
+                                syncSettingsService={dashboard.getSyncSettingsService()}
+                                workbenchSettings={props.workbench
+                                    .getSessionManager()
+                                    .getActiveSession()
+                                    .getWorkbenchSettings()}
+                                initialSettings={props.moduleInstance.getInitialSettings() || undefined}
+                            />
                         </ApplyInterfaceEffectsToSettings>
                     </HydrateQueryClientAtom>
                 </Provider>

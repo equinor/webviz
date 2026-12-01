@@ -83,7 +83,7 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
         ensemblesWithoutParameter.push(...selectedDeltaEnsembles);
     }
 
-    useMakeViewStatusWriterMessages(parameterDisplayName, ensemblesWithoutParameter);
+    useMakeViewStatusWriterMessages(viewContext, parameterDisplayName, ensemblesWithoutParameter);
     usePublishToDataChannels(viewContext, subplotOwner, vectorHexColorMap);
 
     const resampleFrequencyWarningMessage = useMakeResampleFrequencyWarningMessage();

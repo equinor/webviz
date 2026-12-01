@@ -2,6 +2,7 @@ import React from "react";
 
 import { useAtom } from "jotai";
 
+import type { ModuleSettingsProps } from "@framework/Module";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import { useStatusWriter } from "@framework/StatusWriter";
 import { Combobox } from "@lib/components/Combobox";
@@ -10,6 +11,7 @@ import type { FieldAnnotations } from "@lib/components/Setting";
 import { Setting } from "@lib/components/Setting";
 import { SwitchCompositions } from "@lib/components/Switch/compositions";
 
+import type { Interfaces } from "../interfaces";
 import type { StatusScenario } from "../typesAndEnums";
 
 import { statusScenarioAtom } from "./atoms/baseAtoms";
@@ -23,12 +25,15 @@ const OPTIONS = [
     { value: UNAVAILABLE_OPTION, label: "Unavailable option (invalid)" },
 ];
 
-export function Settings(): React.ReactNode {
+export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNode {
     const [scenario, setScenario] = useAtom(statusScenarioAtom);
     const [value, setValue] = React.useState<number | null>(5);
     const [option, setOption] = React.useState<string>("a");
 
-    const annotationsStatusWriter = useStatusWriter({ groupKey: ["settings-annotations"], resetOnRender: false });
+    const annotationsStatusWriter = useStatusWriter(props.settingsContext, {
+        groupKey: ["annotations"],
+        resetOnRender: false,
+    });
 
     const handlePanelAnnotationsChange = React.useCallback(
         function handlePanelAnnotationsChange(annotations: FieldAnnotations) {

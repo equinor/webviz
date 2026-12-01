@@ -24,7 +24,6 @@ import type {
     ModuleView,
     ModuleComponentSerializationFunctions,
 } from "./Module";
-import { ModuleContext } from "./ModuleContext";
 import type { SerializedModuleInstanceState } from "./ModuleInstance.schema";
 import type { SyncSettingKey } from "./SyncSettings";
 import type { ChannelDefinition, ChannelReceiverDefinition } from "./types/dataChannnel";
@@ -87,7 +86,6 @@ export class ModuleInstance<
     private _fatalError: { err: Error; errInfo: ErrorInfo } | null = null;
     private _syncedSettingKeys: SyncSettingKey[] = [];
     private _module: Module<TInterfaceTypes, TSerializedStateSchema>;
-    private _context: ModuleContext<TInterfaceTypes> | null = null;
     private _subscribers: Map<keyof ModuleInstanceTopicValueTypes, Set<() => void>> = new Map();
     private _initialSettings: InitialSettings | null = null;
     private _statusController: ModuleInstanceStatusControllerInternal = new ModuleInstanceStatusControllerInternal();
@@ -250,7 +248,6 @@ export class ModuleInstance<
     }
 
     initialize(): void {
-        this._context = new ModuleContext<TInterfaceTypes>(this);
         this._initialized = true;
         this.setModuleInstanceState(ModuleInstanceLifeCycleState.OK);
         this.deserializeState();
@@ -391,13 +388,6 @@ export class ModuleInstance<
         return this._module.getImportState();
     }
 
-    getContext(): ModuleContext<TInterfaceTypes> {
-        if (!this._context) {
-            throw `Module context is not available yet. Did you forget to init the module '${this._title}.'?`;
-        }
-        return this._context;
-    }
-
     getId(): string {
         return this._id;
     }
@@ -532,7 +522,6 @@ export class ModuleInstance<
         this._channelManager.unregisterAllChannels();
         this._channelManager.unregisterAllReceivers();
         this._unsubscribeFunctionsManagerDelegate.unsubscribeAll();
-        this._context = null;
         this._settingsToViewInterface = null;
         this._viewToSettingsInterface = null;
         this._settingsToViewInterfaceEffectsAtom = null;

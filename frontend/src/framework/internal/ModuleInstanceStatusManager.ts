@@ -1,6 +1,12 @@
 import { isEqual } from "lodash-es";
 
-import type { Status, StatusAdditionalInfo, StatusGroupKey, StatusStack } from "@framework/ModuleInstanceStatus";
+import type {
+    ModuleStatusManager,
+    Status,
+    StatusAdditionalInfo,
+    StatusGroupKey,
+    StatusStack,
+} from "@framework/ModuleInstanceStatus";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import { PublishSubscribeDelegate, type PublishSubscribe } from "@lib/utils/PublishSubscribeDelegate";
 
@@ -42,7 +48,9 @@ type StoredStatus = StatusEntry & {
  * group key, and whether any contributor is loading. Status is the state of what the view shows right now - it is
  * not logged.
  */
-export class ModuleInstanceStatusManager implements PublishSubscribe<ModuleInstanceStatusManagerTopicPayloads> {
+export class ModuleInstanceStatusManager
+    implements ModuleStatusManager, PublishSubscribe<ModuleInstanceStatusManagerTopicPayloads>
+{
     private readonly _publishSubscribeDelegate =
         new PublishSubscribeDelegate<ModuleInstanceStatusManagerTopicPayloads>();
     private readonly _groups = new Map<string, StoredStatus[]>();
@@ -198,6 +206,21 @@ export class ModuleInstanceStatusManager implements PublishSubscribe<ModuleInsta
         this._statusEntries = statusEntries;
         this._publishSubscribeDelegate.notifySubscribers(ModuleInstanceStatusManagerTopic.STATUSES);
     }
+}
+
+/**
+ * Limits a status manager to the groups under `scope`, e.g. `"view"`: group key `["data"]` becomes
+ * `["view", "data"]`. Contributors in one scope can't reach the groups of another.
+ */
+export function makeScopedStatusManager(statusManager: ModuleStatusManager, scope: string): ModuleStatusManager {
+    return {
+        setGroup(groupKey, statuses, isLoading) {
+            statusManager.setGroup([scope, ...groupKey], statuses, isLoading);
+        },
+        clearGroup(groupKey) {
+            statusManager.clearGroup([scope, ...groupKey]);
+        },
+    };
 }
 
 function makeStoredStatuses(groupKey: StatusGroupKey, statuses: readonly Status[]): StoredStatus[] {

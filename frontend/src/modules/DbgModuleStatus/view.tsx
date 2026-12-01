@@ -2,7 +2,6 @@ import React from "react";
 
 import type { ModuleViewProps } from "@framework/Module";
 import type { StackedStatusItem, StatusStack } from "@framework/ModuleInstanceStatus";
-import { useLogger } from "@framework/ModuleLogger";
 import { useStatusWriter } from "@framework/StatusWriter";
 import { Button } from "@lib/components/Button";
 import { Typography } from "@lib/components/Typography";
@@ -26,8 +25,8 @@ function summarizeMissingItems(items: readonly StackedStatusItem[]): string {
 
 export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const scenario = props.viewContext.useSettingsToViewInterfaceValue("scenario");
-    const statusWriter = useStatusWriter({ groupKey: ["scenario"] });
-    const logger = useLogger();
+    const statusWriter = useStatusWriter(props.viewContext, { groupKey: ["scenario"] });
+    const logger = props.viewContext.getLogger();
 
     const [attemptCounts, setAttemptCounts] = React.useState<Record<number, number>>({});
     const [resolvedIndices, setResolvedIndices] = React.useState<number[]>([]);

@@ -4,6 +4,7 @@ import { useAtomValue } from "jotai";
 
 import type { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
 import { EnsembleSetAtom } from "@framework/GlobalAtoms";
+import type { SettingsContext } from "@framework/ModuleContext";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import type { StackedStatusItem, StatusStack } from "@framework/ModuleInstanceStatus";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
@@ -14,6 +15,7 @@ import { propagateQueryWarningsToStatusWriter } from "@modules/_shared/utils/pro
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 import { joinStringArrayToHumanReadableString } from "@modules/SimulationTimeSeries/utils/stringUtils";
 
+import type { Interfaces } from "../../interfaces";
 import { selectedVectorNamesAtom } from "../atoms/baseAtoms";
 import { ensembleVectorListsHelperAtom } from "../atoms/derivedAtoms";
 import { selectedEnsembleIdentsAtom } from "../atoms/persistableFixableAtoms";
@@ -50,11 +52,14 @@ function summarizeMissingVectors(items: readonly StackedStatusItem[]): string {
  * - Warns when a valid selected vector does not exist in one of several selected ensembles. Vectors that exist in
  *   none of them are invalid, which is shown on the field only.
  */
-export function useMakeSettingsStatusWriterMessages(): {
+export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsContext<Interfaces>): {
     handlePanelAnnotationsChange: (annotations: FieldAnnotations) => void;
 } {
-    const statusWriter = useStatusWriter({ groupKey: ["settings", "data"] });
-    const annotationsStatusWriter = useStatusWriter({ groupKey: ["settings", "annotations"], resetOnRender: false });
+    const statusWriter = useStatusWriter(settingsContext, { groupKey: ["data"] });
+    const annotationsStatusWriter = useStatusWriter(settingsContext, {
+        groupKey: ["annotations"],
+        resetOnRender: false,
+    });
     const vectorListQueries = useAtomValue(vectorListQueriesAtom);
     const ensembleSet = useAtomValue(EnsembleSetAtom);
     const ensembleVectorListsHelper = useAtomValue(ensembleVectorListsHelperAtom);
@@ -65,7 +70,7 @@ export function useMakeSettingsStatusWriterMessages(): {
 
     propagateQueryWarningsToStatusWriter(vectorListQueries, statusWriter);
 
-    useLogQueries(vectorListQueries, function makeVectorListLabel(index) {
+    useLogQueries(settingsContext, vectorListQueries, function makeVectorListLabel(index) {
         const ensembleIdent = selectedEnsembleIdents[index];
         const ensembleName = ensembleIdent
             ? (ensembleSet.findEnsemble(ensembleIdent)?.getDisplayName() ?? ensembleIdent.toString())

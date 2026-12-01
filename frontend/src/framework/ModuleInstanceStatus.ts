@@ -56,3 +56,15 @@ export type Status = {
     /** Stacks this status with others of the same type. Only used for `WARNING` */
     stack?: StatusStack;
 };
+
+/**
+ * Publishes the statuses of a module's view or settings, one group per contributor.
+ * Get it with `getStatusManager()` on the view or settings context; it only reaches the groups of that side.
+ * Modules normally use it through `useStatusWriter()`.
+ */
+export interface ModuleStatusManager {
+    /** Replaces the statuses and loading state of the contributor with the given group key. */
+    setGroup(groupKey: StatusGroupKey, statuses: readonly Status[], isLoading: boolean): void;
+    /** Removes the contributor with the given group key. */
+    clearGroup(groupKey: StatusGroupKey): void;
+}

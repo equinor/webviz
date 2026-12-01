@@ -1,12 +1,8 @@
 import { isEqual } from "lodash-es";
 
-import type { Status, StatusGroupKey } from "@framework/ModuleInstanceStatus";
+import type { ModuleStatusManager, Status, StatusGroupKey } from "@framework/ModuleInstanceStatus";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import type { AddStatusOptions, StatusWriter } from "@framework/StatusWriter";
-
-import type { ModuleInstanceStatusManager } from "./ModuleInstanceStatusManager";
-
-type StatusManagerForWriters = Pick<ModuleInstanceStatusManager, "setGroup" | "clearGroup">;
 
 /**
  * Collects the statuses of one contributor and publishes them as its group in the status manager.
@@ -15,7 +11,7 @@ type StatusManagerForWriters = Pick<ModuleInstanceStatusManager, "setGroup" | "c
  * the render has been committed. Otherwise, every change is published right away.
  */
 export class ModuleInstanceStatusWriter implements StatusWriter {
-    private readonly _statusManager: StatusManagerForWriters;
+    private readonly _statusManager: ModuleStatusManager;
     private _groupKey: StatusGroupKey;
     private _resetOnRender: boolean;
     private _publishedGroupKey: StatusGroupKey | null = null;
@@ -23,7 +19,7 @@ export class ModuleInstanceStatusWriter implements StatusWriter {
     private _statuses: Status[] = [];
     private _isLoading = false;
 
-    constructor(statusManager: StatusManagerForWriters, groupKey: StatusGroupKey, resetOnRender: boolean) {
+    constructor(statusManager: ModuleStatusManager, groupKey: StatusGroupKey, resetOnRender: boolean) {
         this._statusManager = statusManager;
         this._groupKey = groupKey;
         this._resetOnRender = resetOnRender;
