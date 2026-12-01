@@ -248,5 +248,5 @@ type FirstLineSlotProps = {
 
 // One xs text line high, so icons and buttons center on the first line of the adjacent text
 function FirstLineSlot(props: FirstLineSlotProps): React.ReactNode {
-    return <span className="text-body-xs leading-body-xs flex h-[1lh] shrink-0 items-center">{props.children}</span>;
+    return <span className="text-body-xs leading-body-xs flex h-lh shrink-0 items-center">{props.children}</span>;
 }

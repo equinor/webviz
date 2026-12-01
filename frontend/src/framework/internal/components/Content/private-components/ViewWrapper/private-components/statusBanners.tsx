@@ -211,8 +211,13 @@ function Banner(props: BannerProps): React.ReactNode {
                 "cursor-help": props.details !== undefined,
             })}
         >
-            <StatusCategoryIcon category={props.category} />
-            <span className="min-w-0 truncate">{props.text}</span>
+            {/* Marked for the flight, which shows the icon and a placeholder for the text */}
+            <span data-banner-flight-icon className="flex shrink-0">
+                <StatusCategoryIcon category={props.category} />
+            </span>
+            <span data-banner-flight-text className="min-w-0 truncate">
+                {props.text}
+            </span>
         </Typography>
     );
     return (
