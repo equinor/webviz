@@ -11,7 +11,7 @@ import { useEnsembleRealizationFilterFunc, useEnsembleSet } from "@framework/Wor
 import { Combobox } from "@lib/components/Combobox";
 import { Select } from "@lib/components/Select";
 import { Setting } from "@lib/components/Setting";
-import type { SettingAnnotation } from "@lib/components/Setting";
+import type { FieldAnnotations } from "@lib/components/Setting";
 import { Slider } from "@lib/components/Slider";
 import { TextInput } from "@lib/components/TextInput";
 import { useFlagActionRequiredToStatusWriter } from "@modules/_shared/hooks/useAddStatusWriterMessages";
@@ -120,8 +120,11 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
     const selectedDateTimeAnnotations = useMakePersistableFixableAtomAnnotations(selectedDateTimeAtom);
 
     const handleSettingsAnnotationsChange = React.useCallback(
-        function handleSettingsAnnotationsChange(annotations: SettingAnnotation[]) {
-            const invalidFieldValueMessages = annotations.filter((a) => a.type === "error").map((a) => a.message);
+        function handleSettingsAnnotationsChange(annotations: FieldAnnotations) {
+            const invalidFieldValueMessages = Object.values(annotations)
+                .flat()
+                .filter((a) => a.type === "error")
+                .map((a) => a.message);
             flagActionRequiredToStatusWriter(invalidFieldValueMessages);
         },
         [flagActionRequiredToStatusWriter],

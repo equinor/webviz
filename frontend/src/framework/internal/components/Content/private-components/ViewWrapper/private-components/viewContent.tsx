@@ -9,6 +9,7 @@ import { DebugProfiler } from "@framework/internal/components/DebugProfiler";
 import { ErrorBoundary } from "@framework/internal/components/ErrorBoundary";
 import { HydrateQueryClientAtom } from "@framework/internal/components/HydrateQueryClientAtom";
 import { ImportStatus } from "@framework/Module";
+import { ModuleSideContext } from "@framework/ModuleContext";
 import type { ModuleInstance } from "@framework/ModuleInstance";
 import {
     ModuleInstanceLifeCycleState,
@@ -21,12 +22,13 @@ import { Button } from "@lib/components/Button";
 import { CircularProgress } from "@lib/components/CircularProgress";
 import { Paragraph } from "@lib/components/Typography/compositions";
 
-import { ActionRequiredOverlayBar } from "./actionRequiredOverlayBar";
 import { CrashView } from "./crashView";
+import { StatusBanners } from "./statusBanners";
 
 type ViewContentProps = {
     moduleInstance: ModuleInstance<any, any>;
     workbench: Workbench;
+    statusIconRef: React.RefObject<HTMLSpanElement>;
 };
 
 export const ViewContent = React.memo((props: ViewContentProps) => {
@@ -45,6 +47,13 @@ export const ViewContent = React.memo((props: ViewContentProps) => {
     const handleModuleInstanceReload = React.useCallback(
         function handleModuleInstanceReload() {
             props.moduleInstance.reset();
+        },
+        [props.moduleInstance],
+    );
+
+    const viewContext = React.useMemo(
+        function makeViewContext() {
+            return new ModuleSideContext(props.moduleInstance, "view");
         },
         [props.moduleInstance],
     );
@@ -152,7 +161,11 @@ export const ViewContent = React.memo((props: ViewContentProps) => {
     return (
         <ErrorBoundary moduleInstance={props.moduleInstance}>
             <div className="relative h-full w-full">
-                <ActionRequiredOverlayBar workbench={props.workbench} moduleInstance={props.moduleInstance} />
+                <StatusBanners
+                    workbench={props.workbench}
+                    moduleInstance={props.moduleInstance}
+                    statusIconRef={props.statusIconRef}
+                />
                 <div className="px-2xs py-2xs h-full w-full">
                     <DebugProfiler
                         id={`${props.moduleInstance.getId()}-view`}
@@ -165,7 +178,7 @@ export const ViewContent = React.memo((props: ViewContentProps) => {
                                 <ApplyInterfaceEffectsToView moduleInstance={props.moduleInstance}>
                                     {/* eslint-disable-next-line @eslint-react/static-components -- Legacy */}
                                     <View
-                                        viewContext={props.moduleInstance.getContext()}
+                                        viewContext={viewContext}
                                         workbenchSession={props.workbench.getSessionManager().getActiveSession()}
                                         syncSettingsService={dashboard.getSyncSettingsService()}
                                         hoverService={dashboard.getHoverService()}

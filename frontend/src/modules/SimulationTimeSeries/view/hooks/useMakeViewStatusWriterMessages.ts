@@ -3,14 +3,13 @@ import { useAtomValue } from "jotai";
 import type { DeltaEnsemble } from "@framework/DeltaEnsemble";
 import { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
 import { EnsembleSetAtom } from "@framework/GlobalAtoms";
+import type { ViewContext } from "@framework/ModuleContext";
 import type { RegularEnsemble } from "@framework/RegularEnsemble";
-import type { ViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { isEnsembleIdentOfType } from "@framework/utils/ensembleIdentUtils";
-import {
-    propagateAllApiErrorsToStatusWriter,
-    propagateQueryErrorsToStatusWriter,
-} from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
+import type { Interfaces } from "../../interfaces";
 import {
     resampleFrequencyAtom,
     showHistoricalAtom,
@@ -28,10 +27,11 @@ import {
 } from "../atoms/queryAtoms";
 
 export function useMakeViewStatusWriterMessages(
-    statusWriter: ViewStatusWriter,
+    viewContext: ViewContext<Interfaces>,
     parameterDisplayName: string | null,
     ensemblesWithoutParameter: (RegularEnsemble | DeltaEnsemble)[],
 ) {
+    const statusWriter = useStatusWriter(viewContext, { groupKey: ["data"] });
     const ensembleSet = useAtomValue(EnsembleSetAtom);
     const resampleFrequency = useAtomValue(resampleFrequencyAtom);
     const vectorSpecifications = useAtomValue(vectorSpecificationsAtom);
@@ -47,10 +47,10 @@ export function useMakeViewStatusWriterMessages(
     statusWriter.setLoading(isQueryFetching);
 
     // Query errors
-    propagateQueryErrorsToStatusWriter(vectorRealizationsQueries, statusWriter);
-    propagateQueryErrorsToStatusWriter(vectorStatisticsQueries, statusWriter);
-    propagateAllApiErrorsToStatusWriter(vectorHistoricalQueries?.errors ?? [], statusWriter);
-    propagateAllApiErrorsToStatusWriter(vectorObservationsQueries?.errors ?? [], statusWriter);
+    reportQueryErrors(statusWriter, vectorRealizationsQueries);
+    reportQueryErrors(statusWriter, vectorStatisticsQueries);
+    reportQueryErrors(statusWriter, vectorHistoricalQueries.queryResults);
+    reportQueryErrors(statusWriter, vectorObservationsQueries.queryResults);
 
     // Warnings reported by the back-end alongside the realization data
     // Realization and statistics queries can report the same warning, so de-duplicate the messages

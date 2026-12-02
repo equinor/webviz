@@ -18,12 +18,17 @@ import {
     withWarnings,
 } from "@api";
 import { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
-import { ValidEnsembleRealizationsFunctionAtom } from "@framework/GlobalAtoms";
+import {
+    CurrentModuleLoggerAtom,
+    EnsembleSetAtom,
+    ValidEnsembleRealizationsFunctionAtom,
+} from "@framework/GlobalAtoms";
 import { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { atomWithQueries } from "@framework/utils/atomUtils";
 import { isEnsembleIdentOfType } from "@framework/utils/ensembleIdentUtils";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 import { encodeAsUintListStr } from "@lib/utils/queryStringUtils";
+import { withRequestLogging } from "@modules/_shared/utils/withRequestLogging";
 import type {
     CategorizedItem,
     EnsembleVectorObservationDataMap,
@@ -172,6 +177,7 @@ export const regularEnsembleHistoricalVectorDataQueriesAtom = atomWithQueries((g
                 isError: results.some((result) => result.isError),
                 vectorsWithHistoricalData,
                 errors: results.filter((result) => result.isError).map((result) => result.error),
+                queryResults: results,
             };
         },
     };
@@ -215,7 +221,12 @@ export const vectorObservationsQueriesAtom = atomWithQueries((get) => {
         combine: (results: QueryObserverResult<SummaryVectorObservations_api[]>[]) => {
             const combinedResult: EnsembleVectorObservationDataMap = new Map();
             if (!vectorSpecifications) {
-                return { isFetching: false, isError: false, ensembleVectorObservationDataMap: combinedResult };
+                return {
+                    isFetching: false,
+                    isError: false,
+                    ensembleVectorObservationDataMap: combinedResult,
+                    queryResults: results,
+                };
             }
 
             results.forEach((result, index) => {
@@ -249,6 +260,7 @@ export const vectorObservationsQueriesAtom = atomWithQueries((get) => {
                 isError: results.some((result) => result.isError),
                 ensembleVectorObservationDataMap: combinedResult,
                 errors: results.filter((result) => result.isError).map((result) => result.error),
+                queryResults: results,
             };
         },
     };
@@ -272,6 +284,8 @@ const regularEnsembleVectorDataQueriesAtom = atomWithQueries((get) => {
     const resampleFrequency = get(resampleFrequencyAtom);
     const visualizationMode = get(visualizationModeAtom);
     const validEnsembleRealizationsFunction = get(ValidEnsembleRealizationsFunctionAtom);
+    const ensembleSet = get(EnsembleSetAtom);
+    const logger = get(CurrentModuleLoggerAtom);
 
     const enabled = isVectorDataQueryEnabled(visualizationMode);
 
@@ -279,19 +293,24 @@ const regularEnsembleVectorDataQueriesAtom = atomWithQueries((get) => {
         const realizations = [...validEnsembleRealizationsFunction(item.ensembleIdent)];
         const realizationsEncodedAsUintListStr = realizations ? encodeAsUintListStr(realizations) : null;
         const [ensembleIdent, vectorName] = [item.ensembleIdent, item.vectorName];
+        const ensembleName = ensembleSet.findEnsemble(ensembleIdent)?.getDisplayName() ?? ensembleIdent.toString();
 
-        const options = withWarnings(
-            getRealizationsVectorDataOptions({
-                query: {
-                    case_uuid: ensembleIdent.getCaseUuid(),
-                    ensemble_name: ensembleIdent.getEnsembleName(),
-                    vector_name: vectorName,
-                    resampling_frequency: resampleFrequency,
-                    realizations_encoded_as_uint_list_str: realizationsEncodedAsUintListStr,
-                    ...makeCacheBustingQueryParam(ensembleIdent),
-                },
-            }),
-            getRealizationsVectorData,
+        const options = withRequestLogging(
+            withWarnings(
+                getRealizationsVectorDataOptions({
+                    query: {
+                        case_uuid: ensembleIdent.getCaseUuid(),
+                        ensemble_name: ensembleIdent.getEnsembleName(),
+                        vector_name: vectorName,
+                        resampling_frequency: resampleFrequency,
+                        realizations_encoded_as_uint_list_str: realizationsEncodedAsUintListStr,
+                        ...makeCacheBustingQueryParam(ensembleIdent),
+                    },
+                }),
+                getRealizationsVectorData,
+            ),
+            logger,
+            `realization data of ${vectorName} for ${ensembleName}`,
         );
 
         return () => ({
@@ -310,6 +329,8 @@ const deltaEnsembleVectorDataQueriesAtom = atomWithQueries((get) => {
     const resampleFrequency = get(resampleFrequencyAtom);
     const visualizationMode = get(visualizationModeAtom);
     const validEnsembleRealizationsFunction = get(ValidEnsembleRealizationsFunctionAtom);
+    const ensembleSet = get(EnsembleSetAtom);
+    const logger = get(CurrentModuleLoggerAtom);
 
     const enabled = isVectorDataQueryEnabled(visualizationMode) && isDeltaEnsembleQueryEnabled(resampleFrequency);
 
@@ -319,20 +340,26 @@ const deltaEnsembleVectorDataQueriesAtom = atomWithQueries((get) => {
         const comparisonEnsembleIdent = item.ensembleIdent.getComparisonEnsembleIdent();
         const referenceEnsembleIdent = item.ensembleIdent.getReferenceEnsembleIdent();
         const vectorName = item.vectorName;
-        const options = withWarnings(
-            getDeltaEnsembleRealizationsVectorDataOptions({
-                query: {
-                    comparison_case_uuid: comparisonEnsembleIdent.getCaseUuid(),
-                    comparison_ensemble_name: comparisonEnsembleIdent.getEnsembleName(),
-                    reference_case_uuid: referenceEnsembleIdent.getCaseUuid(),
-                    reference_ensemble_name: referenceEnsembleIdent.getEnsembleName(),
-                    vector_name: vectorName,
-                    resampling_frequency: resampleFrequency ?? Frequency_api.MONTHLY,
-                    realizations_encoded_as_uint_list_str: realizationsEncodedAsUintListStr,
-                    ...makeCacheBustingQueryParam(comparisonEnsembleIdent, referenceEnsembleIdent),
-                },
-            }),
-            getDeltaEnsembleRealizationsVectorData,
+        const ensembleName =
+            ensembleSet.findEnsemble(item.ensembleIdent)?.getDisplayName() ?? item.ensembleIdent.toString();
+        const options = withRequestLogging(
+            withWarnings(
+                getDeltaEnsembleRealizationsVectorDataOptions({
+                    query: {
+                        comparison_case_uuid: comparisonEnsembleIdent.getCaseUuid(),
+                        comparison_ensemble_name: comparisonEnsembleIdent.getEnsembleName(),
+                        reference_case_uuid: referenceEnsembleIdent.getCaseUuid(),
+                        reference_ensemble_name: referenceEnsembleIdent.getEnsembleName(),
+                        vector_name: vectorName,
+                        resampling_frequency: resampleFrequency ?? Frequency_api.MONTHLY,
+                        realizations_encoded_as_uint_list_str: realizationsEncodedAsUintListStr,
+                        ...makeCacheBustingQueryParam(comparisonEnsembleIdent, referenceEnsembleIdent),
+                    },
+                }),
+                getDeltaEnsembleRealizationsVectorData,
+            ),
+            logger,
+            `realization data of ${vectorName} for ${ensembleName}`,
         );
 
         return () => ({
@@ -372,6 +399,8 @@ const regularEnsembleStatisticsQueriesAtom = atomWithQueries((get) => {
     const resampleFrequency = get(resampleFrequencyAtom);
     const visualizationMode = get(visualizationModeAtom);
     const validEnsembleRealizationsFunction = get(ValidEnsembleRealizationsFunctionAtom);
+    const ensembleSet = get(EnsembleSetAtom);
+    const logger = get(CurrentModuleLoggerAtom);
 
     const enabled = isStatisticsQueryEnabled(visualizationMode, resampleFrequency);
 
@@ -379,19 +408,24 @@ const regularEnsembleStatisticsQueriesAtom = atomWithQueries((get) => {
         const realizations = [...validEnsembleRealizationsFunction(item.ensembleIdent)];
         const realizationsEncodedAsUintListStr = realizations ? encodeAsUintListStr(realizations) : null;
         const [ensembleIdent, vectorName] = [item.ensembleIdent, item.vectorName];
+        const ensembleName = ensembleSet.findEnsemble(ensembleIdent)?.getDisplayName() ?? ensembleIdent.toString();
 
-        const options = withWarnings(
-            getStatisticalVectorDataOptions({
-                query: {
-                    case_uuid: ensembleIdent.getCaseUuid(),
-                    ensemble_name: ensembleIdent.getEnsembleName(),
-                    vector_name: vectorName,
-                    resampling_frequency: resampleFrequency ?? Frequency_api.MONTHLY,
-                    realizations_encoded_as_uint_list_str: realizationsEncodedAsUintListStr,
-                    ...makeCacheBustingQueryParam(ensembleIdent),
-                },
-            }),
-            getStatisticalVectorData,
+        const options = withRequestLogging(
+            withWarnings(
+                getStatisticalVectorDataOptions({
+                    query: {
+                        case_uuid: ensembleIdent.getCaseUuid(),
+                        ensemble_name: ensembleIdent.getEnsembleName(),
+                        vector_name: vectorName,
+                        resampling_frequency: resampleFrequency ?? Frequency_api.MONTHLY,
+                        realizations_encoded_as_uint_list_str: realizationsEncodedAsUintListStr,
+                        ...makeCacheBustingQueryParam(ensembleIdent),
+                    },
+                }),
+                getStatisticalVectorData,
+            ),
+            logger,
+            `statistics of ${vectorName} for ${ensembleName}`,
         );
 
         return () => ({
@@ -410,6 +444,8 @@ const deltaEnsembleStatisticsQueriesAtom = atomWithQueries((get) => {
     const resampleFrequency = get(resampleFrequencyAtom);
     const visualizationMode = get(visualizationModeAtom);
     const validEnsembleRealizationsFunction = get(ValidEnsembleRealizationsFunctionAtom);
+    const ensembleSet = get(EnsembleSetAtom);
+    const logger = get(CurrentModuleLoggerAtom);
 
     const enabled =
         isStatisticsQueryEnabled(visualizationMode, resampleFrequency) &&
@@ -421,21 +457,27 @@ const deltaEnsembleStatisticsQueriesAtom = atomWithQueries((get) => {
         const comparisonEnsembleIdent = item.ensembleIdent.getComparisonEnsembleIdent();
         const referenceEnsembleIdent = item.ensembleIdent.getReferenceEnsembleIdent();
         const vectorName = item.vectorName;
+        const ensembleName =
+            ensembleSet.findEnsemble(item.ensembleIdent)?.getDisplayName() ?? item.ensembleIdent.toString();
 
-        const options = withWarnings(
-            getDeltaEnsembleStatisticalVectorDataOptions({
-                query: {
-                    comparison_case_uuid: comparisonEnsembleIdent.getCaseUuid(),
-                    comparison_ensemble_name: comparisonEnsembleIdent.getEnsembleName(),
-                    reference_case_uuid: referenceEnsembleIdent.getCaseUuid(),
-                    reference_ensemble_name: referenceEnsembleIdent.getEnsembleName(),
-                    vector_name: vectorName,
-                    resampling_frequency: resampleFrequency ?? Frequency_api.MONTHLY,
-                    realizations_encoded_as_uint_list_str: realizationsEncodedAsUintListStr,
-                    ...makeCacheBustingQueryParam(comparisonEnsembleIdent, referenceEnsembleIdent),
-                },
-            }),
-            getDeltaEnsembleStatisticalVectorData,
+        const options = withRequestLogging(
+            withWarnings(
+                getDeltaEnsembleStatisticalVectorDataOptions({
+                    query: {
+                        comparison_case_uuid: comparisonEnsembleIdent.getCaseUuid(),
+                        comparison_ensemble_name: comparisonEnsembleIdent.getEnsembleName(),
+                        reference_case_uuid: referenceEnsembleIdent.getCaseUuid(),
+                        reference_ensemble_name: referenceEnsembleIdent.getEnsembleName(),
+                        vector_name: vectorName,
+                        resampling_frequency: resampleFrequency ?? Frequency_api.MONTHLY,
+                        realizations_encoded_as_uint_list_str: realizationsEncodedAsUintListStr,
+                        ...makeCacheBustingQueryParam(comparisonEnsembleIdent, referenceEnsembleIdent),
+                    },
+                }),
+                getDeltaEnsembleStatisticalVectorData,
+            ),
+            logger,
+            `statistics of ${vectorName} for ${ensembleName}`,
         );
 
         return () => ({
