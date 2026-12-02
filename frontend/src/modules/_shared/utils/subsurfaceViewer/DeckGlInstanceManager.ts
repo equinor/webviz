@@ -430,11 +430,14 @@ export class DeckGlInstanceManager implements PublishSubscribe<DeckGlInstanceMan
                 viewports: (props.views?.viewports ?? []).map((viewport) => ({
                     ...viewport,
                     layerIds: [...(viewport.layerIds ?? []), ...pluginLayerIds],
-                    controller: {
-                        ...viewport.controller,
-                        dragRotate: this._dragInteractionEnabled,
-                        dragPan: this._dragInteractionEnabled,
-                    },
+                    controller:
+                        viewport.controller === false
+                            ? false
+                            : {
+                                  ...(typeof viewport.controller === "object" ? viewport.controller : {}),
+                                  dragRotate: this._dragInteractionEnabled,
+                                  dragPan: this._dragInteractionEnabled,
+                              },
                 })),
                 layout: props.views?.layout ?? [1, 1],
             },

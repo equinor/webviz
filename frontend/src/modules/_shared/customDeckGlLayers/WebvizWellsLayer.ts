@@ -9,9 +9,8 @@ import { wellbore } from "@equinor/eds-icons";
 import type { BoundingBox3D } from "@webviz/subsurface-viewer";
 import { WellsLayer } from "@webviz/subsurface-viewer/dist/layers";
 import type { MarkerData } from "@webviz/subsurface-viewer/dist/layers/wells/layers/flatWellMarkersLayer";
-import type { WellFeature } from "@webviz/subsurface-viewer/dist/layers/wells/types";
+import type { WellFeature, WellsLayerProps } from "@webviz/subsurface-viewer/dist/layers/wells/typeDefs";
 import { GetBoundingBox } from "@webviz/subsurface-viewer/dist/layers/wells/utils/spline";
-import type { WellsLayerProps } from "@webviz/subsurface-viewer/dist/layers/wells/wellsLayer";
 import { SubLayerId } from "@webviz/subsurface-viewer/dist/layers/wells/wellsLayer";
 
 import type { FlowDataColors } from "@framework/types/wellbore";
