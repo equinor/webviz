@@ -1,10 +1,12 @@
 import asyncio
 import datetime
+import json
 import logging
 from typing import Annotated, Literal
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, Path, Response
+import starsessions
+from fastapi import APIRouter, Depends, HTTPException, Query, Path, Response, Request
 from azure.servicebus import ServiceBusMessage
 from opentelemetry import trace
 from cryptography.fernet import Fernet
@@ -24,6 +26,7 @@ from webviz_services.user_grid3d_service.user_grid3d_service import (
 from webviz_services.service_exceptions import Service, ServiceUnavailableError, ServiceRequestError
 from webviz_services.utils.otel_span_tracing import start_otel_span_async
 from webviz_services.utils.task_meta_tracker import TaskState, get_task_meta_tracker_for_user
+from webviz_services.utils.dispatch_token_store import DispatchTokenStoreSingleton, DispatchTokenStore
 from webviz_services.platform.message_bus import MessageBusSingleton, MessageBus
 
 from primary import config
@@ -328,6 +331,7 @@ async def get_ri_isect(
 
 @router.get("/sb/{msg_text}")
 async def get_send_sb_msg(
+    request: Request,
     response: Response,
     authenticated_user: Annotated[AuthenticatedUser, Depends(AuthHelper.get_authenticated_user)],
     msg_text: Annotated[str, Path(description="The string to send")],
@@ -343,24 +347,41 @@ async def get_send_sb_msg(
     message_bus: MessageBus = MessageBusSingleton.get_instance()
     fernet = Fernet(config.SERVICE_BUS_PAYLOAD_FERNET_KEY)
 
+    dispatch_token_store: DispatchTokenStore = DispatchTokenStoreSingleton.get_instance()
+    session_id = starsessions.get_session_id(request)
+    if session_id is None:
+        raise HTTPException(status_code=401, detail="No valid session found")
+
     task_tracker = get_task_meta_tracker_for_user(authenticated_user)
     my_task_ids: list[str] = []
 
     for i in range(count):
         with tracer.start_as_current_span(f"SubmittingDevTestMessageToQueue_{i}", kind=trace.SpanKind.PRODUCER):
+
+            message_ttl_s = 60
+            dispatch_ttl_s = message_ttl_s + 10
+            task_ttl_s = 2  # Intentionally short to trigger timeout for testing
+
+            dispatch_token = await dispatch_token_store.create_token_async(session_id, dispatch_ttl_s)
+
             msg = DevTestMsg(
                 text=msg_text,
                 encrypted_text=fernet.encrypt(msg_text.encode()),
+                dispatch_token=dispatch_token,
                 sleep_duration_s=5,
             )
 
-            sb_msg = ServiceBusMessage(subject=WorkerOperation.DEV_TEST, body=msg.model_dump_json())
+            sb_msg = ServiceBusMessage(
+                subject=WorkerOperation.DEV_TEST,
+                body=msg.model_dump_json(),
+                time_to_live=datetime.timedelta(seconds=message_ttl_s),
+            )
             await message_bus.send_to_queue_async(queue_name=queue_name, message=sb_msg)
 
             task_id = task_tracker.generate_task_id("testTaskId")
             my_task_ids.append(task_id)
 
-            task_meta = await task_tracker.register_task_async(task_id, ttl_s=2)
+            task_meta = await task_tracker.register_task_async(task_id, ttl_s=task_ttl_s)
             if task_meta.state != TaskState.PENDING:
                 LOGGER.error(f"Task {task_id} is not in PENDING state ({task_meta.state=})")
 

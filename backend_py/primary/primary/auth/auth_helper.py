@@ -1,4 +1,5 @@
 from __future__ import annotations
+import json
 import logging
 import os
 import time
@@ -11,12 +12,14 @@ import msal
 import starsessions
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ValidationError
 
 from webviz_core_utils.perf_metrics import PerfMetrics
 from webviz_core_utils.radix_utils import is_running_on_radix_platform
 from webviz_services.utils.authenticated_user import AuthenticatedUser
 
+from primary.middleware.encrypted_redis_session_store import EncryptedRedisSessionStore
 from primary import config
 
 from .redirect_validation import is_safe_redirect_target
@@ -27,7 +30,7 @@ LOGGER = logging.getLogger(__name__)
 _ResourceName: TypeAlias = Literal["graph", "sumo", "smda", "ssdl", "pdm"]
 
 
-class _TokenEntry(BaseModel):
+class TokenEntry(BaseModel):
     token: str
     expires_at: int  # Unix timestamp, seconds since epoch UTC
 
@@ -36,7 +39,7 @@ class _UserAuthInfo(BaseModel):
     user_id: str
     user_name: str
     user_identity_expires_at: int  # Unix timestamp when the user identity above (extracted from ID token) expires
-    access_tokens: dict[_ResourceName, _TokenEntry]
+    access_tokens: dict[_ResourceName, TokenEntry]
     earliest_expiry_time: int  # Earliest expiry time for the user info and of all tokens
 
     @classmethod
@@ -273,7 +276,7 @@ class AuthHelper:
 
 def _acquire_access_token_for_resource(
     cca: msal.ConfidentialClientApplication, resource_name: _ResourceName, account: dict, force_refresh: bool = False
-) -> _TokenEntry | None:
+) -> TokenEntry | None:
     scopes_list: list[str] | None = None
     if resource_name == "graph":
         scopes_list = config.GRAPH_SCOPES
@@ -307,7 +310,7 @@ def _acquire_access_token_for_resource(
     # Approximate the expiration time of the access token (yielding a Unix timestamp, seconds since epoch UTC)
     approx_expires_at = int(time.time()) + expires_in
 
-    return _TokenEntry(token=access_token, expires_at=approx_expires_at)
+    return TokenEntry(token=access_token, expires_at=approx_expires_at)
 
 
 def _build_initial_user_auth_info_from_result(
@@ -526,6 +529,122 @@ def _load_token_cache_from_session(request_with_session: Request) -> msal.Serial
 def _save_token_cache_in_session(request_with_session: Request, token_cache: msal.SerializableTokenCache) -> None:
     if token_cache.has_state_changed:
         request_with_session.session["token_cache"] = token_cache.serialize()
+
+
+async def get_sumo_access_token_for_session_id_async(
+    session_id: str, session_store: EncryptedRedisSessionStore
+) -> TokenEntry | None:
+    """
+    Acquire a SUMO access token using the MSAL cache from the specified user session.
+
+    The caller must validate the dispatch token and authorize access to the session.
+    Returns a TokenEntry, or None if the session or token is unavailable.
+
+    Any changes to the MSAL cache are intentionally not written back to the session store.
+    This is not optimal from a performance perspective, as it may result in unnecessary token acquisitions,
+    but it avoids race conditions and potential inconsistencies with the session store.
+    """
+    session_dict = await _read_session_dict_by_id_async(session_id, session_store)
+    if session_dict is None:
+        LOGGER.error("get_sumo_access_token_for_session_id() - Cannot acquire token without session data")
+        return None
+
+    serialized_token_cache: str | None = session_dict.get("token_cache")
+    if not isinstance(serialized_token_cache, str) or not serialized_token_cache:
+        LOGGER.error("get_sumo_access_token_for_session_id() - No token cache in session data")
+        return None
+
+    token_cache = msal.SerializableTokenCache()
+    token_cache.deserialize(serialized_token_cache)
+
+    # We may want to expose this as a configurable parameter in the future, but for now go for 20min
+    wanted_validity_s = 20 * 60
+
+    # The process of acquiring an access token via MSAL is currently synchronous, so run it in
+    # thread pool to avoid blocking the event loop.
+    token_entry: TokenEntry | None = await run_in_threadpool(
+        _acquire_token_with_validity, token_cache, "sumo", wanted_validity_s
+    )
+
+    return token_entry
+
+
+async def _read_session_dict_by_id_async(session_id: str, session_store: EncryptedRedisSessionStore) -> dict | None:
+    """
+    Reads and returns the session dictionary for the given session ID directly from the session store.
+    Returns None if the session is missing, expired, failed to decrypt, or is not a valid JSON object.
+    """
+    # Reads and decrypts the raw session data. Empty data can mean it is missing, has expired, or failed to decrypt.
+    raw_session_data = await session_store.read(session_id=session_id, lifetime=0)
+    if not raw_session_data:
+        LOGGER.error("_read_session_dict_by_id_async() - Session data missing, expired, or failed to decrypt")
+        return None
+
+    try:
+        session_dict = json.loads(raw_session_data)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        LOGGER.error("_read_session_dict_by_id_async() - Failed to deserialize session data")
+        return None
+
+    if not isinstance(session_dict, dict):
+        LOGGER.error("_read_session_dict_by_id_async() - Session data is not a JSON object")
+        return None
+
+    return session_dict
+
+
+def _acquire_token_with_validity(
+    token_cache: msal.TokenCache, resource_name: _ResourceName, wanted_validity_s: int
+) -> TokenEntry | None:
+    """
+    This method attempts to acquire a Sumo access token using the provided MSAL token cache, trying to ensure that the
+    token meets the desired validity period specified by wanted_validity_s. If the token from the cache does not
+    satisfy this requirement, the method will attempt to force a refresh to obtain a new token.
+
+    Note that the requested validity period is a "soft" requirement: the method will try to obtain a token that meets
+    it, but if it does not succeed, the method will still return the best token it could acquire.
+    """
+    perf_metrics = PerfMetrics()
+
+    cca = _create_msal_confidential_client_app(token_cache)
+    perf_metrics.record_lap("create-cca")
+
+    account_list = cca.get_accounts()
+    account = account_list[0] if account_list else None
+    if not account:
+        LOGGER.error("_acquire_token_with_validity() - No accounts found in MSAL token cache")
+        return None
+
+    token: TokenEntry | None = _acquire_access_token_for_resource(cca, resource_name, account, force_refresh=False)
+    if not token:
+        LOGGER.error(f"_acquire_token_with_validity() - Failed to acquire token for '{resource_name}'")
+        return None
+
+    perf_metrics.record_lap("acquire")
+
+    # Check if the acquired token meets the target minimum validity requirement
+    # If it doesn't, try to force a refresh
+    if wanted_validity_s > 0 and token.expires_at <= time.time() + wanted_validity_s:
+        LOGGER.debug(
+            f"_acquire_token_with_validity() - Token for '{resource_name}' does not meet wanted validity ({wanted_validity_s}s), trying force refresh"
+        )
+        forced_token_entry = _acquire_access_token_for_resource(cca, resource_name, account, force_refresh=True)
+        perf_metrics.record_lap("acquire-force")
+        if forced_token_entry:
+            token = forced_token_entry
+        else:
+            LOGGER.warning(
+                f"_acquire_token_with_validity() - Force refresh failed for '{resource_name}', using the initial token"
+            )
+
+        if token.expires_at <= time.time() + wanted_validity_s:
+            LOGGER.warning(
+                f"_acquire_token_with_validity() - Got token for '{resource_name}', but it does not meet wanted validity ({wanted_validity_s}s)"
+            )
+
+    LOGGER.debug(f"_acquire_token_with_validity() - Got token for '{resource_name}' in: {perf_metrics.to_string()}")
+
+    return token
 
 
 def _make_html_err_resp(message: str, status_code: int) -> HTMLResponse:
