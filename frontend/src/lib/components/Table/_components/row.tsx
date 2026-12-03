@@ -6,6 +6,7 @@ import { resolveClassNames } from "@lib/utils/resolveClassNames";
 import { TableCellColumnContext } from "../_contexts/tableCellColumnContext";
 import { useTableColumnContext } from "../_contexts/tableColumnContext";
 import { TableRootContext, useTableRootContext } from "../_contexts/tableRootContext";
+import { useTableRowFocusContext } from "../_contexts/tableRowFocusContext";
 import { useTableSectionContext } from "../_contexts/tableSectionContext";
 
 import type { ColumnMetaData } from "./column";
@@ -36,6 +37,7 @@ export const Row = React.forwardRef<HTMLTableRowElement, TableRowProps>(function
     const rootContext = useTableRootContext();
     const sectionContext = useTableSectionContext();
     const columnContext = useTableColumnContext();
+    const rowSelectContext = useTableRowFocusContext();
 
     const isSelectable = (props.selectable ?? rootContext.selectable) && sectionContext === "body";
     const isSelected = !!props.rowKey && isSelectable && rootContext.rowSelection.includes(props.rowKey);
@@ -43,6 +45,13 @@ export const Row = React.forwardRef<HTMLTableRowElement, TableRowProps>(function
     const childrenWithContext = provideLeafColumns(props.children, props._columns ?? columnContext.leafColumns);
 
     // TODO: Nicely allow text selection AND click select. See old table
+
+    if (isSelectable && props.rowKey === undefined) {
+        console.warn("`rowKey` prop is required for keyboard navigation of selectable rows");
+    }
+
+    const hasFocus = Boolean(rowSelectContext && rowSelectContext.currentFocus === props.rowKey);
+    const focusVisible = hasFocus && rowSelectContext?.focusVisible;
 
     return (
         <tr
@@ -58,11 +67,13 @@ export const Row = React.forwardRef<HTMLTableRowElement, TableRowProps>(function
                 "hover:bg-neutral-hover": isSelectable && !isSelected,
                 // Follows the EDS Table pattern: selected rows get a muted fill and keep the regular text color
                 "bg-accent hover:bg-accent-hover": isSelected,
+                "outline-focus outline-2 -outline-offset-2": focusVisible,
             })}
             onClick={(evt) => {
                 if (!isSelectable) return;
                 if (!props.rowKey) return console.warn("Missing row identifier key");
 
+                rowSelectContext?.focusRow(props.rowKey);
                 rootContext.onRowSelect(props.rowKey);
                 props?.onClick?.(evt);
             }}

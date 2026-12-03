@@ -219,6 +219,17 @@ export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function 
         [props.selectable, rowSelectState, setSelectedRows],
     );
 
+    const handleSetRowSelection = React.useCallback(
+        function handleSetRowSelectionFunc(newSelection: string[]) {
+            if (props.selectable === "multiple") {
+                setSelectedRows(newSelection);
+            } else {
+                setSelectedRows(newSelection.slice(0, 1));
+            }
+        },
+        [props.selectable, setSelectedRows],
+    );
+
     return (
         <div
             ref={innerWrapperRef}
@@ -253,6 +264,7 @@ export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function 
                         rowSelection: rowSelectState,
                         onColumnSort: handleColumnSort,
                         onRowSelect: handleRowSelect,
+                        setRowSelection: handleSetRowSelection,
                     }}
                 >
                     <ComponentSizeContext.Provider value={size}>

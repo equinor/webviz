@@ -17,6 +17,7 @@ export type TableRootContextType = {
 
     onColumnSort: (columnKey: string, direction: SortDirection, additive: boolean) => void;
     onRowSelect: (rowKey: string) => void;
+    setRowSelection: (keys: string[]) => void;
 };
 
 export const TableRootContext = React.createContext<TableRootContextType | null>(null);

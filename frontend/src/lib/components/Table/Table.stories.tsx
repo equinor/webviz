@@ -284,6 +284,33 @@ export const NestedHeaders: Story = {
     },
 };
 
+export const Selectable: Story = {
+    args: { selectable: true, compact: true },
+    parameters: {
+        docs: {
+            description: {
+                story: `\
+Table rows can be made selectable using the \`selectable\` prop. Set to \`true\` to enable single-select, and \`"multiple"\` to enable multi-select.
+
+**Note:** When a table is selectable, each row needs to be supplied a unique \`rowKey\` prop. Additionally, the \`Table.Root\` component need to be supplied with available keys and list lengths to allow keyboard navigation`,
+            },
+        },
+    },
+
+    render: (args) => (
+        <Table.Root layoutClassName="w-[80vw]" {...args}>
+            <Table.Head>
+                <Table.Column colKey="id">ID</Table.Column>
+                <Table.Column colKey="name">Name</Table.Column>
+                <Table.Column colKey="email">Email</Table.Column>
+            </Table.Head>
+            <Table.Body pageSize={10} selectableKeys={EXAMPLE_DATA.map((d) => String(d.id))}>
+                <ExampleTableDataRows data={EXAMPLE_DATA} />
+            </Table.Body>
+        </Table.Root>
+    ),
+};
+
 export const Compact: Story = {
     args: { compact: true },
     render: (args) => (
