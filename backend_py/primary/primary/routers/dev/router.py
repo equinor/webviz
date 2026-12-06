@@ -415,7 +415,7 @@ async def get_send_sb_msg(
 
 
 @router.get("/sbu/{msg_text}")
-async def get_send_sb_msg(
+async def get_send_user_sb_msg(
     request: Request,
     response: Response,
     authenticated_user: Annotated[AuthenticatedUser, Depends(AuthHelper.get_authenticated_user)],
@@ -474,7 +474,7 @@ async def get_send_sb_msg(
                 continue
 
 
-            task_state_list.append((datetime.datetime.now(), task_id, str(task_meta.state), task_meta.status_message))
+            task_state_list.append((datetime.datetime.now(), task_id, str(task_meta.state), str(task_meta.status_message)))
             LOGGER.info(f"Task {task_id} is in state: {task_meta.state} -- {task_meta.status_message}")
 
             if task_meta.state not in [TaskState.PENDING, TaskState.RUNNING]:

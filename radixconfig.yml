@@ -60,6 +60,7 @@ spec:
               - { name: webviz-redis-auth-store-password, envVar: WEBVIZ_REDIS_AUTH_STORE_PASSWORD }
               - { name: webviz-redis-cache-password, envVar: WEBVIZ_REDIS_CACHE_PASSWORD }
               - { name: webviz-service-bus-payload-fernet-key, envVar: WEBVIZ_SERVICE_BUS_PAYLOAD_FERNET_KEY }
+              - { name: webviz-internal-api-fernet-key, envVar: WEBVIZ_INTERNAL_API_FERNET_KEY }
               # Inject all App Insights connection strings as env vars.
               # Azure Monitor setup picks the right one based on the Radix environment.
               - { name: webviz-insights-connectionstring-prod, envVar: WEBVIZ_INSIGHTS_CONNECTIONSTRING_PROD }
@@ -130,6 +131,7 @@ spec:
             useAzureIdentity: true
             items:
               - { name: webviz-service-bus-payload-fernet-key, envVar: WEBVIZ_SERVICE_BUS_PAYLOAD_FERNET_KEY }
+              - { name: webviz-internal-api-fernet-key, envVar: WEBVIZ_INTERNAL_API_FERNET_KEY }
               - { name: webviz-redis-cache-password, envVar: WEBVIZ_REDIS_CACHE_PASSWORD }
               # Inject all App Insights connection strings as env vars.
               # Azure Monitor setup picks the right one based on the Radix environment.

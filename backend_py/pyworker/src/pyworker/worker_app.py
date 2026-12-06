@@ -17,7 +17,7 @@ from webviz_core_utils.service_bus_destination import ensure_fq_sb_namespace
 from webviz_services.platform.azure_credentials import log_azure_credential_env_var_status, create_azure_credential
 from webviz_services.services_config import ServicesConfig, init_services_config
 from webviz_services.utils.httpx_async_client_wrapper import HTTPX_ASYNC_CLIENT_WRAPPER
-from webviz_services.utils.payload_encryption import PayloadEncryption
+from webviz_services.utils.data_encryption import DataEncryption
 from webviz_services.utils.task_meta_tracker import TaskMetaTrackerFactory
 
 from .process_message import process_message_async
@@ -278,11 +278,11 @@ async def run_app_async() -> None:
     TaskMetaTrackerFactory.initialize(redis_url=worker_config.redis_cache_url)
     HTTPX_ASYNC_CLIENT_WRAPPER.start()
 
-    payload_encryption = PayloadEncryption(worker_config.sb_payload_fernet_key)
-    sumo_access_token_fetcher = SumoAccessTokenFetcher(worker_config.primary_backend_url, payload_encryption)
+    sb_payload_encryption = DataEncryption(worker_config.sb_payload_fernet_key)
+    token_fetcher = SumoAccessTokenFetcher(worker_config.primary_backend_url, worker_config.internal_api_fernet_key)
     task_services = TaskServices(
-        payload_encryption=payload_encryption,
-        sumo_access_token_fetcher=sumo_access_token_fetcher,
+        sb_payload_encryption=sb_payload_encryption,
+        sumo_access_token_fetcher=token_fetcher,
     )
 
     shutdown_event = _create_shutdown_event()

@@ -6,15 +6,15 @@ from pydantic import ValidationError
 
 from webviz_server_schemas.internal.acquire_access_token import AccessTokenRequest, AccessTokenResponse
 from webviz_services.utils.httpx_async_client_wrapper import HTTPX_ASYNC_CLIENT_WRAPPER
-from webviz_services.utils.payload_encryption import PayloadEncryption
+from webviz_services.utils.data_encryption import DataEncryption
 
 from ..task_exceptions import TaskFailedError, TaskInternalError, TaskRetryError
 
 
 class SumoAccessTokenFetcher:
-    def __init__(self, primary_backend_url: str, payload_encryption: PayloadEncryption) -> None:
+    def __init__(self, primary_backend_url: str, internal_api_fernet_key: str) -> None:
         self._endpoint = f"{primary_backend_url.rstrip('/')}/api/internal/acquire_access_token"
-        self._payload_encryption = payload_encryption
+        self._data_encryption = DataEncryption(internal_api_fernet_key)
 
     async def fetch_token_async(self, dispatch_token: str) -> tuple[str, int]:
         token_request = AccessTokenRequest(
@@ -22,7 +22,7 @@ class SumoAccessTokenFetcher:
             dispatch_token=dispatch_token,
             target_service="sumo",
         )
-        encrypted_request_body = self._payload_encryption.encrypt_pydantic_model(token_request)
+        encrypted_request_body = self._data_encryption.encrypt_pydantic_model(token_request)
 
         try:
             response = await HTTPX_ASYNC_CLIENT_WRAPPER.client.post(
@@ -44,7 +44,7 @@ class SumoAccessTokenFetcher:
 
         try:
             # The TTL here ensures that the decrypted response is not older than 120 seconds.
-            token_response = self._payload_encryption.decrypt_pydantic_model(
+            token_response = self._data_encryption.decrypt_pydantic_model(
                 response.content, AccessTokenResponse, ttl_s=120
             )
         except (InvalidToken, ValidationError) as exc:

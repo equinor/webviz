@@ -5,7 +5,7 @@ from cryptography.fernet import InvalidToken
 from pydantic_core import ValidationError
 from webviz_server_schemas.internal.acquire_access_token import AccessTokenRequest, AccessTokenResponse
 from webviz_services.utils.dispatch_token_store import DispatchTokenStoreSingleton, DispatchTokenStore
-from webviz_services.utils.payload_encryption import PayloadEncryption
+from webviz_services.utils.data_encryption import DataEncryption
 
 from primary import config
 from primary.auth.auth_helper import get_sumo_access_token_for_session_id_async, TokenEntry
@@ -18,7 +18,7 @@ def create_router_for_acquire_access_token(
     session_store: EncryptedRedisSessionStore,
 ) -> APIRouter:
 
-    payload_encryption = PayloadEncryption(config.SERVICE_BUS_PAYLOAD_FERNET_KEY)
+    data_encryption = DataEncryption(config.INTERNAL_API_FERNET_KEY)
 
     router = APIRouter()
 
@@ -27,7 +27,7 @@ def create_router_for_acquire_access_token(
         encrypted_body = await http_request.body()
 
         try:
-            token_request = payload_encryption.decrypt_pydantic_model(encrypted_body, AccessTokenRequest, ttl_s=120)
+            token_request = data_encryption.decrypt_pydantic_model(encrypted_body, AccessTokenRequest, ttl_s=120)
         except (InvalidToken, ValidationError) as exc:
             raise HTTPException(status_code=400, detail="Invalid request") from exc
 
@@ -50,7 +50,7 @@ def create_router_for_acquire_access_token(
             expires_at=token_entry.expires_at,
         )
 
-        encrypted_response_body = payload_encryption.encrypt_pydantic_model(token_response)
+        encrypted_response_body = data_encryption.encrypt_pydantic_model(token_response)
         return Response(
             content=encrypted_response_body,
             media_type="application/octet-stream",

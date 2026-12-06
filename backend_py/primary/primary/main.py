@@ -231,10 +231,10 @@ encrypted_session_store = EncryptedRedisSessionStore(
 )
 app.add_middleware(SessionMiddleware, store=encrypted_session_store)
 
-
+# Add router for our internal API endpoints
+# Note that nginx is configured to never proxy to these internal endpoints mounted under "/internal"
 internal_router = create_router_for_acquire_access_token(encrypted_session_store)
 app.include_router(internal_router, prefix="/internal", tags=["internal"], include_in_schema=False)
-
 
 # Enrich telemetry spans with client address information (must run after ProxyHeadersMiddleware)
 app.add_middleware(OtelSpanClientAddressEnrichmentMiddleware)

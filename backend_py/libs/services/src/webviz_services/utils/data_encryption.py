@@ -6,7 +6,7 @@ from pydantic import BaseModel
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
 
-class PayloadEncryption:
+class DataEncryption:
     """
     Helper class to encrypt/decrypt bytes or Pydantic models using Fernet
 

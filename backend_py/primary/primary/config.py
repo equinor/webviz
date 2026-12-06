@@ -61,3 +61,6 @@ else:
     SERVICE_BUS_EMULATOR_CONNECTION_STRING = _sb_dest.emulator_connection_string
 
 SERVICE_BUS_PAYLOAD_FERNET_KEY = os.environ["WEBVIZ_SERVICE_BUS_PAYLOAD_FERNET_KEY"]
+
+# Encryption key used in communication between workers and the primary's internal API
+INTERNAL_API_FERNET_KEY = os.environ["WEBVIZ_INTERNAL_API_FERNET_KEY"]

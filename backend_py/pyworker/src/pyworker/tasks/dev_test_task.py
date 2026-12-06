@@ -21,7 +21,7 @@ async def dev_test_task_async(sb_msg: ServiceBusReceivedMessage, services: TaskS
         raise MalformedMessageError(f"Failed to parse message: {repr(exc)}") from exc
 
     try:
-        decrypted_text = services.payload_encryption.decrypt_to_str(msg.encrypted_text)
+        decrypted_text = services.sb_payload_encryption.decrypt_to_str(msg.encrypted_text)
     except Exception as exc:
         raise MalformedMessageError(f"Failed to decrypt text: {repr(exc)}") from exc
 
