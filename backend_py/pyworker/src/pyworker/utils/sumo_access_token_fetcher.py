@@ -38,7 +38,10 @@ class SumoAccessTokenFetcher:
         except httpx.HTTPStatusError as exc:
             http_status = exc.response.status_code
             if http_status == 401:
-                raise TaskFailedError("Task authorization expired. Please sign in and submit the task again.") from exc
+                raise TaskFailedError(
+                    "Could not acquire a Sumo access token. Your session may have expired. "
+                    "Try signing in and resubmitting the task if the problem persists."
+                ) from exc
 
             raise TaskInternalError(f"Internal token service returned HTTP {http_status}") from exc
 
