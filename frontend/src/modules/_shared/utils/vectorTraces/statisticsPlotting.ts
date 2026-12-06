@@ -1,6 +1,6 @@
 import type { ScatterData } from "plotly.js";
 
-import { makeTimeSeriesLine, type TimeSeriesPlotData } from "../timeSeriesPlotData";
+import { makeTimeSeriesLine, type TimeSeriesPlotData } from "./timeSeriesPlotData";
 
 /**
     Definition of line trace data for statistics plot
