@@ -433,7 +433,7 @@ async def get_send_user_sb_msg(
 
     for i in range(count):
         message_ttl_s = 60
-        task_ttl_s =60
+        task_ttl_s = 60
 
         task_id = task_tracker.generate_task_id("testUserTaskId")
         await task_tracker.register_task_async(task_id, ttl_s=task_ttl_s)
@@ -473,8 +473,9 @@ async def get_send_user_sb_msg(
                 my_task_ids.remove(task_id)
                 continue
 
-
-            task_state_list.append((datetime.datetime.now(), task_id, str(task_meta.state), str(task_meta.status_message)))
+            task_state_list.append(
+                (datetime.datetime.now(), task_id, str(task_meta.state), str(task_meta.status_message))
+            )
             LOGGER.info(f"Task {task_id} is in state: {task_meta.state} -- {task_meta.status_message}")
 
             if task_meta.state not in [TaskState.PENDING, TaskState.RUNNING]:
@@ -486,7 +487,9 @@ async def get_send_user_sb_msg(
     return HTMLResponse(
         "<table>"
         "<tr><th>Timestamp</th><th>Task ID</th><th>State</th><th>Status Message</th></tr>"
-        + "".join(f"<tr><td>{ts[0]}</td><td>{ts[1]}</td><td>{ts[2]}</td><td>{ts[3]}</td></tr>" for ts in task_state_list)
+        + "".join(
+            f"<tr><td>{ts[0]}</td><td>{ts[1]}</td><td>{ts[2]}</td><td>{ts[3]}</td></tr>" for ts in task_state_list
+        )
         + "</table>"
     )
 
