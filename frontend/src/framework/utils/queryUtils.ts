@@ -35,3 +35,11 @@ export function makeCacheBustingQueryParam(...ensembleIdents: (RegularEnsembleId
     // Return the fingerprint query param
     return { _cacheBust: hash };
 }
+
+/**
+ * Whether a query's data is still to come: it is fetching, or its request is paused while offline. Paused queries
+ * aren't fetching and have no data or error, so `isFetching` alone treats them as done.
+ */
+export function isQueryLoading(query: { fetchStatus: "fetching" | "paused" | "idle" }): boolean {
+    return query.fetchStatus !== "idle";
+}

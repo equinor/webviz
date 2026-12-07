@@ -16,7 +16,7 @@ import { ValidEnsembleRealizationsFunctionAtom } from "@framework/GlobalAtoms";
 import { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { atomWithQueries } from "@framework/utils/atomUtils";
 import { isEnsembleIdentOfType } from "@framework/utils/ensembleIdentUtils";
-import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
+import { isQueryLoading, makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 import { encodeAsUintListStr } from "@lib/utils/queryStringUtils";
 import type {
     CategorizedItem,
@@ -121,7 +121,7 @@ export const regularEnsembleHistoricalVectorDataQueriesAtom = atomWithQueries((g
             });
 
             return {
-                isFetching: results.some((result) => result.isFetching),
+                isFetching: results.some(isQueryLoading),
                 isError: results.some((result) => result.isError),
                 vectorsWithHistoricalData,
                 errors: results.filter((result) => result.isError).map((result) => result.error),
@@ -198,7 +198,7 @@ export const vectorObservationsQueriesAtom = atomWithQueries((get) => {
             });
 
             return {
-                isFetching: results.some((result) => result.isFetching),
+                isFetching: results.some(isQueryLoading),
                 isError: results.some((result) => result.isError),
                 ensembleVectorObservationDataMap: combinedResult,
                 errors: results.filter((result) => result.isError).map((result) => result.error),

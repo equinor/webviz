@@ -30,7 +30,7 @@ export const ToastViewport = React.forwardRef<HTMLDivElement, ToastViewportProps
             <ToastBase.Portal>
                 <ToastBase.Viewport
                     ref={ref}
-                    className="z-toast fixed top-auto right-auto bottom-0 left-1/2 w-60 -translate-1/2"
+                    className="z-toast fixed top-auto right-auto bottom-10 left-1/2 w-60 -translate-1/2"
                 >
                     <ToastList />
                 </ToastBase.Viewport>
