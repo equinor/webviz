@@ -4,7 +4,7 @@ import { makeHistogramBins, makeHistogramTrace, type HistogramBins } from "@modu
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { computeStatistics } from "@modules/_shared/utils/math/statistics";
 
-import { DIMMED_OPACITY, getHighlightedValues, withOpacity } from "./highlightUtils";
+import { DIMMED_OPACITY, getValuesOfHighlightedRealization, applyOpacityToColor } from "./highlightUtils";
 
 const HIGHLIGHTED_BIN_OPACITY = 0.8;
 
@@ -47,7 +47,7 @@ export function makePlotlyHistogramTraces({
     const data: (HistogramTrace | ScatterTrace)[] = [];
 
     const baseOpacity = showStatisticalMarkers ? 0.6 : 1;
-    const highlightedValues = getHighlightedValues(values, realizations, highlightedRealization);
+    const highlightedValues = getValuesOfHighlightedRealization(values, realizations, highlightedRealization);
 
     let histogram: Partial<PlotData>;
     // Mixing bar and histogram traces breaks stacking, so all entries are bars while a realization is highlighted
@@ -240,7 +240,7 @@ function makeHistogramBarTraceWithHighlightedBins(options: {
                 return isHighlighted(binIndex) ? HIGHLIGHTED_BIN_OPACITY : HIGHLIGHTED_BIN_OPACITY * DIMMED_OPACITY;
             }),
             line: {
-                color: percentages.map((_, binIndex) => (isHighlighted(binIndex) ? withOpacity(color, 0.8) : "black")),
+                color: percentages.map((_, binIndex) => (isHighlighted(binIndex) ? applyOpacityToColor(color, 0.8) : "black")),
                 width: percentages.map((_, binIndex) => (isHighlighted(binIndex) ? 3 : 1)),
             },
         },

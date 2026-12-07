@@ -5,7 +5,7 @@ import { computeStatistics } from "@modules/_shared/utils/math/statistics";
 
 import {
     DIMMED_OPACITY,
-    getHighlightedValues,
+    getValuesOfHighlightedRealization,
     highlightPointsOfTrace,
     makeHighlightMarkerTrace,
 } from "./highlightUtils";
@@ -38,7 +38,7 @@ export function makePlotlyBoxPlotTraces(options: PlotlyBoxPlotTracesOptions): (B
         highlightedRealization,
     } = options;
     const data: (BoxTrace | MarkerTrace)[] = [];
-    const highlightedValues = getHighlightedValues(values, realizations, highlightedRealization);
+    const highlightedValues = getValuesOfHighlightedRealization(values, realizations, highlightedRealization);
 
     const boxTrace: Partial<PlotData> = {
         x: values,
