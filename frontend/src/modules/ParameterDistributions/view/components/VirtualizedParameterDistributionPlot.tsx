@@ -17,6 +17,7 @@ type ParameterDistributionPlotProps = {
     showIndividualRealizationValues: boolean;
     showPercentilesAndMeanLines: boolean;
     histogramMode: HistogramMode;
+    highlightedRealization: number | null;
     width: number;
     height: number;
 };
@@ -28,6 +29,7 @@ function SingleParameterPlot({
     showIndividualRealizationValues,
     showPercentilesAndMeanLines,
     histogramMode,
+    highlightedRealization,
     width,
     height,
 }: {
@@ -36,6 +38,7 @@ function SingleParameterPlot({
     showIndividualRealizationValues: boolean;
     showPercentilesAndMeanLines: boolean;
     histogramMode: HistogramMode;
+    highlightedRealization: number | null;
     width: number;
     height: number;
 }): React.ReactElement {
@@ -46,6 +49,8 @@ function SingleParameterPlot({
         plotType,
         showIndividualRealizationValues,
         showPercentilesAndMeanLines,
+        histogramMode,
+        highlightedRealization,
     };
 
     const traces = generateTracesForParameter(parameterData, traceOptions);
@@ -189,6 +194,7 @@ export function VirtualizedParameterDistributionPlot(props: ParameterDistributio
                             showIndividualRealizationValues={props.showIndividualRealizationValues}
                             showPercentilesAndMeanLines={props.showPercentilesAndMeanLines}
                             histogramMode={props.histogramMode}
+                            highlightedRealization={props.highlightedRealization}
                             width={plotWidth}
                             height={plotHeight - 8}
                         />
