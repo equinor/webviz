@@ -6,7 +6,7 @@ export const DIMMED_OPACITY = 0.6;
 /** Same size as the statistical markers */
 export const HIGHLIGHTED_MARKER_SIZE = 10;
 
-export function withOpacity(color: string, opacity: number): string {
+export function applyOpacityToColor(color: string, opacity: number): string {
     const parsed = parse(color);
     if (!parsed) {
         return color;
@@ -15,20 +15,36 @@ export function withOpacity(color: string, opacity: number): string {
     return formatRgb(parsed);
 }
 
-/** Values belonging to the highlighted realization, as a realization can have several rows. */
-export function getHighlightedValues(
+/**
+ * Values belonging to the highlighted realization, as a realization can have several rows.
+ * `values[i]` must belong to `realizations[i]`, so both arrays must have the same length.
+ *
+ * @throws if `values` and `realizations` differ in length
+ */
+export function getValuesOfHighlightedRealization(
     values: number[],
     realizations: number[],
     highlightedRealization: number | null,
 ): number[] {
+    if (values.length !== realizations.length) {
+        throw new Error(
+            `values and realizations must have the same length (got ${values.length} and ${realizations.length})`,
+        );
+    }
     if (highlightedRealization === null) {
         return [];
     }
     return values.filter((value, i) => realizations[i] === highlightedRealization && Number.isFinite(value));
 }
 
-/** Indices of the rows belonging to the highlighted realization. */
-export function getHighlightedIndices(realizations: number[], highlightedRealization: number | null): number[] {
+/**
+ * Positions in the `realizations` array (i.e. the point/row index in the trace) that hold the highlighted
+ * realization. Empty if nothing is highlighted.
+ */
+export function getIndicesOfHighlightedRealization(
+    realizations: number[],
+    highlightedRealization: number | null,
+): number[] {
     if (highlightedRealization === null) {
         return [];
     }
@@ -44,12 +60,12 @@ export function highlightPointsOfTrace(
     highlightedRealization: number | null,
     color: string,
 ): void {
-    const indices = getHighlightedIndices(realizations, highlightedRealization);
-    if (indices.length === 0) {
+    const pointIndices = getIndicesOfHighlightedRealization(realizations, highlightedRealization);
+    if (pointIndices.length === 0) {
         return;
     }
     Object.assign(trace, {
-        selectedpoints: indices,
+        selectedpoints: pointIndices,
         selected: { marker: { color, size: 9, opacity: 1 } },
         unselected: { marker: { opacity: DIMMED_OPACITY } },
     });

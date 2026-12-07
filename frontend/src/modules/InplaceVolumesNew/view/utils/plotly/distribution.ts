@@ -5,7 +5,7 @@ import { computeStatistics } from "@modules/_shared/utils/math/statistics";
 
 import {
     DIMMED_OPACITY,
-    getHighlightedValues,
+    getValuesOfHighlightedRealization,
     highlightPointsOfTrace,
     makeHighlightMarkerTrace,
 } from "./highlightUtils";
@@ -33,7 +33,7 @@ export function makePlotlyDensityTraces({
     highlightedRealization,
 }: PlotlyDensityTracesOptions): (Partial<ViolinData> | Partial<ScatterData>)[] {
     const data: (Partial<ViolinData> | Partial<ScatterData>)[] = [];
-    const highlightedValues = getHighlightedValues(values, realizations, highlightedRealization);
+    const highlightedValues = getValuesOfHighlightedRealization(values, realizations, highlightedRealization);
 
     const violinTrace: Partial<PlotData> = {
         x: values,
