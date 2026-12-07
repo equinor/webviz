@@ -37,7 +37,7 @@ export type InplaceVolumesFilterComponentProps = {
     availableSensitivityCases?: SensitivityCaseOption[];
     selectedSensitivityCases?: SensitivityCaseIdent[];
     sensitivityCasesAnnotations?: SettingAnnotation[];
-    dataAnnotations?: SettingAnnotation[];
+    ensembleDataWarning?: string;
     ensembleAnnotations?: SettingAnnotation[];
     tableNamesAnnotations?: SettingAnnotation[];
     selectionAnnotations?: SettingAnnotation[];
@@ -310,15 +310,6 @@ export function InplaceVolumesFilterComponent(props: InplaceVolumesFilterCompone
     return (
         <>
             <Setting.Section title="Data" defaultOpen>
-                {props.dataAnnotations?.map((annotation) => (
-                    <Banner
-                        layoutClassName="col-span-3"
-                        key={annotation.message}
-                        tone={({ info: "info", warning: "warning", error: "danger" } as const)[annotation.type]}
-                    >
-                        {annotation.message}
-                    </Banner>
-                ))}
                 <Setting.Field label="Ensembles" annotations={props.ensembleAnnotations} stacked>
                     {props.allowDeltaEnsembles ? (
                         <EnsemblePicker
@@ -338,17 +329,16 @@ export function InplaceVolumesFilterComponent(props: InplaceVolumesFilterCompone
                         />
                     )}
                 </Setting.Field>
+                {props.ensembleDataWarning && (
+                    <Setting.Banner type="warning" title={props.ensembleDataWarning} report />
+                )}
 
                 <Setting.Field
                     stacked
                     loadingOverlay={props.isPending ?? false}
                     label="Table sources"
                     annotations={props.tableNamesAnnotations}
-                    errorOverlay={
-                        !props.isPending && tableSourceOptions.length === 0
-                            ? "No table names. See logs for details."
-                            : undefined
-                    }
+                    infoOverlay={!props.isPending && tableSourceOptions.length === 0 ? "No table names" : undefined}
                 >
                     <Select
                         options={tableSourceOptions}

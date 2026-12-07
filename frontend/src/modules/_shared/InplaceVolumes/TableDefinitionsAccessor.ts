@@ -7,7 +7,7 @@ import { isEnsembleIdentOfType } from "@framework/utils/ensembleIdentUtils";
 
 import { sortResultNameStrings } from "./sortResultNames";
 
-type TableDefinitionsForEnsembleIdent = {
+export type TableDefinitionsForEnsembleIdent = {
     ensembleIdent: RegularEnsembleIdent;
     tableDefinitions: InplaceVolumesTableDefinition_api[];
 };
