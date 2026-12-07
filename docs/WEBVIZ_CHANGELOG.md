@@ -5,6 +5,12 @@
 
 # Changelog
 
+## December 2026
+
+### Added
+
+- **Connection status**: A notification now appears when your browser loses its network connection and updates when the connection returns.
+
 ## November 2026
 
 ### Added
