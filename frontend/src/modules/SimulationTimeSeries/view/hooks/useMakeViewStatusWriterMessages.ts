@@ -83,7 +83,8 @@ export function useMakeViewStatusWriterMessages(
     // Warning for ensembles without observations
     if (showObservations) {
         for (const [ensembleIdent, observationData] of vectorObservationsQueries.ensembleVectorObservationDataMap) {
-            if (!observationData.hasSummaryObservations) {
+            // Unknown (null) until the ensemble's observations query has succeeded
+            if (observationData.hasSummaryObservations === false) {
                 const ensembleName =
                     ensembleSet.findEnsemble(ensembleIdent)?.getDisplayName() ?? ensembleIdent.toString();
                 statusWriter.addWarning(`\`${ensembleName}\` has no observations.`);
