@@ -11,6 +11,7 @@ import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
 import { ContentMessage, ContentMessageType } from "@modules/_shared/components/ContentMessage/contentMessage";
 import { Plot } from "@modules/_shared/components/Plot";
 import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
 
@@ -36,6 +37,7 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
     const relPermDataAccessorStatus = useAtomValue(relPermRealizationDataQueriesAtom);
     const propagatedErrorMessages = propagateAllApiErrorsToStatusWriter(relPermDataAccessorStatus.errors, statusWriter);
     const propagatedErrorMessage = propagatedErrorMessages[0] ?? null;
+    propagateWarningsToStatusWriter(relPermDataAccessorStatus.warnings, statusWriter);
 
     const instanceTitle = makeRelPermPlotTitle(curveType, curveNames, visualizationSettings.groupBy);
 
