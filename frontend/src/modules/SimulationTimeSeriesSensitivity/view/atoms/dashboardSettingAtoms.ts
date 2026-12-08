@@ -7,25 +7,16 @@ import {
 import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
 import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 
-import { queryIsFetchingAtom } from "./derivedAtoms";
 import { activeTimestampUtcMsAtom } from "./persistableFixableAtoms";
-import { vectorDataQueryAtom } from "./queryAtoms";
 
 /**
  * The realization to highlight in the plot: the dashboard setting's realization while that is active,
- * none otherwise. Contributes the realizations of the loaded realization data to the dashboard setting.
+ * none otherwise - the module has no realization selection of its own. Highlight only: it contributes no
+ * options to the dashboard setting (`getConstraints` returns `null`, i.e. no opinion).
  */
 export const { valueAtom: highlightedRealizationAtom } = makeDashboardSettingAtoms(atom<number | null>(null), {
     definition: REALIZATION_DASHBOARD_SETTING,
-    // No realization data loaded means no opinion, rather than "no realizations"
-    getConstraints: (get) => {
-        const data = get(vectorDataQueryAtom).data?.value;
-        if (!data || data.length === 0) {
-            return null;
-        }
-        return Array.from(new Set(data.map((vec) => vec.realization))).sort((a, b) => a - b);
-    },
-    isLoading: (get) => get(queryIsFetchingAtom),
+    getConstraints: () => null,
     mapDashboardValue: (dashboardRealization) => dashboardRealization,
 });
 
