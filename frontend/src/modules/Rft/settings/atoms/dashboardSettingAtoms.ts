@@ -7,7 +7,7 @@ import {
 import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
 import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 
-import { availableTimestampsUtcMsAtom, validRealizationNumbersAtom } from "./derivedAtoms";
+import { availableTimestampsUtcMsAtom } from "./derivedAtoms";
 import { selectedTimestampUtcMsAtom } from "./persistableFixableAtoms";
 
 /**
@@ -29,16 +29,12 @@ export const { valueAtom: effectiveTimestampUtcMsAtom, isDashboardControlledAtom
 
 /**
  * The realization to highlight in the plot: the dashboard setting's realization while that is active,
- * none otherwise - the module has no realization selection of its own. Contributes the valid realizations
- * of the selected ensembles to the dashboard setting.
+ * none otherwise - the module has no realization selection of its own. Highlight only: it
+ * contributes no options to the dashboard setting (`getConstraints` returns `null`, i.e. no opinion).
  */
 export const { valueAtom: highlightedRealizationAtom, isDashboardControlledAtom: isRealizationDashboardControlledAtom } =
     makeDashboardSettingAtoms(atom<number | null>(null), {
         definition: REALIZATION_DASHBOARD_SETTING,
-        // No valid realizations means no opinion, rather than "no realizations"
-        getConstraints: (get) => {
-            const realizations = get(validRealizationNumbersAtom);
-            return realizations.length > 0 ? realizations : null;
-        },
+        getConstraints: () => null,
         mapDashboardValue: (dashboardRealization) => dashboardRealization,
     });
