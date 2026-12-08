@@ -222,7 +222,13 @@ function StatusRow(props: StatusRowProps): React.ReactNode {
             </Typography>
             {canRetry && (
                 <Tooltip content="Retry">
-                    <Button size="small" variant="ghost" tone="accent" onClick={handleRetry}>
+                    <Button
+                        size="small"
+                        variant="ghost"
+                        tone="accent"
+                        aria-label={`Retry: ${props.entry.message}`}
+                        onClick={handleRetry}
+                    >
                         <Replay />
                     </Button>
                 </Tooltip>

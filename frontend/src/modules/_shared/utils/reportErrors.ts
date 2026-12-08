@@ -2,6 +2,7 @@ import { CancelledError } from "@tanstack/react-query";
 
 import type { AddStatusOptions, StatusWriter } from "@framework/StatusWriter";
 import { ApiErrorHelper } from "@framework/utils/ApiErrorHelper";
+import { calcFnv1aHash } from "@lib/utils/hashUtils";
 
 /**
  * The parts of a query result needed to report its error, e.g. a `UseQueryResult` or `QueryObserverResult`.
@@ -15,7 +16,8 @@ export type QueryResultWithError = {
 
 /**
  * Reports errors from enabled queries, with retryable errors using the query's `refetch`.
- * Each failure of a query is a new status, so e.g. a failed retry is announced again.
+ * Each failure of a query is a new status, so e.g. a failed retry is announced again. Failures of different requests
+ * stay separate statuses, even with the same endpoint and status code; observers of the same query share one.
  */
 export function reportQueryErrors(statusWriter: StatusWriter, queryResults: readonly QueryResultWithError[]): void {
     for (const queryResult of queryResults) {
@@ -60,7 +62,7 @@ function reportError(
 
     const apiErrorHelper = ApiErrorHelper.fromError(error);
     if (!apiErrorHelper) {
-        statusWriter.addError(error.message || "An unknown error occurred.");
+        statusWriter.addError(error.message || "An unknown error occurred.", { key });
         return;
     }
 
@@ -70,7 +72,7 @@ function reportError(
 
     const message = apiErrorHelper.makeUserFacingMessage();
     const options: AddStatusOptions = {
-        key,
+        key: key === undefined ? undefined : `${makeRequestKey(apiErrorHelper)} ${key}`,
         additionalInfo: makeApiErrorDetails(apiErrorHelper),
     };
 
@@ -80,6 +82,29 @@ function reportError(
     }
 
     statusWriter.addError(message, options);
+}
+
+// Request configs are kept while their error is, so a large body (e.g. a polyline) is hashed once per failure
+const requestBodyHashes = new WeakMap<object, string>();
+
+/**
+ * Tells requests apart beyond their endpoint detail. The endpoint already contains the query string, so this only
+ * matters for requests with a body, e.g. POST requests to the same endpoint for different polylines.
+ */
+function makeRequestKey(apiErrorHelper: ApiErrorHelper): string {
+    const requestConfig = apiErrorHelper.getRequestConfig();
+    const method = requestConfig?.method?.toUpperCase() ?? "UNKNOWN";
+    const body: unknown = requestConfig?.data;
+    if (!requestConfig || typeof body !== "string" || body.length === 0) {
+        return method;
+    }
+
+    let bodyHash = requestBodyHashes.get(requestConfig);
+    if (bodyHash === undefined) {
+        bodyHash = calcFnv1aHash(body);
+        requestBodyHashes.set(requestConfig, bodyHash);
+    }
+    return `${method} ${bodyHash}`;
 }
 
 /**

@@ -42,6 +42,8 @@ type CountdownPauseReason = BannerPauseReason | "windowInactive";
  * Announces new statuses in a banner that hides itself after a timeout, shown as a countdown bar.
  * Statuses are only announced when they first appear - re-renders with the same statuses don't show the banner again.
  * Statuses appearing while the banner is shown are added to it, and restart the countdown.
+ * Loading hides the banner without a flight. Statuses whose countdown hadn't finished are shown again after loading if
+ * they're still active.
  * The countdown pauses while the banner is hovered or focused (`pauseCountdown`/`resumeCountdown`) and while the
  * window is inactive.
  */
@@ -119,12 +121,37 @@ export function useTransientStatusBanner(options: TransientStatusBannerOptions):
         [cancelFlight],
     );
 
+    const clearBannerWhileLoading = React.useCallback(
+        function clearBannerWhileLoading() {
+            // Statuses whose countdown didn't finish aren't seen yet: if still active after loading, they're shown again
+            const interruptedIdentities = shownIdentitiesRef.current;
+            if (interruptedIdentities.size > 0) {
+                previousIdentitiesRef.current = new Set(
+                    Array.from(previousIdentitiesRef.current).filter(
+                        (identity) => !interruptedIdentities.has(identity),
+                    ),
+                );
+                shownIdentitiesRef.current = new Set();
+            }
+
+            countdownAnimationRef.current?.cancel();
+            countdownAnimationRef.current = null;
+            pendingCountdownMsRef.current = null;
+            cancelFlight();
+            // Called from trackNewStatuses when loading starts, which is external state
+            // eslint-disable-next-line @eslint-react/set-state-in-effect
+            setEntries((previous) => (previous.length === 0 ? previous : []));
+        },
+        [cancelFlight],
+    );
+
     const { activeEntries, isLoading } = options;
 
     React.useEffect(
         function trackNewStatuses() {
-            // While loading, the final status is unknown, so wait for it
+            // While loading, the final status is unknown, so hide the banner and wait for it
             if (isLoading) {
+                clearBannerWhileLoading();
                 return;
             }
 
@@ -179,7 +206,7 @@ export function useTransientStatusBanner(options: TransientStatusBannerOptions):
             // eslint-disable-next-line @eslint-react/set-state-in-effect
             setCountdownRevision((previous) => previous + 1);
         },
-        [activeEntries, isLoading, cancelFlight],
+        [activeEntries, isLoading, cancelFlight, clearBannerWhileLoading],
     );
 
     React.useEffect(
