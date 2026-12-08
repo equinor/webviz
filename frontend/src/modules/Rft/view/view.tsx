@@ -14,6 +14,7 @@ import { ContentMessage, ContentMessageType } from "@modules/_shared/components/
 import { Plot } from "@modules/_shared/components/Plot";
 import { makeDistinguishableEnsembleDisplayName } from "@modules/_shared/ensembleNameUtils";
 import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
 import { dataChannelDepthAtom } from "../settings/atoms/baseAtoms";
@@ -62,6 +63,7 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
     statusWriter.setLoading(isFetching);
     propagateAllApiErrorsToStatusWriter(realizationDataResult.errors, statusWriter);
     propagateAllApiErrorsToStatusWriter(observationsResult.errors, statusWriter);
+    propagateWarningsToStatusWriter(realizationDataResult.warnings, statusWriter);
 
     const [dataChannelDepth, setDataChannelDepth] = useAtom(dataChannelDepthAtom);
     const depthLineOverlay = usePlotOverlay();
