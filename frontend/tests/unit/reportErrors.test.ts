@@ -65,4 +65,20 @@ describe("reportQueryErrors", () => {
         expect(keys).toHaveLength(2);
         expect(keys[0]).not.toEqual(keys[1]);
     });
+
+    it("keeps non-API failures of different queries apart, and shares the key of observers of the same query", () => {
+        const { statusWriter, keys } = makeStatusWriter();
+        const sharedError = new TypeError("Failed to parse response");
+        const otherQueryError = new TypeError("Failed to parse response");
+
+        reportQueryErrors(statusWriter, [
+            { error: sharedError, errorUpdateCount: 1, isEnabled: true, refetch: () => {} },
+            { error: sharedError, errorUpdateCount: 1, isEnabled: true, refetch: () => {} },
+            { error: otherQueryError, errorUpdateCount: 1, isEnabled: true, refetch: () => {} },
+        ]);
+
+        expect(keys).toHaveLength(3);
+        expect(keys[0]).toEqual(keys[1]);
+        expect(keys[0]).not.toEqual(keys[2]);
+    });
 });

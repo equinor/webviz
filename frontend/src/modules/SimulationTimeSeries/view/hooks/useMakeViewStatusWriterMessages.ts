@@ -31,7 +31,10 @@ export function useMakeViewStatusWriterMessages(
     parameterDisplayName: string | null,
     ensemblesWithoutParameter: (RegularEnsemble | DeltaEnsemble)[],
 ) {
-    const statusWriter = useStatusWriter(viewContext, { groupKey: ["data"] });
+    // Request failures and back-end warnings, which `withRequestLogging()` already logs
+    const requestsStatusWriter = useStatusWriter(viewContext, { groupKey: ["requests"] });
+    // Statuses computed in this module
+    const statusWriter = useStatusWriter(viewContext, { groupKey: ["data"], log: true });
     const ensembleSet = useAtomValue(EnsembleSetAtom);
     const resampleFrequency = useAtomValue(resampleFrequencyAtom);
     const vectorSpecifications = useAtomValue(vectorSpecificationsAtom);
@@ -44,13 +47,13 @@ export function useMakeViewStatusWriterMessages(
     const vectorDataWarnings = [...useAtomValue(vectorDataWarningsAtom), ...useAtomValue(vectorStatisticsWarningsAtom)];
     const isQueryFetching = useAtomValue(queryIsFetchingAtom);
 
-    statusWriter.setLoading(isQueryFetching);
+    requestsStatusWriter.setLoading(isQueryFetching);
 
     // Query errors
-    reportQueryErrors(statusWriter, vectorRealizationsQueries);
-    reportQueryErrors(statusWriter, vectorStatisticsQueries);
-    reportQueryErrors(statusWriter, vectorHistoricalQueries.queryResults);
-    reportQueryErrors(statusWriter, vectorObservationsQueries.queryResults);
+    reportQueryErrors(requestsStatusWriter, vectorRealizationsQueries);
+    reportQueryErrors(requestsStatusWriter, vectorStatisticsQueries);
+    reportQueryErrors(requestsStatusWriter, vectorHistoricalQueries.queryResults);
+    reportQueryErrors(requestsStatusWriter, vectorObservationsQueries.queryResults);
 
     // Warnings reported by the back-end alongside the realization data
     // Realization and statistics queries can report the same warning, so de-duplicate the messages
@@ -61,7 +64,7 @@ export function useMakeViewStatusWriterMessages(
             vectorSpecification.ensembleIdent.toString();
         warningMessages.add(`${vectorSpecification.vectorName} for \`${ensembleName}\`: ${warning}`);
     }
-    warningMessages.forEach((message) => statusWriter.addWarning(message));
+    warningMessages.forEach((message) => requestsStatusWriter.addWarning(message));
 
     // Warning for vectors without historical data (not query error, but history vector does not exist)
     if (showHistorical) {

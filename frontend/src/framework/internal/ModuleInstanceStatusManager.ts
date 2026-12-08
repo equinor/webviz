@@ -223,17 +223,20 @@ export function makeScopedStatusManager(statusManager: ModuleStatusManager, scop
     };
 }
 
+/** Category, key, message and details (independent of their order). Equal statuses share it. */
+export function makeStatusIdentity(status: Status): string {
+    const details = status.additionalInfo
+        ? Object.entries(status.additionalInfo).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+        : null;
+    return JSON.stringify([status.category, status.key ?? null, status.message, details]);
+}
+
 function makeStoredStatuses(groupKey: StatusGroupKey, statuses: readonly Status[]): StoredStatus[] {
     const storedStatuses: StoredStatus[] = [];
     const occurrences = new Map<string, number>();
 
     for (const status of statuses) {
-        const details = status.additionalInfo
-            ? Object.entries(status.additionalInfo).sort(([left], [right]) =>
-                  left < right ? -1 : left > right ? 1 : 0,
-              )
-            : null;
-        const identity = JSON.stringify([status.category, status.key ?? null, status.message, details]);
+        const identity = makeStatusIdentity(status);
         const occurrence = occurrences.get(identity) ?? 0;
         occurrences.set(identity, occurrence + 1);
         const id = JSON.stringify([groupKey, identity, occurrence]);
