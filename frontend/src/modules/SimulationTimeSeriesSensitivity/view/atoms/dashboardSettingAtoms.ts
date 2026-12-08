@@ -19,7 +19,7 @@ export const { valueAtom: highlightedRealizationAtom } = makeDashboardSettingAto
     definition: REALIZATION_DASHBOARD_SETTING,
     // No realization data loaded means no opinion, rather than "no realizations"
     getConstraints: (get) => {
-        const data = get(vectorDataQueryAtom).data;
+        const data = get(vectorDataQueryAtom).data?.value;
         if (!data || data.length === 0) {
             return null;
         }
