@@ -82,8 +82,8 @@ export class RftPlotBuilder {
         onlyShowHighlighted = false,
         useIncreasedBrightness = false,
     ): Partial<ScatterData>[] {
-        const regularTraces: Partial<PlotData>[] = [];
-        const highlightedTraces: Partial<PlotData>[] = [];
+        const regularTraces: Partial<ScatterData>[] = [];
+        const highlightedTraces: Partial<ScatterData>[] = [];
 
         for (const entry of this._dataAccessor.getEntries()) {
             const isHighlighted = highlightedRealization !== null && entry.realization === highlightedRealization;
@@ -96,7 +96,7 @@ export class RftPlotBuilder {
             const ensembleDisplayName = this.makeEnsembleDisplayName(entry.ensembleIdent);
             const ensembleColor = this.makeEnsembleColor(entry.ensembleIdent);
 
-            const trace: Partial<PlotData> = {
+            const trace: Partial<ScatterData> = {
                 x: entry.values,
                 y: entry.depths,
                 type: "scatter",
