@@ -238,9 +238,8 @@ export const vectorObservationsQueriesAtom = atomWithQueries((get) => {
                 );
 
                 const summary = result.data ?? [];
-                const ensembleHasObservations = summary.length !== 0;
                 combinedResult.set(ensembleIdent, {
-                    hasSummaryObservations: ensembleHasObservations,
+                    hasSummaryObservations: result.isSuccess ? summary.length !== 0 : null,
                     vectorsObservationData: [],
                 });
                 for (const vectorSpec of ensembleVectorSpecifications) {

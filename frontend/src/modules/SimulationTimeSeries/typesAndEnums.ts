@@ -36,11 +36,12 @@ export type VectorHistoricalQueriesResult = {
 /**
  * Definition of ensemble vector observation data
  *
- * hasSummaryObservations: true if the ensemble has observations, i.e the summary observations array is not empty
+ * hasSummaryObservations: true if the ensemble has observations, i.e the summary observations array is not empty.
+ * null while the ensemble's observations query hasn't succeeded (pending or failed), since it is unknown then
  * vectorsObservationData: array of vector observation data for requested vector specifications in the ensemble
  */
 export type EnsembleVectorObservationData = {
-    hasSummaryObservations: boolean;
+    hasSummaryObservations: boolean | null;
     vectorsObservationData: VectorSpecWithData<SummaryVectorObservations_api>[];
 };
 
