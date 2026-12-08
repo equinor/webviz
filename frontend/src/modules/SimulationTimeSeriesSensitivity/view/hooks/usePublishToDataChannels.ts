@@ -23,7 +23,7 @@ export function usePublishToDataChannels(viewContext: ViewContext<Interfaces>) {
     // receivers show that there is no data rather than fabricated values
     const hasSampleAtEffectiveTimestamp =
         effectiveTimestampUtcMs !== null &&
-        (vectorDataQuery.data ?? []).some((realizationData) =>
+        (vectorDataQuery.data?.value ?? []).some((realizationData) =>
             realizationData.timestampsUtcMs.includes(effectiveTimestampUtcMs),
         );
     const contents: ChannelContentDefinition[] = hasSampleAtEffectiveTimestamp
@@ -31,14 +31,18 @@ export function usePublishToDataChannels(viewContext: ViewContext<Interfaces>) {
               {
                   contentIdString: vectorSpecification?.vectorName ?? "",
                   displayName: vectorSpecification?.vectorName ?? "",
-                  dataGenerator: makeVectorDataGenerator(ensemble, vectorDataQuery.data ?? null, effectiveTimestampUtcMs),
+                  dataGenerator: makeVectorDataGenerator(
+                      ensemble,
+                      vectorDataQuery.data?.value ?? null,
+                      effectiveTimestampUtcMs,
+                  ),
               },
           ]
         : [];
 
     viewContext.usePublishChannelContents({
         channelIdString: ChannelIds.REALIZATION_VALUE,
-        dependencies: [vectorSpecification, vectorDataQuery.data, ensemble, effectiveTimestampUtcMs],
+        dependencies: [vectorSpecification, vectorDataQuery.data?.value, ensemble, effectiveTimestampUtcMs],
         enabled: !vectorDataQuery.isFetching,
         contents,
     });

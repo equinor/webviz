@@ -82,7 +82,12 @@ export function useTimeSeriesChartTracesDataArrayBuilder(colorSet: ColorSet): Ti
                     );
                     if (realizationData.length > 0) {
                         sensitivitiesWithRealizationTraces.add(sensitivityName);
-                        const traces = createRealizationLineTraces(realizationData, sensitivity.name, color, highlightedRealization ?? undefined);
+                        const traces = createRealizationLineTraces(
+                            realizationData,
+                            sensitivity.name,
+                            color,
+                            highlightedRealization ?? undefined,
+                        );
                         traceDataArr.push(...traces);
                     }
                 }
