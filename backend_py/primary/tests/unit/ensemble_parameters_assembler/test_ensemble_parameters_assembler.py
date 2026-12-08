@@ -40,8 +40,8 @@ def _source(ancestor: ResolvedEnsemble) -> ParameterSourceEnsemble:
 
 
 def _param_table(columns: dict[str, tuple[list[Any], str | None]], realizations: list[int]) -> pa.Table:
-    fields = [pa.field("REAL", pa.int64())]
-    arrays = [pa.array(realizations, pa.int64())]
+    fields: list[pa.Field[Any]] = [pa.field("REAL", pa.int64())]
+    arrays: list[pa.Array[Any]] = [pa.array(realizations, pa.int64())]
     for name, (values, group) in columns.items():
         is_string = isinstance(values[0], str)
         metadata = {"distribution": "raw" if is_string else "uniform"}
@@ -101,7 +101,7 @@ class _AssemblerHarness:
         self.legacy_parameters: list[EnsembleParameter] = []
         self.has_legacy_parameters = True
         self.child_realizations = [0, 1, 2]
-        self.detect_warning: str | None = None
+        self.sampled_realization_parameter_names: set[str] | None = None
 
     def _make_legacy_mock(self) -> AsyncMock:
         if self.has_legacy_parameters:
@@ -121,12 +121,28 @@ class _AssemblerHarness:
             ),
             patch.object(
                 ParameterAccess,
-                "detect_parameters_missing_from_standard_result_async",
-                AsyncMock(return_value=self.detect_warning),
+                "get_sampled_realization_parameter_names_async",
+                AsyncMock(return_value=self.sampled_realization_parameter_names),
             ),
         ):
             assembler = EnsembleParametersAssembler(sumo_client=MagicMock(), case_uuid="case-a", ensemble_name="pred")
             return await assembler.get_parameters_and_sensitivities_async()
+
+    async def run_sensitivities_async(self) -> tuple[list[Any], AsyncMock]:
+        def _search_context_factory(sumo: Any) -> _FakeSearchContext:  # pylint: disable=unused-argument
+            return _FakeSearchContext(self.tables)
+
+        restart_chain_mock = AsyncMock(return_value=self.chain)
+        with (
+            patch.object(parameter_access, "SearchContext", side_effect=_search_context_factory),
+            patch.object(ensemble_parameters_assembler, "get_restart_chain_async", restart_chain_mock),
+            patch.object(ParameterAccess, "get_legacy_parameters_async", self._make_legacy_mock()),
+            patch.object(
+                CaseInspector, "get_realizations_in_ensemble_async", AsyncMock(return_value=self.child_realizations)
+            ),
+        ):
+            assembler = EnsembleParametersAssembler(sumo_client=MagicMock(), case_uuid="case-a", ensemble_name="pred")
+            return await assembler.get_sensitivities_async(), restart_chain_mock
 
 
 _NO_RESTART = RestartChain(ensemble=CHILD, ancestors=[], unresolved_ensemble_uuid=None, truncated=False)
@@ -247,12 +263,23 @@ async def test_assembler_legacy_child_with_ancestors_warns_and_does_not_merge_as
 async def test_assembler_non_standard_parameters_warning_is_kept_in_warnings_async() -> None:
     chain = RestartChain(ensemble=CHILD, ancestors=[], unresolved_ensemble_uuid="uuid-deleted", truncated=False)
     harness = _AssemblerHarness({("case-a", "pred"): [CHILD_TABLE]}, chain)
-    harness.detect_warning = "missing from the ERT-managed parameter set"
+    harness.sampled_realization_parameter_names = {"SENSNAME", "SENSCASE", "FWL", "INJECTED"}
 
     result = await harness.run_async()
 
     assert len(result.warnings) == 2
-    assert result.warnings[-1] == "missing from the ERT-managed parameter set"
+    assert "INJECTED" in result.warnings[-1]
+    assert "missing from the ERT-managed parameter set" in result.warnings[-1]
+
+
+async def test_assembler_does_not_warn_when_realization_parameter_is_inherited_from_parent_async() -> None:
+    chain = RestartChain(ensemble=CHILD, ancestors=[PARENT], unresolved_ensemble_uuid=None, truncated=False)
+    harness = _AssemblerHarness({("case-a", "pred"): [CHILD_TABLE], ("case-b", "iter-3"): [PARENT_TABLE]}, chain)
+    harness.sampled_realization_parameter_names = {"SENSNAME", "SENSCASE", "FWL", "KVKH"}
+
+    result = await harness.run_async()
+
+    assert not result.warnings
 
 
 async def test_assembler_flags_unresolved_restart_ensemble_for_caching_async() -> None:
@@ -301,16 +328,66 @@ async def test_assembler_legacy_child_with_truncated_chain_does_not_claim_combin
     assert "were not combined" in result.warnings[0]
 
 
-async def test_parameter_access_sensitivities_are_child_only_async() -> None:
-    def _search_context_factory(sumo: Any) -> _FakeSearchContext:  # pylint: disable=unused-argument
-        return _FakeSearchContext({("case-a", "pred"): [CHILD_TABLE], ("case-b", "iter-3"): [PARENT_TABLE]})
+async def test_assembler_sensitivities_use_child_only_when_child_has_own_parameters_async() -> None:
+    conflicting_parent_table = _param_table(
+        {"SENSNAME": (["s1", "s1", "s2"], None), "SENSCASE": (["c1", "c1", "c2"], None), "FWL": ([1.0] * 3, "GLOBVAR")},
+        [0, 1, 2],
+    )
+    chain = RestartChain(ensemble=CHILD, ancestors=[PARENT], unresolved_ensemble_uuid=None, truncated=False)
+    harness = _AssemblerHarness(
+        {("case-a", "pred"): [CHILD_TABLE], ("case-b", "iter-3"): [conflicting_parent_table]}, chain
+    )
 
-    with patch.object(parameter_access, "SearchContext", side_effect=_search_context_factory):
-        access = ParameterAccess(sumo_client=MagicMock(), case_uuid="case-a", ensemble_name="pred")
-        sensitivities = await access.get_sensitivities_async()
+    sensitivities, restart_chain_mock = await harness.run_sensitivities_async()
 
+    restart_chain_mock.assert_not_awaited()
     sens_case_names = {case.name for sens in sensitivities for case in sens.cases}
     assert sens_case_names == {"c1", "c2"}
+
+
+async def test_assembler_sensitivities_fallback_to_nearest_overlapping_ancestor_when_child_has_no_own_params_async() -> (
+    None
+):
+    grandparent = ResolvedEnsemble(
+        ensemble_uuid="uuid-iter2", case_uuid="case-b", case_name="Case B", ensemble_name="iter-2"
+    )
+    disjoint_parent_table = _param_table(
+        {"SENSNAME": (["s9"], None), "SENSCASE": (["c9"], None)},
+        [99],
+    )
+    chain = RestartChain(
+        ensemble=CHILD, ancestors=[PARENT, grandparent], unresolved_ensemble_uuid=None, truncated=False
+    )
+    harness = _AssemblerHarness(
+        {("case-b", "iter-3"): [disjoint_parent_table], ("case-b", "iter-2"): [PARENT_TABLE]}, chain
+    )
+    harness.has_legacy_parameters = False
+    harness.child_realizations = [0, 1]
+
+    sensitivities, _ = await harness.run_sensitivities_async()
+
+    assert {case.name for sens in sensitivities for case in sens.cases} == {"c1"}
+    assert {real for sens in sensitivities for case in sens.cases for real in case.realizations} == {0, 1}
+
+
+async def test_assembler_sensitivities_fallback_for_real_only_child_table_async() -> None:
+    real_only_table = _param_table({}, [0, 1])
+    chain = RestartChain(ensemble=CHILD, ancestors=[PARENT], unresolved_ensemble_uuid=None, truncated=False)
+    harness = _AssemblerHarness({("case-a", "pred"): [real_only_table], ("case-b", "iter-3"): [PARENT_TABLE]}, chain)
+    harness.child_realizations = [0, 1]
+
+    sensitivities, _ = await harness.run_sensitivities_async()
+
+    assert {case.name for sens in sensitivities for case in sens.cases} == {"c1"}
+    assert {real for sens in sensitivities for case in sens.cases for real in case.realizations} == {0, 1}
+
+
+async def test_assembler_sensitivities_non_restart_without_parameters_raises_async() -> None:
+    harness = _AssemblerHarness({}, _NO_RESTART)
+    harness.has_legacy_parameters = False
+
+    with pytest.raises(NoDataError, match="No parameters stored in Sumo"):
+        await harness.run_sensitivities_async()
 
 
 async def test_assembler_warns_for_ancestor_table_without_parameter_columns_async() -> None:
@@ -355,7 +432,7 @@ async def test_assembler_child_without_own_parameters_and_unresolved_parent_rais
     harness = _AssemblerHarness({}, chain)
     harness.has_legacy_parameters = False
 
-    with pytest.raises(NoDataError, match="No parameters stored in Sumo"):
+    with pytest.raises(NoDataError, match="uuid-deleted"):
         await harness.run_async()
 
 
@@ -377,4 +454,15 @@ async def test_assembler_child_with_real_only_table_inherits_from_parent_async()
 
     assert [p.name for p in result.parameters] == ["SENSNAME", "SENSCASE", "KVKH"]
     assert result.parameters[-1].realizations == [0, 1, 2]
+    assert not result.warnings
+
+
+async def test_assembler_non_restart_with_real_only_table_returns_empty_parameters_async() -> None:
+    real_only_table = _param_table({}, [0, 1, 2])
+    harness = _AssemblerHarness({("case-a", "pred"): [real_only_table]}, _NO_RESTART)
+
+    result = await harness.run_async()
+
+    assert result.parameters == []
+    assert result.sensitivities == []
     assert not result.warnings

@@ -131,10 +131,14 @@ async def get_case_ensemble_restart_infos_async(sumo_client: SumoClient, case_uu
     perf_metrics.record_lap("restart-from")
 
     unique_parent_uuids = {uuid for uuid in restart_from_by_name.values() if uuid is not None}
-    async with asyncio.TaskGroup() as tg:
-        resolve_tasks = {
-            uuid: tg.create_task(resolve_ensemble_by_uuid_async(sumo_client, uuid)) for uuid in unique_parent_uuids
-        }
+    try:
+        async with asyncio.TaskGroup() as tg:
+            resolve_tasks = {
+                uuid: tg.create_task(resolve_ensemble_by_uuid_async(sumo_client, uuid)) for uuid in unique_parent_uuids
+            }
+    except* ServiceLayerException as exc_group:
+        for exc in exc_group.exceptions:
+            raise exc from exc_group  # Reraise the first exception
     resolved_by_uuid = {uuid: task.result() for uuid, task in resolve_tasks.items()}
     perf_metrics.record_lap("resolve-parents")
 

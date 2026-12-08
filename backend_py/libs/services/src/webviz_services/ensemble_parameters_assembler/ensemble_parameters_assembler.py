@@ -1,7 +1,7 @@
 import asyncio
 import logging
 
-from fmu.sumo.explorer.explorer import SumoClient
+from sumo.wrapper import SumoClient
 
 from webviz_core_utils.perf_metrics import PerfMetrics
 from webviz_services.service_exceptions import NoDataError, Service, ServiceLayerException
@@ -12,11 +12,23 @@ from webviz_services.sumo_access.ensemble_lineage import (
     RestartChain,
     get_restart_chain_async,
 )
-from webviz_services.sumo_access.parameter_access import ParameterAccess, create_ensemble_sensitivities
-from webviz_services.sumo_access.parameter_types import EnsembleParameter, ParametersAndSensitivities
+from webviz_services.sumo_access.parameter_access import (
+    ParameterAccess,
+    build_missing_standard_result_parameters_warning,
+    create_ensemble_sensitivities,
+)
+from webviz_services.sumo_access.parameter_types import (
+    EnsembleParameter,
+    EnsembleSensitivity,
+    ParametersAndSensitivities,
+)
 from webviz_services.sumo_access.sumo_client_factory import create_sumo_client
 
-from ._restart_parameter_merger import merge_restart_parameters
+from ._restart_parameter_merger import (
+    SENSITIVITY_PARAMETER_NAMES,
+    filter_parameter_to_realizations,
+    merge_restart_parameters,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -81,7 +93,7 @@ class EnsembleParametersAssembler:
                 legacy_parameters = await self._own_access.get_legacy_parameters_async()
             except NoDataError:
                 # An ensemble restarted from another may have no parameters of its own and inherit all of them
-                if not restart_chain.ancestors:
+                if not _has_restart_lineage(restart_chain):
                     raise
                 LOGGER.debug(f"No parameters of its own, using restart ensembles. {self._ensemble_name=}")
 
@@ -94,11 +106,9 @@ class EnsembleParametersAssembler:
             try:
                 async with asyncio.TaskGroup() as tg:
                     merge_task = tg.create_task(self._merge_with_restart_ancestors_async(own_parameters, restart_chain))
-                    missing_warning_task = (
-                        tg.create_task(
-                            self._own_access.detect_parameters_missing_from_standard_result_async(own_parameters)
-                        )
-                        if own_parameters
+                    sampled_realization_names_task = (
+                        tg.create_task(self._own_access.get_sampled_realization_parameter_names_async())
+                        if own_standard_parameters is not None
                         else None
                     )
             except* ServiceLayerException as exc_group:
@@ -107,11 +117,17 @@ class EnsembleParametersAssembler:
 
             parameters, restart_warnings = merge_task.result()
             warnings.extend(restart_warnings)
-            missing_warning = missing_warning_task.result() if missing_warning_task is not None else None
-            if missing_warning is not None:
-                warnings.append(missing_warning)
+            sampled_realization_names = (
+                sampled_realization_names_task.result() if sampled_realization_names_task is not None else None
+            )
+            if sampled_realization_names:
+                missing_warning = build_missing_standard_result_parameters_warning(
+                    sampled_realization_names, parameters
+                )
+                if missing_warning is not None:
+                    warnings.append(missing_warning)
 
-            if not parameters:
+            if not parameters and (own_standard_parameters is None or _has_restart_lineage(restart_chain)):
                 raise NoDataError(
                     f"Ensemble {self._ensemble_name} (case {self._case_uuid}) has no parameters of its own, and "
                     "no parameters could be combined from the ensembles it was restarted from.\n\n"
@@ -132,6 +148,61 @@ class EnsembleParametersAssembler:
                 legacy_parameters is None and restart_chain.unresolved_ensemble_uuid is not None
             ),
         )
+
+    async def get_sensitivities_async(self) -> list[EnsembleSensitivity]:
+        """Retrieve the sensitivities of the ensemble.
+
+        Derived from the ensemble's own parameters when present, without loading restart ancestors.
+        If the ensemble has no parameters of its own, falls back to the nearest overlapping restart
+        ancestor's standard-result sensitivities, trimmed to this ensemble's realizations.
+
+        Raises:
+            MultipleDataMatchesError: If multiple parameter tables are found
+            NoDataError: If no parameters are found
+            ServiceRequestError: If parameter aggregation fails
+            InvalidDataError: If data format is unexpected
+        """
+        own_standard_parameters = await self._own_access.get_standard_result_parameters_async()
+        if own_standard_parameters:
+            return create_ensemble_sensitivities(own_standard_parameters)
+
+        own_no_data_error: NoDataError | None = None
+        if own_standard_parameters is None:
+            try:
+                legacy_parameters = await self._own_access.get_legacy_parameters_async()
+                return create_ensemble_sensitivities(legacy_parameters)
+            except NoDataError as exc:
+                own_no_data_error = exc
+
+        restart_chain = await get_restart_chain_async(self._sumo_client, self._case_uuid, self._ensemble_name)
+        if not restart_chain.ancestors:
+            if own_no_data_error is not None:
+                raise own_no_data_error
+            return []
+
+        own_realizations = set(
+            await CaseInspector(self._sumo_client, self._case_uuid).get_realizations_in_ensemble_async(
+                self._ensemble_name
+            )
+        )
+        for ancestor in restart_chain.ancestors:
+            ancestor_parameters = await self._get_ancestor_standard_result_parameters_async(ancestor)
+            if not ancestor_parameters:
+                continue
+            ancestor_realizations = {real for param in ancestor_parameters for real in param.realizations}
+            if own_realizations.isdisjoint(ancestor_realizations):
+                continue
+
+            sens_parameters = [
+                filter_parameter_to_realizations(param, own_realizations)
+                for param in ancestor_parameters
+                if param.name in SENSITIVITY_PARAMETER_NAMES
+            ]
+            return create_ensemble_sensitivities(sens_parameters)
+
+        if own_no_data_error is not None:
+            raise own_no_data_error
+        return []
 
     async def _merge_with_restart_ancestors_async(
         self, own_parameters: list[EnsembleParameter], restart_chain: RestartChain
@@ -196,6 +267,12 @@ class EnsembleParametersAssembler:
             sumo_client=self._sumo_client, case_uuid=ancestor.case_uuid, ensemble_name=ancestor.ensemble_name
         )
         return await access.get_standard_result_parameters_async(ensemble_label=ancestor.label)
+
+
+def _has_restart_lineage(restart_chain: RestartChain) -> bool:
+    return (
+        bool(restart_chain.ancestors) or restart_chain.unresolved_ensemble_uuid is not None or restart_chain.truncated
+    )
 
 
 def _standard_result_chain_warnings(restart_chain: RestartChain) -> list[str]:

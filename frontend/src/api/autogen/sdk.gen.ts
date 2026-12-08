@@ -358,7 +358,6 @@ export const getEnsembleRestartInfos = <ThrowOnError extends boolean = false>(
         responseType: "json",
         url: "/cases/{case_uuid}/ensemble_restart_infos",
         ...options,
-        query: { ...options.query, _rv: "09a87c" },
     });
 
 /**
@@ -556,7 +555,7 @@ export const getStatisticalVectorDataPerSensitivity = <ThrowOnError extends bool
         responseType: "json",
         url: "/timeseries/statistical_vector_data_per_sensitivity/",
         ...options,
-        query: { ...options.query, _rv: "7e0d62" },
+        query: { ...options.query, _rv: "6ff5c8" },
     });
 
 /**

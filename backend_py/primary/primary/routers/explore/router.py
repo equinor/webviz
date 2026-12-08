@@ -143,7 +143,6 @@ async def _get_restart_chain_or_empty_async(case_inspector: CaseInspector, ensem
 
 
 @router.get("/cases/{case_uuid}/ensemble_restart_infos")
-@cache_time(CacheTime.NORMAL)
 async def get_ensemble_restart_infos(
     authenticated_user: AuthenticatedUser = Depends(AuthHelper.get_authenticated_user),
     case_uuid: str = Path(description="Sumo case uuid"),

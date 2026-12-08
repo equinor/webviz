@@ -64,12 +64,15 @@ def merge_restart_parameters(
         else None
     )
     if sens_owner_ancestor is None:
-        _verify_sensitivity_parameters_aligned(own_parameters, own_ensemble_label, overlapping_ancestors_and_parameters)
+        _verify_sensitivity_parameters_aligned(
+            own_parameters, own_ensemble_label, overlapping_ancestors_and_parameters, own_realizations
+        )
     else:
         _verify_sensitivity_parameters_aligned(
             overlapping_ancestors_and_parameters[0][1],
             sens_owner_ancestor.label,
             overlapping_ancestors_and_parameters[1:],
+            own_realizations,
         )
 
     ancestors_and_non_sens_parameters = [
@@ -93,13 +96,15 @@ def merge_restart_parameters(
             ensemble_name=ancestor.ensemble_name,
         )
         for param in ancestor_parameters:
-            merged_parameters.append(_filter_parameter_to_realizations(param, own_realizations, source_ensemble))
+            merged_parameters.append(filter_parameter_to_realizations(param, own_realizations, source_ensemble))
 
     return merged_parameters, warnings
 
 
-def _filter_parameter_to_realizations(
-    parameter: EnsembleParameter, realizations: set[int], source_ensemble: ParameterSourceEnsemble
+def filter_parameter_to_realizations(
+    parameter: EnsembleParameter,
+    realizations: set[int],
+    source_ensemble: ParameterSourceEnsemble | None = None,
 ) -> EnsembleParameter:
     kept_indices = [idx for idx, real in enumerate(parameter.realizations) if real in realizations]
     filtered_values = cast(list[float] | list[int] | list[str], [parameter.values[idx] for idx in kept_indices])
@@ -116,6 +121,7 @@ def _verify_sensitivity_parameters_aligned(
     own_parameters: list[EnsembleParameter],
     own_ensemble_label: str,
     ancestors_and_parameters: list[tuple[ResolvedEnsemble, list[EnsembleParameter]]],
+    own_realizations: set[int],
 ) -> None:
     own_sens_parameters = _get_sensitivity_parameters_by_name(own_parameters)
 
@@ -136,7 +142,9 @@ def _verify_sensitivity_parameters_aligned(
                 differing_count = sum(
                     1
                     for real, value in zip(own_param.realizations, own_param.values)
-                    if real in ancestor_values_by_real and ancestor_values_by_real[real] != value
+                    if real in own_realizations
+                    and real in ancestor_values_by_real
+                    and ancestor_values_by_real[real] != value
                 )
                 if differing_count > 0:
                     problems.append(f"{sens_name} differs on {differing_count} realization(s)")

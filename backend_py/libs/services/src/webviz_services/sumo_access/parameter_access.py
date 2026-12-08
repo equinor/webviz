@@ -104,35 +104,11 @@ class ParameterAccess:
 
         return ensemble_parameters
 
-    async def get_sensitivities_async(self) -> list[EnsembleSensitivity]:
-        """Retrieve the sensitivities of the ensemble, derived from its own parameters only.
-
-        Raises:
-            MultipleDataMatchesError: If multiple parameter tables are found
-            NoDataError: If no parameters are found
-            ServiceRequestError: If parameter aggregation fails
-            InvalidDataError: If data format is unexpected
-        """
-        parameters = await self.get_standard_result_parameters_async()
-        if parameters is None:
-            parameters = await self.get_legacy_parameters_async()
-        return create_ensemble_sensitivities(parameters)
-
-    async def detect_parameters_missing_from_standard_result_async(
-        self, standard_result_parameters: list[EnsembleParameter]
-    ) -> str | None:
-        """Detect parameters present on realization level but missing from the standard result.
-
-        With the legacy/old design matrix setup, parameters may be injected into the per-realization
-        ``parameters.txt``/``parameters.json`` during the workflow without ERT's knowledge. These do not
-        end up in the ERT-managed standard result, and would therefore silently disappear from Webviz.
+    async def get_sampled_realization_parameter_names_async(self) -> set[str] | None:
+        """Sample one realization's parameters.json and return its bare parameter names.
 
         To keep this check cheap we only sample a single realization rather than aggregating all of them.
-        This is a best-effort, non-fatal check: any failure simply results in no warning.
-
-        Returns:
-            A user-facing warning message if realization-level parameters are missing from the standard
-            result, otherwise None.
+        This is a best-effort, non-fatal check: any failure simply returns None.
         """
         try:
             realization_parameter_context = self._ensemble_context.filter(
@@ -148,28 +124,13 @@ class ParameterAccess:
             realization_parameter_obj = await realization_parameter_context.getitem_async(0)
             realization_parameter_dict = await realization_parameter_obj.parse_async()
 
-            standard_result_names = {param.name for param in standard_result_parameters}
-            realization_parameter_names = _flatten_realization_parameter_names(realization_parameter_dict)
-
-            missing_parameter_names = sorted(realization_parameter_names - standard_result_names)
+            return _flatten_realization_parameter_names(realization_parameter_dict)
         except Exception:  # pylint: disable=broad-exception-caught
             LOGGER.exception(
-                "Failed to compare realization-level parameters against standard result, skipping warning. "
+                "Failed to read sampled realization-level parameters, skipping missing-parameters warning. "
                 f"{self._case_uuid=}, {self._ensemble_name=}"
             )
             return None
-
-        if not missing_parameter_names:
-            return None
-
-        return (
-            f"{len(missing_parameter_names)} parameter(s) found on a sampled realization are missing from the "
-            "ERT-managed parameter set and will not appear in Webviz: "
-            f"{', '.join(missing_parameter_names)}. "
-            "This typically happens with the old design matrix setup, where parameters are injected into "
-            "parameters.txt/json during the workflow without ERT's knowledge. Move to ERT's native design "
-            f"matrix support to make all sensitivity parameters appear in Webviz: {ERT_DESIGN_MATRIX_DOCS_URL}"
-        )
 
     async def get_legacy_parameters_async(self) -> list[EnsembleParameter]:
         """Retrieve parameters for an ensemble using legacy result aggregation.
@@ -232,6 +193,31 @@ class ParameterAccess:
         )
 
         return ensemble_parameters
+
+
+def build_missing_standard_result_parameters_warning(
+    realization_parameter_names: set[str],
+    parameters: list[EnsembleParameter],
+) -> str | None:
+    """Build a warning if realization-level parameters are missing from the loaded parameter set.
+
+    With the legacy/old design matrix setup, parameters may be injected into the per-realization
+    ``parameters.txt``/``parameters.json`` during the workflow without ERT's knowledge. These do not
+    end up in the ERT-managed standard result, and would therefore silently disappear from Webviz.
+    """
+    loaded_names = {param.name for param in parameters}
+    missing_parameter_names = sorted(realization_parameter_names - loaded_names)
+    if not missing_parameter_names:
+        return None
+
+    return (
+        f"{len(missing_parameter_names)} parameter(s) found on a sampled realization are missing from the "
+        "ERT-managed parameter set and will not appear in Webviz: "
+        f"{', '.join(missing_parameter_names)}. "
+        "This typically happens with the old design matrix setup, where parameters are injected into "
+        "parameters.txt/json during the workflow without ERT's knowledge. Move to ERT's native design "
+        f"matrix support to make all sensitivity parameters appear in Webviz: {ERT_DESIGN_MATRIX_DOCS_URL}"
+    )
 
 
 def create_ensemble_sensitivities(

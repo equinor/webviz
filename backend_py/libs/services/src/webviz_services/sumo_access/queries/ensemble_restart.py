@@ -3,6 +3,8 @@ from typing import Any
 
 from sumo.wrapper import SumoClient
 
+from .._translate_sumo_exceptions import translate_sumo_exceptions
+
 # fmu.ensemble.restart_from is not indexed in Sumo, so it can only be read from a document's _source. The
 # class=ensemble pseudo-document does not carry it, hence a realization-level document is used. Interim until
 # Sumo exposes restart_from on the ensemble object.
@@ -40,18 +42,28 @@ async def _find_first_restart_doc_async(
     sumo_client: SumoClient, term_filters: list[dict[str, Any]]
 ) -> EnsembleRestartDoc | None:
     payload = {"size": 1, "_source": _RESTART_SOURCE_FIELDS, "query": _realization_docs_query(term_filters)}
-    response = await sumo_client.post_async("/search", json=payload)
+    with translate_sumo_exceptions(operation="Find ensemble restart metadata"):
+        response = await sumo_client.post_async("/search", json=payload)
     hits = response.json()["hits"]["hits"]
     if not hits:
         return None
 
-    fmu = hits[0]["_source"]["fmu"]
+    fmu = hits[0]["_source"].get("fmu", {})
+    case = fmu.get("case", {})
+    ensemble = fmu.get("ensemble", {})
+    case_uuid = case.get("uuid")
+    case_name = case.get("name")
+    ensemble_uuid = ensemble.get("uuid")
+    ensemble_name = ensemble.get("name")
+    if not (case_uuid and case_name and ensemble_uuid and ensemble_name):
+        return None
+
     return EnsembleRestartDoc(
-        case_uuid=fmu["case"]["uuid"],
-        case_name=fmu["case"]["name"],
-        ensemble_uuid=fmu["ensemble"]["uuid"],
-        ensemble_name=fmu["ensemble"]["name"],
-        restart_from=fmu["ensemble"].get("restart_from"),
+        case_uuid=case_uuid,
+        case_name=case_name,
+        ensemble_uuid=ensemble_uuid,
+        ensemble_name=ensemble_name,
+        restart_from=ensemble.get("restart_from"),
     )
 
 
@@ -92,7 +104,8 @@ async def get_restart_from_per_ensemble_async(sumo_client: SumoClient, case_uuid
             }
         },
     }
-    response = await sumo_client.post_async("/search", json=payload)
+    with translate_sumo_exceptions(operation="Get restart metadata per ensemble"):
+        response = await sumo_client.post_async("/search", json=payload)
     buckets = response.json()["aggregations"]["ensembles"]["buckets"]
 
     restart_from_by_name: dict[str, str | None] = {}

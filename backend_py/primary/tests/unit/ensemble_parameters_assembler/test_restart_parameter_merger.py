@@ -286,3 +286,28 @@ def test_merge_without_own_parameters_checks_sensitivities_against_nearest_ances
 
     with pytest.raises(InvalidDataError, match="between Case B/iter-3 and restart ensemble Case B/iter-2"):
         merge_restart_parameters([], [(PARENT, parent_params), (GRANDPARENT, grandparent_params)], CHILD_LABEL, {0, 1})
+
+
+def test_merge_without_own_parameters_checks_sensitivities_only_on_child_realizations() -> None:
+    parent_params = [
+        _param("SENSNAME", ["s1", "s1", "s2"], [0, 1, 2]),
+        _param("SENSCASE", ["c1", "c1", "c2"], [0, 1, 2]),
+        _param("B", [1.0, 2.0, 3.0], [0, 1, 2]),
+    ]
+    grandparent_params = [
+        _param("SENSNAME", ["s1", "s1", "other"], [0, 1, 2]),
+        _param("SENSCASE", ["c1", "c1", "other"], [0, 1, 2]),
+        _param("C", [4.0, 5.0, 6.0], [0, 1, 2]),
+    ]
+
+    merged, warnings = merge_restart_parameters(
+        [], [(PARENT, parent_params), (GRANDPARENT, grandparent_params)], CHILD_LABEL, {0, 1}
+    )
+
+    assert [(p.name, p.realizations) for p in merged] == [
+        ("SENSNAME", [0, 1]),
+        ("SENSCASE", [0, 1]),
+        ("B", [0, 1]),
+        ("C", [0, 1]),
+    ]
+    assert not warnings
