@@ -4,9 +4,10 @@ import { makeHistogramBins, makeHistogramTrace, type HistogramBins } from "@modu
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { computeStatistics } from "@modules/_shared/utils/math/statistics";
 
-import { DIMMED_OPACITY, getValuesOfHighlightedRealization, applyOpacityToColor } from "./highlightUtils";
+import { DIMMED_OPACITY, getValuesOfHighlightedRealization } from "./highlightUtils";
 
-const HIGHLIGHTED_BIN_OPACITY = 0.8;
+const HIGHLIGHTED_BIN_OPACITY = 1;
+const NON_HIGHLIGHTED_BIN_OPACITY = 0.7;
 
 type HistogramTrace = Partial<HistogramData> & { type: "histogram" };
 type ScatterTrace = Partial<ScatterData> & { type: "scatter" };
@@ -47,7 +48,7 @@ export function makePlotlyHistogramTraces({
     }
     const data: (HistogramTrace | BarTrace | ScatterTrace)[] = [];
 
-    const baseOpacity = showStatisticalMarkers ? 0.6 : 1;
+    const baseOpacity = showStatisticalMarkers ? 0.8 : 1;
     const highlightedValues = getValuesOfHighlightedRealization(values, realizations, highlightedRealization);
 
     let histogram: HistogramTrace | BarTrace;
@@ -238,10 +239,10 @@ function makeHistogramBarTraceWithHighlightedBins(options: {
             color,
             opacity: percentages.map((_, binIndex) => {
                 if (highlightedBins.size === 0) return baseOpacity;
-                return isHighlighted(binIndex) ? HIGHLIGHTED_BIN_OPACITY : HIGHLIGHTED_BIN_OPACITY * DIMMED_OPACITY;
+                return isHighlighted(binIndex) ? HIGHLIGHTED_BIN_OPACITY : NON_HIGHLIGHTED_BIN_OPACITY;
             }),
             line: {
-                color: percentages.map((_, binIndex) => (isHighlighted(binIndex) ? applyOpacityToColor(color, 0.8) : "black")),
+                color: "black",
                 width: percentages.map((_, binIndex) => (isHighlighted(binIndex) ? 3 : 1)),
             },
         },
