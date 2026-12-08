@@ -1,5 +1,5 @@
 import { formatRgb, parse } from "culori";
-import type { PlotData } from "plotly.js";
+import type { BarData, BoxData, HistogramData, ScatterData, ViolinData } from "plotly.js";
 
 /** Opacity of everything that is not the highlighted realization, while one is highlighted. */
 export const DIMMED_OPACITY = 0.6;
@@ -55,7 +55,7 @@ export function getIndicesOfHighlightedRealization(
  * Highlights the highlighted realization's points of a trace showing realization points, and keeps the others as is.
  */
 export function highlightPointsOfTrace(
-    trace: Partial<PlotData>,
+    trace: Partial<BarData | BoxData | HistogramData | ScatterData | ViolinData>,
     realizations: number[],
     highlightedRealization: number | null,
     color: string,
@@ -78,7 +78,7 @@ export function makeHighlightMarkerTrace(options: {
     realization: number;
     x: number[];
     y: (number | string)[];
-}): Partial<PlotData> {
+}): Partial<ScatterData> & { type: "scatter" } {
     const { title, color, realization, x, y } = options;
     return {
         x,

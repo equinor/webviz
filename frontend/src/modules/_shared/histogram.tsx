@@ -49,9 +49,9 @@ export function makeHistogramTrace({
     color: string;
     showPercentageInBar?: boolean;
     opacity?: number;
-}): Partial<PlotData> {
+}): Partial<HistogramData> & { type: "histogram" } {
     const bins = makeHistogramBins(xValues, numBins);
-    const trace: Partial<PlotData> = {
+    const trace: Partial<HistogramData> & { type: "histogram" } = {
         x: xValues,
         type: "histogram",
 

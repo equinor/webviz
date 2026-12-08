@@ -40,7 +40,7 @@ export function makePlotlyBoxPlotTraces(options: PlotlyBoxPlotTracesOptions): (B
     const data: (BoxTrace | MarkerTrace)[] = [];
     const highlightedValues = getValuesOfHighlightedRealization(values, realizations, highlightedRealization);
 
-    const boxTrace: Partial<PlotData> = {
+    const boxTrace: BoxTrace = {
         x: values,
         y: values.map(() => title),
         name: title,
