@@ -1,4 +1,4 @@
-import type { Dash, HistogramData, ScatterData } from "plotly.js";
+import type { BarData, Dash, HistogramData, ScatterData } from "plotly.js";
 
 import { makeHistogramBins, makeHistogramTrace, type HistogramBins } from "@modules/_shared/histogram";
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
@@ -10,6 +10,7 @@ const HIGHLIGHTED_BIN_OPACITY = 0.8;
 
 type HistogramTrace = Partial<HistogramData> & { type: "histogram" };
 type ScatterTrace = Partial<ScatterData> & { type: "scatter" };
+type BarTrace = Partial<BarData> & { type: "bar" };
 
 export type PlotlyHistogramTracesOptions = {
     title: string;
@@ -39,17 +40,17 @@ export function makePlotlyHistogramTraces({
     showPercentageInBar,
     highlightedRealization,
     sharedBins,
-}: PlotlyHistogramTracesOptions): (HistogramTrace | ScatterTrace)[] {
+}: PlotlyHistogramTracesOptions): (HistogramTrace | BarTrace | ScatterTrace)[] {
     const finiteValues = values.filter(Number.isFinite);
     if (finiteValues.length === 0) {
         return [];
     }
-    const data: (HistogramTrace | ScatterTrace)[] = [];
+    const data: (HistogramTrace | BarTrace | ScatterTrace)[] = [];
 
     const baseOpacity = showStatisticalMarkers ? 0.6 : 1;
     const highlightedValues = getValuesOfHighlightedRealization(values, realizations, highlightedRealization);
 
-    let histogram: Partial<PlotData>;
+    let histogram: HistogramTrace | BarTrace;
     // Mixing bar and histogram traces breaks stacking, so all entries are bars while a realization is highlighted
     if (highlightedRealization !== null) {
         histogram = makeHistogramBarTraceWithHighlightedBins({
@@ -204,7 +205,7 @@ function makeHistogramBarTraceWithHighlightedBins(options: {
     showPercentageInBar: boolean;
     highlightedRealization: number;
     sharedBins: HistogramBins;
-}): Partial<PlotData> {
+}): BarTrace {
     const { allValues, highlightedValues, title, color, baseOpacity, showPercentageInBar, sharedBins: bins } = options;
     const getBinIndex = (value: number) => (bins.size === 0 ? 0 : Math.floor((value - bins.start) / bins.size));
 
@@ -229,7 +230,7 @@ function makeHistogramBarTraceWithHighlightedBins(options: {
         return `<b>${title}</b><br>Range: ${range}<br>Percentage: ${percentage.toFixed(2)}%${highlightLine}<extra></extra>`;
     });
 
-    const trace: Partial<PlotData> = {
+    const trace: BarTrace = {
         x: percentages.map((_, binIndex) => bins.start + (binIndex + firstIndex + 0.5) * bins.size),
         y: percentages,
         type: "bar",

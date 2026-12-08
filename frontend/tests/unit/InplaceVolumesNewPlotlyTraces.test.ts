@@ -1,4 +1,4 @@
-import type { PlotData } from "plotly.js";
+import type { BarData, BoxData, HistogramData, ScatterData, ViolinData } from "plotly.js";
 import { describe, expect, test } from "vitest";
 
 import { BarSortBy, makePlotlyBarTraces } from "@modules/InplaceVolumesNew/view/utils/plotly/bar";
@@ -140,7 +140,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
     describe("highlighted realization", () => {
         const HIGHLIGHTED = REALIZATIONS[1];
         const common = { title: TITLE, values: VALUES, realizations: REALIZATIONS, color: "red" };
-        const findByName = (traces: Partial<PlotData>[], name: string) => traces.filter((trace) => trace.name === name);
+        const findByName = (traces: Partial<BarData | BoxData | HistogramData | ScatterData | ViolinData>[], name: string) => traces.filter((trace) => trace.name === name);
 
         test("box gets a marker at the value, and highlights the point only when points are shown", () => {
             const make = (showRealizationPoints: boolean) =>
@@ -172,7 +172,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                 });
 
             const withoutPoints = make(false);
-            const line = findByName(withoutPoints, `Realization ${HIGHLIGHTED}`)[0];
+            const line = findByName(withoutPoints, `Realization ${HIGHLIGHTED}`)[0] as Partial<ScatterData>;
             expect(line.mode).toBe("markers");
             expect(line.marker?.color).toBe("red");
             expect(line.x).toEqual([20]);
@@ -203,7 +203,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
             expect((bars.hovertemplate as string[])[0]).toContain(`Realization ${HIGHLIGHTED}`);
             expect((bars.hovertemplate as string[])[1]).not.toContain("Realization");
 
-            const rug = findByName(make(true), "Realizations")[0];
+            const rug = findByName(make(true), "Realizations")[0] as Partial<ScatterData>;
             expect((rug.marker!.size as number[])[1]).toBeGreaterThan((rug.marker!.size as number[])[0]);
         });
 

@@ -35,7 +35,7 @@ export function makePlotlyDensityTraces({
     const data: (Partial<ViolinData> | Partial<ScatterData>)[] = [];
     const highlightedValues = getValuesOfHighlightedRealization(values, realizations, highlightedRealization);
 
-    const violinTrace: Partial<PlotData> = {
+    const violinTrace: Partial<ViolinData> = {
         x: values,
         name: title,
         type: "violin",
