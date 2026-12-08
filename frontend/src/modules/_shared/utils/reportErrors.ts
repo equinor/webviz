@@ -62,7 +62,9 @@ function reportError(
 
     const apiErrorHelper = ApiErrorHelper.fromError(error);
     if (!apiErrorHelper) {
-        statusWriter.addError(error.message || "An unknown error occurred.", { key });
+        statusWriter.addError(error.message || "An unknown error occurred.", {
+            key: key === undefined ? undefined : `${makeErrorObjectKey(error)} ${key}`,
+        });
         return;
     }
 
@@ -86,6 +88,23 @@ function reportError(
 
 // Request configs are kept while their error is, so a large body (e.g. a polyline) is hashed once per failure
 const requestBodyHashes = new WeakMap<object, string>();
+
+// Observers of a query share its error object, and each failure creates a new one
+const errorObjectNumbers = new WeakMap<Error, number>();
+let nextErrorObjectNumber = 0;
+
+/**
+ * Tells failures of different queries apart when there is no request to identify them, e.g. a plain `Error` thrown
+ * by a query function.
+ */
+function makeErrorObjectKey(error: Error): string {
+    let errorObjectNumber = errorObjectNumbers.get(error);
+    if (errorObjectNumber === undefined) {
+        errorObjectNumber = nextErrorObjectNumber++;
+        errorObjectNumbers.set(error, errorObjectNumber);
+    }
+    return `error-${errorObjectNumber}`;
+}
 
 /**
  * Tells requests apart beyond their endpoint detail. The endpoint already contains the query string, so this only

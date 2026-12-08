@@ -56,7 +56,10 @@ function summarizeMissingVectors(items: readonly StackedStatusItem[]): string {
 export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsContext<Interfaces>): {
     handlePanelAnnotationsChange: (annotations: FieldAnnotations) => void;
 } {
-    const statusWriter = useStatusWriter(settingsContext, { groupKey: ["data"] });
+    // Request failures, which `withRequestLogging()` already logs
+    const requestsStatusWriter = useStatusWriter(settingsContext, { groupKey: ["requests"] });
+    // Statuses computed in this module
+    const statusWriter = useStatusWriter(settingsContext, { groupKey: ["data"], log: true });
     const annotationsStatusWriter = useStatusWriter(settingsContext, {
         groupKey: ["annotations"],
         resetOnRender: false,
@@ -67,7 +70,7 @@ export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsCon
     const selectedEnsembleIdents = useAtomValue(selectedEnsembleIdentsAtom).value ?? [];
     const selectedVectorNames = useAtomValue(selectedVectorNamesAtom);
 
-    reportQueryErrors(statusWriter, vectorListQueries);
+    reportQueryErrors(requestsStatusWriter, vectorListQueries);
 
     const handlePanelAnnotationsChange = React.useCallback(
         function handlePanelAnnotationsChange(annotations: FieldAnnotations) {

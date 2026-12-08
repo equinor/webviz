@@ -21,6 +21,14 @@ export type StatusWriterOptions = {
      * stay until `clear()` or `set()` is called, or the component unmounts.
      */
     resetOnRender?: boolean;
+    /**
+     * Logs each error and warning to the module's log when it appears, and again if it reappears after being absent.
+     * Action required is never logged. Defaults to `false`.
+     *
+     * Don't use it for statuses that are already logged, e.g. failures and back-end warnings of queries wrapped with
+     * `withRequestLogging()`. Report those with a separate writer instead.
+     */
+    log?: boolean;
 };
 
 export type AddStatusOptions = {
@@ -53,15 +61,18 @@ export interface StatusWriter {
  * Its statuses are removed when the component unmounts.
  */
 export function useStatusWriter(
-    context: Pick<ModuleSideContext<any>, "getStatusManager">,
+    context: Pick<ModuleSideContext<any>, "getStatusManager" | "getLogger">,
     options: StatusWriterOptions,
 ): StatusWriter {
     const statusManager = context.getStatusManager();
     const groupKey = options.groupKey;
     const resetOnRender = options.resetOnRender ?? true;
+    const logger = options.log ? context.getLogger() : null;
 
-    const [statusWriter] = React.useState(() => new ModuleInstanceStatusWriter(statusManager, groupKey, resetOnRender));
-    statusWriter.beginRender(groupKey, resetOnRender);
+    const [statusWriter] = React.useState(
+        () => new ModuleInstanceStatusWriter(statusManager, groupKey, resetOnRender, logger),
+    );
+    statusWriter.beginRender(groupKey, resetOnRender, logger);
 
     React.useEffect(function publishStatuses() {
         statusWriter.publish();

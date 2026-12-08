@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+
+import { ModuleInstanceStatusWriter } from "@framework/internal/ModuleInstanceStatusWriter";
+import type { ModuleStatusManager } from "@framework/ModuleInstanceStatus";
+import type { LogDetails, ModuleLogger } from "@framework/ModuleLogger";
+
+type LoggedEntry = { severity: "debug" | "info" | "warn" | "error"; message: string; details?: LogDetails };
+
+function makeLogger(): { logger: ModuleLogger; entries: LoggedEntry[] } {
+    const entries: LoggedEntry[] = [];
+    const logger: ModuleLogger = {
+        debug: (message, details) => entries.push({ severity: "debug", message, details }),
+        info: (message, details) => entries.push({ severity: "info", message, details }),
+        warn: (message, details) => entries.push({ severity: "warn", message, details }),
+        error: (message, details) => entries.push({ severity: "error", message, details }),
+    };
+    return { logger, entries };
+}
+
+const noopStatusManager: ModuleStatusManager = {
+    setGroup: () => {},
+    clearGroup: () => {},
+};
+
+function makeRenderingWriter(logger: ModuleLogger | null) {
+    const writer = new ModuleInstanceStatusWriter(noopStatusManager, ["data"], true, logger);
+
+    // Like `useStatusWriter`: reset on render, publish after it
+    return function render(write: (statusWriter: ModuleInstanceStatusWriter) => void) {
+        writer.beginRender(["data"], true, logger);
+        write(writer);
+        writer.publish();
+    };
+}
+
+describe("ModuleInstanceStatusWriter logging", () => {
+    it("logs errors and warnings once with their details, and never action required", () => {
+        const { logger, entries } = makeLogger();
+        const render = makeRenderingWriter(logger);
+        function writeStatuses(writer: ModuleInstanceStatusWriter) {
+            writer.addRetryableError("Service unavailable", undefined, { additionalInfo: { statusCode: 503 } });
+            writer.addError("Delta ensembles cannot be used with RAW resampling frequency");
+            writer.addWarning("Realization 3 is missing");
+            writer.flagActionRequired("No ensemble selected");
+        }
+
+        render(writeStatuses);
+        render(writeStatuses);
+
+        expect(entries).toEqual([
+            { severity: "error", message: "Service unavailable", details: { statusCode: 503 } },
+            {
+                severity: "error",
+                message: "Delta ensembles cannot be used with RAW resampling frequency",
+                details: undefined,
+            },
+            { severity: "warn", message: "Realization 3 is missing", details: undefined },
+        ]);
+    });
+
+    it("logs a status again after it was absent", () => {
+        const { logger, entries } = makeLogger();
+        const render = makeRenderingWriter(logger);
+        function writeWarning(writer: ModuleInstanceStatusWriter) {
+            writer.addWarning("Realization 3 is missing");
+        }
+        function writeNothing() {}
+
+        render(writeWarning);
+        render(writeNothing);
+        render(writeWarning);
+
+        expect(entries).toHaveLength(2);
+    });
+
+    it("logs nothing without a logger", () => {
+        const { entries } = makeLogger();
+        const render = makeRenderingWriter(null);
+
+        render(function writeError(writer) {
+            writer.addError("Failed");
+        });
+
+        expect(entries).toHaveLength(0);
+    });
+
+    it("logs each new status of a callback writer as it is added", () => {
+        const { logger, entries } = makeLogger();
+        const writer = new ModuleInstanceStatusWriter(noopStatusManager, ["callbacks"], false, logger);
+        writer.publish();
+
+        writer.addWarning("First");
+        writer.addWarning("Second");
+
+        expect(entries.map((entry) => entry.message)).toEqual(["First", "Second"]);
+    });
+});

@@ -2,32 +2,48 @@ import { isEqual } from "lodash-es";
 
 import type { ModuleStatusManager, Status, StatusGroupKey } from "@framework/ModuleInstanceStatus";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
+import type { ModuleLogger } from "@framework/ModuleLogger";
 import type { AddStatusOptions, StatusWriter } from "@framework/StatusWriter";
+
+import { makeStatusIdentity } from "./ModuleInstanceStatusManager";
 
 /**
  * Collects the statuses of one contributor and publishes them as its group in the status manager.
  *
  * With `resetOnRender`, `beginRender()` resets the statuses on every render, and `publish()` publishes them after
  * the render has been committed. Otherwise, every change is published right away.
+ *
+ * With a logger, each error and warning is logged when it is published and wasn't in the previous publish.
+ * Action required is never logged: it is a current state of the settings, not an event.
  */
 export class ModuleInstanceStatusWriter implements StatusWriter {
     private readonly _statusManager: ModuleStatusManager;
     private _groupKey: StatusGroupKey;
     private _resetOnRender: boolean;
+    private _logger: ModuleLogger | null;
     private _publishedGroupKey: StatusGroupKey | null = null;
     private _isMounted = false;
     private _statuses: Status[] = [];
     private _isLoading = false;
+    // Kept on unpublish, so a remount (e.g. by React's StrictMode) doesn't log the same statuses again
+    private _loggedIdentities: ReadonlySet<string> = new Set();
 
-    constructor(statusManager: ModuleStatusManager, groupKey: StatusGroupKey, resetOnRender: boolean) {
+    constructor(
+        statusManager: ModuleStatusManager,
+        groupKey: StatusGroupKey,
+        resetOnRender: boolean,
+        logger: ModuleLogger | null,
+    ) {
         this._statusManager = statusManager;
         this._groupKey = groupKey;
         this._resetOnRender = resetOnRender;
+        this._logger = logger;
     }
 
-    beginRender(groupKey: StatusGroupKey, resetOnRender: boolean): void {
+    beginRender(groupKey: StatusGroupKey, resetOnRender: boolean, logger: ModuleLogger | null): void {
         this._groupKey = groupKey;
         this._resetOnRender = resetOnRender;
+        this._logger = logger;
         if (resetOnRender) {
             this._statuses = [];
             this._isLoading = false;
@@ -76,6 +92,7 @@ export class ModuleInstanceStatusWriter implements StatusWriter {
 
         this._statusManager.setGroup(this._groupKey, this._statuses, this._isLoading);
         this._publishedGroupKey = this._groupKey;
+        this.logNewStatuses();
     }
 
     /**
@@ -92,6 +109,37 @@ export class ModuleInstanceStatusWriter implements StatusWriter {
     private add(status: Status): void {
         this._statuses.push(status);
         this.publishIfNotResetOnRender();
+    }
+
+    private logNewStatuses(): void {
+        const logger = this._logger;
+        if (!logger) {
+            this._loggedIdentities = new Set();
+            return;
+        }
+
+        const identities = new Set<string>();
+        for (const status of this._statuses) {
+            if (status.category === StatusCategory.ACTION_REQUIRED) {
+                continue;
+            }
+            const identity = makeStatusIdentity(status);
+            if (identities.has(identity)) {
+                continue;
+            }
+            identities.add(identity);
+            if (this._loggedIdentities.has(identity)) {
+                continue;
+            }
+
+            const details = status.additionalInfo ?? undefined;
+            if (status.category === StatusCategory.WARNING) {
+                logger.warn(status.message, details);
+            } else {
+                logger.error(status.message, details);
+            }
+        }
+        this._loggedIdentities = identities;
     }
 
     private publishIfNotResetOnRender(): void {
