@@ -12,7 +12,7 @@ import {
     makeDisplayedStatusEntries,
     makeStatusItems,
 } from "@framework/internal/statusEntryUtils";
-import type { ModuleInstance } from "@framework/ModuleInstance";
+import { ModuleInstanceTopic, useModuleInstanceTopicValue, type ModuleInstance } from "@framework/ModuleInstance";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import type { Workbench } from "@framework/Workbench";
 import { Button } from "@lib/components/Button";
@@ -91,6 +91,28 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
         flightTargetRef: props.statusIconRef,
     });
 
+    const moduleTitle = useModuleInstanceTopicValue(props.moduleInstance, ModuleInstanceTopic.TITLE);
+    const announcements = useStatusAnnouncements(moduleTitle, [
+        {
+            key: "requestFailures",
+            entries: requestFailureBanner.entries,
+            makeText: makeRequestFailureText,
+            isUrgent: true,
+        },
+        {
+            key: "dataErrors",
+            entries: dataErrorBanner.entries,
+            makeText: makeDataStatusText,
+            isUrgent: false,
+        },
+        {
+            key: "warnings",
+            entries: warningBanner.entries,
+            makeText: makeDataStatusText,
+            isUrgent: false,
+        },
+    ]);
+
     const hasVisibleBanners =
         actionRequired.length > 0 ||
         requestFailureBanner.entries.length > 0 ||
@@ -116,7 +138,8 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
     });
 
     if (!hasVisibleBanners) {
-        return null;
+        // The live regions stay mounted, so screen readers announce changes to them
+        return <StatusLiveRegions announcements={announcements} />;
     }
 
     function retryAll() {
@@ -164,59 +187,147 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
     }
 
     return (
-        <div
-            ref={containerRef}
-            className="z-overlay absolute top-0 max-h-full w-full overflow-y-auto select-none"
-            onPointerEnter={handlePointerEnter}
-            onPointerLeave={handlePointerLeave}
-            onFocus={handleFocus}
-            onBlur={handleBlur}
-        >
-            {actionRequired.length > 0 && (
-                <Banner category={StatusCategory.ACTION_REQUIRED} text={makeActionRequiredText(actionRequired.length)}>
-                    {!areSettingsVisible && (
-                        <Button size="small" variant="outlined" tone="danger" onClick={openSettings}>
-                            Open settings
-                        </Button>
-                    )}
-                </Banner>
-            )}
-            {requestFailureBanner.entries.length > 0 && (
-                <Banner
-                    category={StatusCategory.RETRYABLE_ERROR}
-                    text={makeRequestFailureText(requestFailureBanner.entries)}
-                    details={makeStatusDetailsText(requestFailureBanner.entries, statusManager)}
-                    transientBanner={requestFailureBanner}
-                >
-                    {retryableFailures.length === 1 && (
-                        <Button size="small" variant="outlined" tone="neutral" onClick={retrySingleFailure}>
-                            <Replay /> Retry
-                        </Button>
-                    )}
-                    {retryableFailures.length > 1 && (
-                        <Button size="small" variant="outlined" tone="neutral" onClick={retryAll}>
-                            <Replay /> Retry all
-                        </Button>
-                    )}
-                </Banner>
-            )}
-            {dataErrorBanner.entries.length > 0 && (
-                <Banner
-                    category={StatusCategory.DATA_ERROR}
-                    text={makeNewDataStatusSummary(dataErrorBanner.entries, statusManager)}
-                    details={makeStatusDetailsText(dataErrorBanner.entries, statusManager)}
-                    transientBanner={dataErrorBanner}
-                />
-            )}
-            {warningBanner.entries.length > 0 && (
-                <Banner
-                    category={StatusCategory.WARNING}
-                    text={makeNewDataStatusSummary(warningBanner.entries, statusManager)}
-                    details={makeStatusDetailsText(warningBanner.entries, statusManager)}
-                    transientBanner={warningBanner}
-                />
-            )}
-        </div>
+        <>
+            <StatusLiveRegions announcements={announcements} />
+            <div
+                ref={containerRef}
+                className="z-overlay absolute top-0 max-h-full w-full overflow-y-auto select-none"
+                onPointerEnter={handlePointerEnter}
+                onPointerLeave={handlePointerLeave}
+                onFocus={handleFocus}
+                onBlur={handleBlur}
+            >
+                {actionRequired.length > 0 && (
+                    <Banner
+                        category={StatusCategory.ACTION_REQUIRED}
+                        text={makeActionRequiredText(actionRequired.length)}
+                    >
+                        {!areSettingsVisible && (
+                            <Button size="small" variant="outlined" tone="danger" onClick={openSettings}>
+                                Open settings
+                            </Button>
+                        )}
+                    </Banner>
+                )}
+                {requestFailureBanner.entries.length > 0 && (
+                    <Banner
+                        category={StatusCategory.RETRYABLE_ERROR}
+                        text={makeRequestFailureText(requestFailureBanner.entries)}
+                        details={makeStatusDetailsText(requestFailureBanner.entries, statusManager)}
+                        transientBanner={requestFailureBanner}
+                    >
+                        {retryableFailures.length === 1 && (
+                            <Button size="small" variant="outlined" tone="neutral" onClick={retrySingleFailure}>
+                                <Replay /> Retry
+                            </Button>
+                        )}
+                        {retryableFailures.length > 1 && (
+                            <Button size="small" variant="outlined" tone="neutral" onClick={retryAll}>
+                                <Replay /> Retry all
+                            </Button>
+                        )}
+                    </Banner>
+                )}
+                {dataErrorBanner.entries.length > 0 && (
+                    <Banner
+                        category={StatusCategory.DATA_ERROR}
+                        text={makeNewDataStatusSummary(dataErrorBanner.entries, statusManager)}
+                        details={makeStatusDetailsText(dataErrorBanner.entries, statusManager)}
+                        transientBanner={dataErrorBanner}
+                    />
+                )}
+                {warningBanner.entries.length > 0 && (
+                    <Banner
+                        category={StatusCategory.WARNING}
+                        text={makeNewDataStatusSummary(warningBanner.entries, statusManager)}
+                        details={makeStatusDetailsText(warningBanner.entries, statusManager)}
+                        transientBanner={warningBanner}
+                    />
+                )}
+            </div>
+        </>
+    );
+}
+
+type AnnouncementSource = {
+    /** Identifies the banner */
+    key: string;
+    entries: readonly StatusEntry[];
+    makeText: (entries: readonly StatusEntry[]) => string;
+    /** Interrupts the screen reader instead of waiting until it is idle */
+    isUrgent: boolean;
+};
+
+type Announcement = { id: number; text: string };
+
+type StatusAnnouncements = { polite: Announcement | null; urgent: Announcement | null };
+
+/**
+ * Announces banners to screen readers when they show statuses they didn't show before, prefixed with the module
+ * title. The fading banners disappear after a few seconds, so this goes through live regions that stay mounted.
+ */
+function useStatusAnnouncements(moduleTitle: string, sources: readonly AnnouncementSource[]): StatusAnnouncements {
+    const [announcements, setAnnouncements] = React.useState<StatusAnnouncements>({ polite: null, urgent: null });
+    const announcedIdentitiesRef = React.useRef(new Map<string, ReadonlySet<string>>());
+    const nextIdRef = React.useRef(0);
+
+    // `sources` is new on every render. Comparing identities keeps a status from being announced twice
+    React.useEffect(
+        function announceNewStatuses() {
+            const politeTexts: string[] = [];
+            const urgentTexts: string[] = [];
+            for (const source of sources) {
+                const announcedIdentities = announcedIdentitiesRef.current.get(source.key) ?? new Set();
+                const hasNewEntries = source.entries.some((entry) => !announcedIdentities.has(entry.identity));
+                announcedIdentitiesRef.current.set(source.key, new Set(source.entries.map((entry) => entry.identity)));
+                if (hasNewEntries) {
+                    (source.isUrgent ? urgentTexts : politeTexts).push(source.makeText(source.entries));
+                }
+            }
+            if (politeTexts.length === 0 && urgentTexts.length === 0) {
+                return;
+            }
+
+            const politeAnnouncement =
+                politeTexts.length > 0
+                    ? { id: nextIdRef.current++, text: `${moduleTitle}: ${politeTexts.join(". ")}` }
+                    : null;
+            const urgentAnnouncement =
+                urgentTexts.length > 0
+                    ? { id: nextIdRef.current++, text: `${moduleTitle}: ${urgentTexts.join(". ")}` }
+                    : null;
+            // Responds to banners showing new statuses, which are external state
+            // eslint-disable-next-line @eslint-react/set-state-in-effect
+            setAnnouncements(function addAnnouncements(previous) {
+                return {
+                    polite: politeAnnouncement ?? previous.polite,
+                    urgent: urgentAnnouncement ?? previous.urgent,
+                };
+            });
+        },
+        [moduleTitle, sources],
+    );
+
+    return announcements;
+}
+
+type StatusLiveRegionsProps = {
+    announcements: StatusAnnouncements;
+};
+
+// Each announcement gets a new element (keyed by id), so repeating the same text is announced again
+function StatusLiveRegions(props: StatusLiveRegionsProps): React.ReactNode {
+    const { polite, urgent } = props.announcements;
+
+    return (
+        <>
+            <div role="status" aria-live="polite" className="sr-only">
+                {polite && <span key={polite.id}>{polite.text}</span>}
+            </div>
+            <div role="alert" aria-live="assertive" className="sr-only">
+                {urgent && <span key={urgent.id}>{urgent.text}</span>}
+            </div>
+        </>
     );
 }
 
