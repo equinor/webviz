@@ -198,8 +198,8 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
             // The bin size is marginally above 10, so 10 and 20 share the first bin
             const bars = withoutPoints.find((trace) => trace.type === "bar")!;
             expect((bars.y as number[])[0]).toBeCloseTo((2 / 3) * 100, 5);
-            expect((bars.marker!.opacity as number[])[0]).toBe(0.8);
-            expect((bars.marker!.opacity as number[])[1]).toBeLessThan(0.8);
+            expect((bars.marker!.opacity as number[])[0]).toBe(1);
+            expect((bars.marker!.opacity as number[])[1]).toBe(0.8);
             expect((bars.hovertemplate as string[])[0]).toContain(`Realization ${HIGHLIGHTED}`);
             expect((bars.hovertemplate as string[])[1]).not.toContain("Realization");
 
