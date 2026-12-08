@@ -3,10 +3,13 @@ import type { AxiosError } from "axios";
 import type { Getter } from "jotai";
 
 import {
+    getQueryResultWarnings,
+    getRelpermRealizationData,
     getRelpermRealizationDataOptions,
+    withWarnings,
     type getRelpermRealizationDataQueryKey,
-    type HTTPValidationError_api,
     type RelpermRealizationDataResponse_api,
+    type ResultWithWarnings,
 } from "@api";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { atomWithQueries } from "@framework/utils/atomUtils";
@@ -26,7 +29,7 @@ import {
     validRealizationNumbersAtom,
 } from "./baseAtoms";
 
-type RelPermApiError = AxiosError<HTTPValidationError_api>;
+type RelPermApiError = AxiosError;
 type RelPermRealizationDataQueryKey = ReturnType<typeof getRelpermRealizationDataQueryKey>;
 type RelPermRealizationDataQueryContext = {
     ensembleIdent: RegularEnsembleIdent;
@@ -35,9 +38,9 @@ type RelPermRealizationDataQueryContext = {
 };
 
 export const relPermRealizationDataQueriesAtom = atomWithQueries<
-    RelpermRealizationDataResponse_api,
+    ResultWithWarnings<RelpermRealizationDataResponse_api>,
     RelPermApiError,
-    RelpermRealizationDataResponse_api,
+    ResultWithWarnings<RelpermRealizationDataResponse_api>,
     RelPermRealizationDataQueryKey,
     RelPermDataAccessorStatus
 >(makeRelPermRealizationDataQueryOptions);
@@ -75,18 +78,21 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
             tableDefinitionIsLoaded,
         }) {
             const realizationsEncodedAsUintListStr = encodeAsUintListStr(filteredRealizations);
-            const options = getRelpermRealizationDataOptions({
-                query: {
-                    case_uuid: ensembleIdent.getCaseUuid(),
-                    ensemble_name: ensembleIdent.getEnsembleName(),
-                    table_name: selectedTableName ?? "",
-                    saturation_axis_name: selectedSaturationAxisName ?? "",
-                    curve_names: selectedCurveNames,
-                    satnums: selectedSatnums,
-                    realizations_encoded_as_uint_list_str: realizationsEncodedAsUintListStr,
-                    ...makeCacheBustingQueryParam(ensembleIdent),
-                },
-            });
+            const options = withWarnings(
+                getRelpermRealizationDataOptions({
+                    query: {
+                        case_uuid: ensembleIdent.getCaseUuid(),
+                        ensemble_name: ensembleIdent.getEnsembleName(),
+                        table_name: selectedTableName ?? "",
+                        saturation_axis_name: selectedSaturationAxisName ?? "",
+                        curve_names: selectedCurveNames,
+                        satnums: selectedSatnums,
+                        realizations_encoded_as_uint_list_str: realizationsEncodedAsUintListStr,
+                        ...makeCacheBustingQueryParam(ensembleIdent),
+                    },
+                }),
+                getRelpermRealizationData,
+            );
 
             return function getRelPermRealizationDataQueryOptions() {
                 return {
@@ -104,7 +110,7 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
             };
         }),
         combine: function combineRelPermRealizationDataQueryResults(
-            results: UseQueryResult<RelpermRealizationDataResponse_api, RelPermApiError>[],
+            results: UseQueryResult<ResultWithWarnings<RelpermRealizationDataResponse_api>, RelPermApiError>[],
         ): RelPermDataAccessorStatus {
             // A disabled query keeps its cached data and error, which may not match the current selections
             // (e.g. relative-permeability curves after switching to capillary pressure)
@@ -114,13 +120,14 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
                     isFetching: false,
                     isError: false,
                     errors: [],
+                    warnings: [],
                 };
             }
 
             const ensembleData: RelPermEnsembleRealizationData[] = [];
 
             results.forEach(function collectEnsembleData(result, index) {
-                const data = result.data;
+                const data = result.data?.value;
                 if (!data) {
                     return;
                 }
@@ -142,6 +149,7 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
                     .filter(function isNonNullError(error) {
                         return error !== null;
                     }) as Error[],
+                warnings: results.flatMap(getQueryResultWarnings),
             };
         },
     };

@@ -8,8 +8,6 @@ import {
     type getRelpermTableNamesQueryKey,
     type HTTPValidationError_api,
     type RelpermTableDefinition_api,
-    withWarnings,
-    type ResultWithWarnings,
 } from "@api";
 import { atomWithQueries } from "@framework/utils/atomUtils";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";

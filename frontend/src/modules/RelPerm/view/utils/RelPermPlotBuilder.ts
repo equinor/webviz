@@ -106,8 +106,8 @@ export class RelPermPlotBuilder {
             ? highlightedRealization
             : null;
 
-        const regularTraces: Partial<PlotData>[] = [];
-        const highlightedTraces: Partial<PlotData>[] = [];
+        const regularTraces: Partial<ScatterData>[] = [];
+        const highlightedTraces: Partial<ScatterData>[] = [];
 
         for (const entry of entries) {
             const isHighlighted =
@@ -123,7 +123,7 @@ export class RelPermPlotBuilder {
             const axisReferences = makeAxisReferences(subplotIndexMap.get(this.makeSubplotValue(entry, groupBy)) ?? 0);
             const showLegend = shouldShowLegend(colorByValue, shownLegendColorByValues);
 
-            const trace: Partial<PlotData> = {
+            const trace: Partial<ScatterData> = {
                 x: entry.saturationValues,
                 y: entry.curveValues,
                 xaxis: axisReferences.xaxis,
