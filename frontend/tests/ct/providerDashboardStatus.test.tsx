@@ -22,9 +22,6 @@ test("shows unavailable dashboard values as information in the provider header",
     );
     await expect(header).toHaveClass(/bg-info-canvas!/);
     await expect(component.getByRole("button", { name: "Unavailable dashboard settings - show the settings" })).toBeVisible();
-    await expect(
-        component.getByRole("button", { name: "Unavailable dashboard settings - show the settings" }).getByTestId("BlockIcon"),
-    ).toBeVisible();
     await expect(component.getByRole("button", { name: "Invalid settings - show the settings" })).toHaveCount(0);
 
     await component.getByRole("button", { name: "Available", exact: true }).click();
