@@ -42,8 +42,9 @@ export class ScatterPlotParameterResponseFigure {
         column: number,
         cellIndex: number,
         traceTitle: string,
+        highlightedRealization: number | null = null,
     ) {
-        const scatterTrace = createPlotlyParameterResponseScatterTrace(data);
+        const scatterTrace = createPlotlyParameterResponseScatterTrace(data, highlightedRealization);
 
         this._figure.addTrace(scatterTrace, row, column);
 
@@ -80,7 +81,13 @@ export type scatterPlotParameterResponseData = {
     color: string;
 };
 
-function createPlotlyParameterResponseScatterTrace(data: scatterPlotParameterResponseData): Partial<ScatterData> {
+const DIMMED_MARKER_OPACITY = 0.4;
+const HIGHLIGHTED_MARKER_SIZE = 14;
+
+function createPlotlyParameterResponseScatterTrace(
+    data: scatterPlotParameterResponseData,
+    highlightedRealization: number | null,
+): Partial<ScatterData> {
     const markerColor = `${data.color}80`;
     const lineColor = `${data.color}FF`;
 
@@ -108,6 +115,15 @@ function createPlotlyParameterResponseScatterTrace(data: scatterPlotParameterRes
         },
         text: realizationValues.map((realization) => realization.toString()),
     };
+
+    const highlightedIndex = highlightedRealization === null ? -1 : realizationValues.indexOf(highlightedRealization);
+    if (highlightedIndex >= 0) {
+        Object.assign(scatterTrace, {
+            selectedpoints: [highlightedIndex],
+            selected: { marker: { color: lineColor, size: HIGHLIGHTED_MARKER_SIZE, opacity: 1 } },
+            unselected: { marker: { opacity: DIMMED_MARKER_OPACITY } },
+        });
+    }
     return scatterTrace;
 }
 function createPlotlyTrendLineTrace(xValues: number[], yValues: number[]): Partial<ScatterData> {
