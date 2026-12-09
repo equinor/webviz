@@ -34,14 +34,31 @@ function makeRenderingWriter(logger: ModuleLogger | null) {
 }
 
 describe("ModuleInstanceStatusWriter logging", () => {
+    it("logs only opted-in statuses once while they remain present", () => {
+        const { logger, entries } = makeLogger();
+        const render = makeRenderingWriter(logger);
+        function writeStatuses(writer: ModuleInstanceStatusWriter) {
+            writer.addWarning("Request warning");
+            writer.addWarning("Missing vector", { log: true });
+        }
+
+        render(writeStatuses);
+        render(writeStatuses);
+        expect(entries.map((entry) => entry.message)).toEqual(["Missing vector"]);
+
+        render(() => {});
+        render(writeStatuses);
+        expect(entries.map((entry) => entry.message)).toEqual(["Missing vector", "Missing vector"]);
+    });
+
     it("logs errors and warnings once with their details, and never action required", () => {
         const { logger, entries } = makeLogger();
         const render = makeRenderingWriter(logger);
         function writeStatuses(writer: ModuleInstanceStatusWriter) {
-            writer.addRetryableError("Service unavailable", undefined, { additionalInfo: { statusCode: 503 } });
-            writer.addError("Delta ensembles cannot be used with RAW resampling frequency");
-            writer.addWarning("Realization 3 is missing");
-            writer.flagActionRequired("No ensemble selected");
+            writer.addRetryableError("Service unavailable", undefined, { additionalInfo: { statusCode: 503 }, log: true });
+            writer.addError("Delta ensembles cannot be used with RAW resampling frequency", { log: true });
+            writer.addWarning("Realization 3 is missing", { log: true });
+            writer.flagActionRequired("No ensemble selected", { log: true });
         }
 
         render(writeStatuses);
@@ -62,7 +79,7 @@ describe("ModuleInstanceStatusWriter logging", () => {
         const { logger, entries } = makeLogger();
         const render = makeRenderingWriter(logger);
         function writeWarning(writer: ModuleInstanceStatusWriter) {
-            writer.addWarning("Realization 3 is missing");
+            writer.addWarning("Realization 3 is missing", { log: true });
         }
         function writeNothing() {}
 
@@ -78,7 +95,7 @@ describe("ModuleInstanceStatusWriter logging", () => {
         const render = makeRenderingWriter(null);
 
         render(function writeError(writer) {
-            writer.addError("Failed");
+            writer.addError("Failed", { log: true });
         });
 
         expect(entries).toHaveLength(0);
@@ -89,8 +106,8 @@ describe("ModuleInstanceStatusWriter logging", () => {
         const writer = new ModuleInstanceStatusWriter(noopStatusManager, ["callbacks"], false, logger);
         writer.publish();
 
-        writer.addWarning("First");
-        writer.addWarning("Second");
+        writer.addWarning("First", { log: true });
+        writer.addWarning("Second", { log: true });
 
         expect(entries.map((entry) => entry.message)).toEqual(["First", "Second"]);
     });

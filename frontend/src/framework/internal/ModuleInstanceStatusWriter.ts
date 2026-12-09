@@ -1,9 +1,9 @@
 import { isEqual } from "lodash-es";
 
-import type { ModuleStatusManager, Status, StatusGroupKey } from "@framework/ModuleInstanceStatus";
+import type { ModuleStatusManager, StatusGroupKey } from "@framework/ModuleInstanceStatus";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import type { ModuleLogger } from "@framework/ModuleLogger";
-import type { AddStatusOptions, StatusWriter } from "@framework/StatusWriter";
+import type { AddStatusOptions, StatusToWrite, StatusWriter } from "@framework/StatusWriter";
 
 import { makeStatusIdentity } from "./ModuleInstanceStatusManager";
 
@@ -13,7 +13,7 @@ import { makeStatusIdentity } from "./ModuleInstanceStatusManager";
  * With `resetOnRender`, `beginRender()` resets the statuses on every render, and `publish()` publishes them after
  * the render has been committed. Otherwise, every change is published right away.
  *
- * With a logger, each error and warning is logged when it is published and wasn't in the previous publish.
+ * Opted-in errors and warnings are logged when published and absent from the previous publish.
  * Action required is never logged: it is a current state of the settings, not an event.
  */
 export class ModuleInstanceStatusWriter implements StatusWriter {
@@ -23,7 +23,7 @@ export class ModuleInstanceStatusWriter implements StatusWriter {
     private _logger: ModuleLogger | null;
     private _publishedGroupKey: StatusGroupKey | null = null;
     private _isMounted = false;
-    private _statuses: Status[] = [];
+    private _statuses: StatusToWrite[] = [];
     private _isLoading = false;
     // Kept on unpublish, so a remount (e.g. by React's StrictMode) doesn't log the same statuses again
     private _loggedIdentities: ReadonlySet<string> = new Set();
@@ -66,7 +66,7 @@ export class ModuleInstanceStatusWriter implements StatusWriter {
         this.add({ category: StatusCategory.RETRYABLE_ERROR, message, retry, ...options });
     }
 
-    set(statuses: readonly Status[]): void {
+    set(statuses: readonly StatusToWrite[]): void {
         this._statuses = [...statuses];
         this.publishIfNotResetOnRender();
     }
@@ -106,7 +106,7 @@ export class ModuleInstanceStatusWriter implements StatusWriter {
         }
     }
 
-    private add(status: Status): void {
+    private add(status: StatusToWrite): void {
         this._statuses.push(status);
         this.publishIfNotResetOnRender();
     }
@@ -120,7 +120,7 @@ export class ModuleInstanceStatusWriter implements StatusWriter {
 
         const identities = new Set<string>();
         for (const status of this._statuses) {
-            if (status.category === StatusCategory.ACTION_REQUIRED) {
+            if (!status.log || status.category === StatusCategory.ACTION_REQUIRED) {
                 continue;
             }
             const identity = makeStatusIdentity(status);

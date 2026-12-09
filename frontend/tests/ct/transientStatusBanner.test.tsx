@@ -12,6 +12,25 @@ test("defers statuses arriving while hidden", async ({ mount }) => {
     await expect(component.getByTestId("banner")).toHaveText("Warning");
 });
 
+test("reannounces a dismissed status that resolves and returns while hidden", async ({ mount }) => {
+    const component = await mount(<TransientStatusBannerHarness visible messages={[]} />);
+
+    await component.update(<TransientStatusBannerHarness visible messages={["Warning"]} />);
+    const countdown = component.getByTestId("countdown");
+    await expect.poll(() => countdown.evaluate((element) => element.getAnimations().length)).toBe(1);
+    await countdown.evaluate((element) => element.getAnimations()[0].finish());
+    await expect(component.getByTestId("banner")).toHaveCount(0);
+
+    await component.update(<TransientStatusBannerHarness visible={false} messages={["Warning"]} />);
+    await component.update(<TransientStatusBannerHarness visible messages={["Warning"]} />);
+    await expect(component.getByTestId("banner")).toHaveCount(0);
+
+    await component.update(<TransientStatusBannerHarness visible={false} messages={[]} />);
+    await component.update(<TransientStatusBannerHarness visible={false} messages={["Warning"]} />);
+    await component.update(<TransientStatusBannerHarness visible messages={["Warning"]} />);
+    await expect(component.getByTestId("banner")).toHaveText("Warning");
+});
+
 test("pauses an existing countdown while hidden and resumes it on return", async ({ mount, page }) => {
     const component = await mount(<TransientStatusBannerHarness visible messages={[]} />);
     await page.evaluate(() => {

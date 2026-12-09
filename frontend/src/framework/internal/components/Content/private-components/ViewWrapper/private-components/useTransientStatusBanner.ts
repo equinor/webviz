@@ -179,6 +179,10 @@ export function useTransientStatusBanner(options: TransientStatusBannerOptions):
             }
 
             if (!isVisible) {
+                const activeIdentities = new Set(activeEntries.map((entry) => entry.identity));
+                previousIdentitiesRef.current = new Set(
+                    Array.from(previousIdentitiesRef.current).filter((identity) => activeIdentities.has(identity)),
+                );
                 return;
             }
 

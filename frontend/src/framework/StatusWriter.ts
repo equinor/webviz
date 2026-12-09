@@ -21,14 +21,6 @@ export type StatusWriterOptions = {
      * stay until `clear()` or `set()` is called, or the component unmounts.
      */
     resetOnRender?: boolean;
-    /**
-     * Logs each error and warning to the module's log when it appears, and again if it reappears after being absent.
-     * Action required is never logged. Defaults to `false`.
-     *
-     * Don't use it for statuses that are already logged, e.g. failures and back-end warnings of queries wrapped with
-     * `withRequestLogging()`. Report those with a separate writer instead.
-     */
-    log?: boolean;
 };
 
 export type AddStatusOptions = {
@@ -37,7 +29,11 @@ export type AddStatusOptions = {
     additionalInfo?: StatusAdditionalInfo;
     /** Stacks the status with others of the same type in the status overview, see `Status.stack` */
     stack?: StatusStack;
+    /** Log this error or warning when it appears. Defaults to false. */
+    log?: boolean;
 };
+
+export type StatusToWrite = Status & { log?: boolean };
 
 /**
  * Reports the status of what a module shows. Get one with `useStatusWriter()`.
@@ -49,7 +45,7 @@ export interface StatusWriter {
     /** Without `retry`, the error has no retry action */
     addRetryableError(message: string, retry?: () => void, options?: AddStatusOptions): void;
     /** Replaces all statuses of this writer */
-    set(statuses: readonly Status[]): void;
+    set(statuses: readonly StatusToWrite[]): void;
     clear(): void;
     /** The module instance is loading while any of its writers is loading */
     setLoading(isLoading: boolean): void;
@@ -67,7 +63,7 @@ export function useStatusWriter(
     const statusManager = context.getStatusManager();
     const groupKey = options.groupKey;
     const resetOnRender = options.resetOnRender ?? true;
-    const logger = options.log ? context.getLogger() : null;
+    const logger = context.getLogger();
 
     const [statusWriter] = React.useState(
         () => new ModuleInstanceStatusWriter(statusManager, groupKey, resetOnRender, logger),

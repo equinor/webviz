@@ -31,10 +31,7 @@ export function useMakeViewStatusWriterMessages(
     parameterDisplayName: string | null,
     ensemblesWithoutParameter: (RegularEnsemble | DeltaEnsemble)[],
 ) {
-    // Request failures and back-end warnings, which `withRequestLogging()` already logs
-    const requestsStatusWriter = useStatusWriter(viewContext, { groupKey: ["requests"] });
-    // Statuses computed in this module
-    const statusWriter = useStatusWriter(viewContext, { groupKey: ["data"], log: true });
+    const statusWriter = useStatusWriter(viewContext, { groupKey: ["data"] });
     const ensembleSet = useAtomValue(EnsembleSetAtom);
     const resampleFrequency = useAtomValue(resampleFrequencyAtom);
     const vectorSpecifications = useAtomValue(vectorSpecificationsAtom);
@@ -47,13 +44,13 @@ export function useMakeViewStatusWriterMessages(
     const vectorDataWarnings = [...useAtomValue(vectorDataWarningsAtom), ...useAtomValue(vectorStatisticsWarningsAtom)];
     const isQueryFetching = useAtomValue(queryIsFetchingAtom);
 
-    requestsStatusWriter.setLoading(isQueryFetching);
+    statusWriter.setLoading(isQueryFetching);
 
     // Query errors
-    reportQueryErrors(requestsStatusWriter, vectorRealizationsQueries);
-    reportQueryErrors(requestsStatusWriter, vectorStatisticsQueries);
-    reportQueryErrors(requestsStatusWriter, vectorHistoricalQueries.queryResults);
-    reportQueryErrors(requestsStatusWriter, vectorObservationsQueries.queryResults);
+    reportQueryErrors(statusWriter, vectorRealizationsQueries);
+    reportQueryErrors(statusWriter, vectorStatisticsQueries);
+    reportQueryErrors(statusWriter, vectorHistoricalQueries.queryResults);
+    reportQueryErrors(statusWriter, vectorObservationsQueries.queryResults);
 
     // Warnings reported by the back-end alongside the realization data
     // Realization and statistics queries can report the same warning, so de-duplicate the messages
@@ -64,7 +61,7 @@ export function useMakeViewStatusWriterMessages(
             vectorSpecification.ensembleIdent.toString();
         warningMessages.add(`${vectorSpecification.vectorName} for \`${ensembleName}\`: ${warning}`);
     }
-    warningMessages.forEach((message) => requestsStatusWriter.addWarning(message));
+    warningMessages.forEach((message) => statusWriter.addWarning(message));
 
     // Warning for vectors without historical data (not query error, but history vector does not exist)
     if (showHistorical) {
@@ -75,6 +72,7 @@ export function useMakeViewStatusWriterMessages(
                     vectorSpec.ensembleIdent.toString();
                 statusWriter.addWarning(
                     `Vector ${vectorSpec.vectorName} for \`${ensembleName}\` has no historical data.`,
+                    { log: true },
                 );
             }
         }
@@ -87,7 +85,7 @@ export function useMakeViewStatusWriterMessages(
             if (observationData.hasSummaryObservations === false) {
                 const ensembleName =
                     ensembleSet.findEnsemble(ensembleIdent)?.getDisplayName() ?? ensembleIdent.toString();
-                statusWriter.addWarning(`\`${ensembleName}\` has no observations.`);
+                statusWriter.addWarning(`\`${ensembleName}\` has no observations.`, { log: true });
             }
         }
     }
@@ -97,6 +95,7 @@ export function useMakeViewStatusWriterMessages(
         for (const ensemble of ensemblesWithoutParameter) {
             statusWriter.addWarning(
                 `Ensemble ${ensemble.getDisplayName()} does not have parameter ${parameterDisplayName}.`,
+                { log: true },
             );
         }
     }
@@ -117,6 +116,7 @@ export function useMakeViewStatusWriterMessages(
                 vectorSpec.ensembleIdent.toString();
             statusWriter.addError(
                 `Delta ensembles cannot be used with RAW resampling frequency: Ensemble \`${ensembleName}\`.`,
+                { log: true },
             );
         }
     }
