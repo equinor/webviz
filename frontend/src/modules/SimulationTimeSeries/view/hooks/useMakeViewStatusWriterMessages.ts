@@ -3,12 +3,14 @@ import { useAtomValue } from "jotai";
 import type { DeltaEnsemble } from "@framework/DeltaEnsemble";
 import { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
 import { EnsembleSetAtom } from "@framework/GlobalAtoms";
+import type { ViewContext } from "@framework/ModuleContext";
 import type { RegularEnsemble } from "@framework/RegularEnsemble";
 import { useStatusWriter } from "@framework/StatusWriter";
 import { isEnsembleIdentOfType } from "@framework/utils/ensembleIdentUtils";
 import { useLogQueries } from "@modules/_shared/hooks/useLogQueries";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
+import type { Interfaces } from "../../interfaces";
 import {
     resampleFrequencyAtom,
     showHistoricalAtom,
@@ -26,10 +28,11 @@ import {
 } from "../atoms/queryAtoms";
 
 export function useMakeViewStatusWriterMessages(
+    viewContext: ViewContext<Interfaces>,
     parameterDisplayName: string | null,
     ensemblesWithoutParameter: (RegularEnsemble | DeltaEnsemble)[],
 ) {
-    const statusWriter = useStatusWriter({ groupKey: ["view", "data"] });
+    const statusWriter = useStatusWriter(viewContext, { groupKey: ["data"] });
     const ensembleSet = useAtomValue(EnsembleSetAtom);
     const resampleFrequency = useAtomValue(resampleFrequencyAtom);
     const vectorSpecifications = useAtomValue(vectorSpecificationsAtom);
@@ -61,10 +64,10 @@ export function useMakeViewStatusWriterMessages(
             vectorSpecification.ensembleIdent.toString();
         return `${vectorSpecification.vectorName} for ${ensembleName}`;
     }
-    useLogQueries(vectorRealizationsQueries, function makeRealizationsLabel(index) {
+    useLogQueries(viewContext, vectorRealizationsQueries, function makeRealizationsLabel(index) {
         return `realization data of ${makeVectorSpecificationLabel(index)}`;
     });
-    useLogQueries(vectorStatisticsQueries, function makeStatisticsLabel(index) {
+    useLogQueries(viewContext, vectorStatisticsQueries, function makeStatisticsLabel(index) {
         return `statistics of ${makeVectorSpecificationLabel(index)}`;
     });
 

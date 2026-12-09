@@ -1,15 +1,15 @@
 import React from "react";
 
-import { useModuleInstanceReactContext } from "./internal/ModuleInstanceReactContext";
 import { ModuleInstanceStatusWriter } from "./internal/ModuleInstanceStatusWriter";
-import type { SettingsContext, ViewContext } from "./ModuleContext";
+import type { ModuleSideContext, SettingsContext, ViewContext } from "./ModuleContext";
 import type { Status, StatusAdditionalInfo, StatusGroupKey, StatusStack } from "./ModuleInstanceStatus";
 import type { ModuleInstanceStatusController, StatusMessage } from "./ModuleInstanceStatusController";
 import { Origin, StatusMessageType, StatusSource } from "./ModuleInstanceStatusController";
 
 export type StatusWriterOptions = {
     /**
-     * Stable across dashboard reloads and unique within the module instance.
+     * Stable across dashboard reloads and unique within the module's view or settings.
+     * The side is added by the context, so view and settings can use the same keys.
      * Writers sharing a group key replace each other's statuses.
      */
     groupKey: StatusGroupKey;
@@ -48,12 +48,15 @@ export interface StatusWriter {
 }
 
 /**
- * Returns a status writer for the module instance whose view or settings it is used in.
+ * Returns a status writer for the view or settings whose context is passed.
  * Each call is a separate contributor, so nested components don't replace each other's statuses.
  * Its statuses are removed when the component unmounts.
  */
-export function useStatusWriter(options: StatusWriterOptions): StatusWriter {
-    const statusManager = useModuleInstanceReactContext().getStatusManager();
+export function useStatusWriter(
+    context: Pick<ModuleSideContext<any>, "getStatusManager">,
+    options: StatusWriterOptions,
+): StatusWriter {
+    const statusManager = context.getStatusManager();
     const groupKey = options.groupKey;
     const resetOnRender = options.resetOnRender ?? true;
 

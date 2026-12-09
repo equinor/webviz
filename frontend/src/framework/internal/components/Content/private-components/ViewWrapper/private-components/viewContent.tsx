@@ -8,8 +8,8 @@ import { useDashboard } from "@framework/internal/components/DashboardContext";
 import { DebugProfiler } from "@framework/internal/components/DebugProfiler";
 import { ErrorBoundary } from "@framework/internal/components/ErrorBoundary";
 import { HydrateQueryClientAtom } from "@framework/internal/components/HydrateQueryClientAtom";
-import { ModuleInstanceReactContext } from "@framework/internal/ModuleInstanceReactContext";
 import { ImportStatus } from "@framework/Module";
+import { ModuleSideContext } from "@framework/ModuleContext";
 import type { ModuleInstance } from "@framework/ModuleInstance";
 import {
     ModuleInstanceLifeCycleState,
@@ -47,6 +47,13 @@ export const ViewContent = React.memo((props: ViewContentProps) => {
     const handleModuleInstanceReload = React.useCallback(
         function handleModuleInstanceReload() {
             props.moduleInstance.reset();
+        },
+        [props.moduleInstance],
+    );
+
+    const viewContext = React.useMemo(
+        function makeViewContext() {
+            return new ModuleSideContext(props.moduleInstance, "view");
         },
         [props.moduleInstance],
     );
@@ -169,21 +176,19 @@ export const ViewContent = React.memo((props: ViewContentProps) => {
                         <Provider store={atomStore}>
                             <HydrateQueryClientAtom>
                                 <ApplyInterfaceEffectsToView moduleInstance={props.moduleInstance}>
-                                    <ModuleInstanceReactContext.Provider value={props.moduleInstance}>
-                                        {/* eslint-disable-next-line @eslint-react/static-components -- Legacy */}
-                                        <View
-                                            viewContext={props.moduleInstance.getContext()}
-                                            workbenchSession={props.workbench.getSessionManager().getActiveSession()}
-                                            syncSettingsService={dashboard.getSyncSettingsService()}
-                                            hoverService={dashboard.getHoverService()}
+                                    {/* eslint-disable-next-line @eslint-react/static-components -- Legacy */}
+                                    <View
+                                        viewContext={viewContext}
+                                        workbenchSession={props.workbench.getSessionManager().getActiveSession()}
+                                        syncSettingsService={dashboard.getSyncSettingsService()}
+                                        hoverService={dashboard.getHoverService()}
                                     dashboardSettingsService={dashboard.getDashboardSettingsService()}
-                                            workbenchSettings={props.workbench
-                                                .getSessionManager()
-                                                .getActiveSession()
-                                                .getWorkbenchSettings()}
-                                            initialSettings={props.moduleInstance.getInitialSettings() || undefined}
-                                        />
-                                    </ModuleInstanceReactContext.Provider>
+                                        workbenchSettings={props.workbench
+                                            .getSessionManager()
+                                            .getActiveSession()
+                                            .getWorkbenchSettings()}
+                                        initialSettings={props.moduleInstance.getInitialSettings() || undefined}
+                                    />
                                 </ApplyInterfaceEffectsToView>
                             </HydrateQueryClientAtom>
                         </Provider>
