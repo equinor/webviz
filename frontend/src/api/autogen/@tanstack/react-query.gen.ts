@@ -59,6 +59,7 @@ import {
     getRftObservations,
     getRftRealizationData,
     getRftTableDefinition,
+    getScalarResponses,
     getSeismicCubeMetaList,
     getSeismicSlices,
     getSession,
@@ -237,6 +238,9 @@ import type {
     GetRftTableDefinitionData_api,
     GetRftTableDefinitionError_api,
     GetRftTableDefinitionResponse_api,
+    GetScalarResponsesData_api,
+    GetScalarResponsesError_api,
+    GetScalarResponsesResponse_api,
     GetSeismicCubeMetaListData_api,
     GetSeismicCubeMetaListError_api,
     GetSeismicCubeMetaListResponse_api,
@@ -1445,6 +1449,33 @@ export const getParametersAndSensitivitiesOptions = (options: Options<GetParamet
             return data;
         },
         queryKey: getParametersAndSensitivitiesQueryKey(options),
+    });
+
+export const getScalarResponsesQueryKey = (options: Options<GetScalarResponsesData_api>) =>
+    createQueryKey("getScalarResponses", options);
+
+/**
+ * Get Scalar Responses
+ *
+ * Get the pre-calculated scalar responses for an ensemble. Returns an empty list if the ensemble has none.
+ */
+export const getScalarResponsesOptions = (options: Options<GetScalarResponsesData_api>) =>
+    queryOptions<
+        GetScalarResponsesResponse_api,
+        AxiosError<GetScalarResponsesError_api>,
+        GetScalarResponsesResponse_api,
+        ReturnType<typeof getScalarResponsesQueryKey>
+    >({
+        queryFn: async ({ queryKey, signal }) => {
+            const { data } = await getScalarResponses({
+                ...options,
+                ...queryKey[0],
+                signal,
+                throwOnError: true,
+            });
+            return data;
+        },
+        queryKey: getScalarResponsesQueryKey(options),
     });
 
 export const getGridModelsInfoQueryKey = (options: Options<GetGridModelsInfoData_api>) =>

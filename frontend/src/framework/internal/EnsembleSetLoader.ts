@@ -4,10 +4,16 @@ import type {
     EnsembleDetails_api,
     EnsembleParameter_api,
     EnsembleParametersAndSensitivities_api,
+    EnsembleScalarResponse_api,
     EnsembleSensitivity_api,
     FipRegion_api,
 } from "@api";
-import { SensitivityType_api, getEnsembleDetailsOptions, getParametersAndSensitivitiesOptions } from "@api";
+import {
+    SensitivityType_api,
+    getEnsembleDetailsOptions,
+    getParametersAndSensitivitiesOptions,
+    getScalarResponsesOptions,
+} from "@api";
 import { DeltaEnsemble } from "@framework/DeltaEnsemble";
 import { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
 import { EnsembleFingerprintStore } from "@framework/EnsembleFingerprintStore";
@@ -18,7 +24,7 @@ import { createDeltaEnsembleDisplayName, createRegularEnsembleDisplayName } from
 import { calcFnv1aHash } from "@lib/utils/hashUtils";
 
 import type { ContinuousParameter, DiscreteParameter, Parameter } from "../EnsembleParameters";
-import { ParameterType } from "../EnsembleParameters";
+import { ParameterType, SCALAR_RESPONSES_GROUP_NAME } from "../EnsembleParameters";
 import type { Sensitivity, SensitivityCase } from "../EnsembleSensitivities";
 import { SensitivityType } from "../EnsembleSensitivities";
 import { EnsembleSet } from "../EnsembleSet";
@@ -30,6 +36,7 @@ import { fetchLatestEnsembleFingerprints } from "./utils/fetchEnsembleFingerprin
 type EnsembleApiData = {
     ensembleDetails: EnsembleDetails_api;
     parameters: EnsembleParameter_api[];
+    scalarResponses: EnsembleScalarResponse_api[];
     sensitivities: EnsembleSensitivity_api[];
 };
 type EnsembleIdentStringToEnsembleApiDataMap = {
@@ -141,7 +148,10 @@ export async function loadMetadataFromBackendAndCreateEnsembleSet(
             continue;
         }
 
-        const parameterArray = buildParameterArrFromApiResponse(ensembleApiData.parameters);
+        const parameterArray = [
+            ...buildParameterArrFromApiResponse(ensembleApiData.parameters),
+            ...buildParameterArrFromScalarResponsesApiResponse(ensembleApiData.scalarResponses),
+        ];
         const sensitivityArray = buildSensitivityArrFromApiResponse(ensembleApiData.sensitivities);
         const fipRegionsMappingArray = buildFipRegionsMappingArrFromApiResponse(
             ensembleApiData.ensembleDetails.fipRegions,
@@ -300,6 +310,7 @@ async function loadEnsembleApiDataMapFromBackend(
 
     const ensembleDetailsPromiseArray: Promise<EnsembleDetails_api>[] = [];
     const parametersAndSensitivitiesPromiseArray: Promise<EnsembleParametersAndSensitivities_api>[] = [];
+    const scalarResponsesPromiseArray: Promise<EnsembleScalarResponse_api[]>[] = [];
 
     const ensembleLoadingErrorInfoMap: EnsembleLoadingErrorInfoMap = {};
     const ensembleLoadingWarningInfoMap: EnsembleLoadingWarningInfoMap = {};
@@ -338,14 +349,30 @@ async function loadEnsembleApiDataMapFromBackend(
             staleTime: STALE_TIME,
         });
         parametersAndSensitivitiesPromiseArray.push(parametersAndSensitivitiesPromise);
+
+        const scalarResponsesPromise = queryClient.fetchQuery({
+            ...getScalarResponsesOptions({
+                query: {
+                    case_uuid: caseUuid,
+                    ensemble_name: ensembleName,
+                    _cacheBust: fingerprintHash,
+                },
+                throwOnError: false, // We will handle errors manually to be able to continue loading other ensembles even if one fails
+            }),
+            gcTime: CACHE_TIME,
+            staleTime: STALE_TIME,
+        });
+        scalarResponsesPromiseArray.push(scalarResponsesPromise);
     }
     console.debug(`Issued ${ensembleDetailsPromiseArray.length} promise(s)`);
 
-    // Settle both arrays together, otherwise an early rejection in the second array is unhandled and terminates the app
-    const [ensembleDetailsOutcomeArray, parametersAndSensitivitiesOutcomeArray] = await Promise.all([
-        Promise.allSettled(ensembleDetailsPromiseArray),
-        Promise.allSettled(parametersAndSensitivitiesPromiseArray),
-    ]);
+    // Settle all arrays together, otherwise an early rejection in a later array is unhandled and terminates the app
+    const [ensembleDetailsOutcomeArray, parametersAndSensitivitiesOutcomeArray, scalarResponsesOutcomeArray] =
+        await Promise.all([
+            Promise.allSettled(ensembleDetailsPromiseArray),
+            Promise.allSettled(parametersAndSensitivitiesPromiseArray),
+            Promise.allSettled(scalarResponsesPromiseArray),
+        ]);
 
     const resMap: EnsembleIdentStringToEnsembleApiDataMap = {};
     for (let i = 0; i < ensembleDetailsOutcomeArray.length; i++) {
@@ -410,12 +437,29 @@ async function loadEnsembleApiDataMapFromBackend(
             continue;
         }
 
+        const warningMessages: string[] = [];
+
         // Surface a non-fatal warning if realization-level parameters are missing from the standard result
         // (e.g. legacy design matrix parameters injected into parameters.txt/json). The ensemble still loads.
         if (parametersAndSensitivities.nonStandardParametersWarning) {
-            console.warn(parametersAndSensitivities.nonStandardParametersWarning, ensembleIdentString);
+            warningMessages.push(parametersAndSensitivities.nonStandardParametersWarning);
+        }
+
+        // Scalar responses are optional, so a failed fetch is non-fatal - the ensemble loads without them
+        let scalarResponseArray: EnsembleScalarResponse_api[] = [];
+        const scalarResponsesOutcome = scalarResponsesOutcomeArray[i];
+        console.debug(`scalarResponsesOutcome[${i}]:`, scalarResponsesOutcome.status);
+        if (scalarResponsesOutcome.status === "rejected") {
+            warningMessages.push("Error fetching ensemble scalar responses, loading ensemble without them.");
+        } else {
+            scalarResponseArray = scalarResponsesOutcome.value;
+        }
+
+        if (warningMessages.length > 0) {
+            const warningMessage = warningMessages.join(" ");
+            console.warn(warningMessage, ensembleIdentString);
             ensembleLoadingWarningInfoMap[ensembleIdentString] = {
-                warningMessage: parametersAndSensitivities.nonStandardParametersWarning,
+                warningMessage: warningMessage,
                 displayName: createRegularEnsembleDisplayName(ensembleIdents[i]),
             };
         }
@@ -423,6 +467,7 @@ async function loadEnsembleApiDataMapFromBackend(
         resMap[ensembleIdentString] = {
             ensembleDetails: ensembleDetails,
             parameters: parameterArray,
+            scalarResponses: scalarResponseArray,
             sensitivities: sensitivityArray,
         };
     }
@@ -499,6 +544,21 @@ function buildParameterArrFromApiResponse(apiParameterArray: EnsembleParameter_a
     }
 
     return retParameterArray;
+}
+
+function buildParameterArrFromScalarResponsesApiResponse(
+    apiScalarResponseArray: EnsembleScalarResponse_api[],
+): ContinuousParameter[] {
+    return apiScalarResponseArray.map((apiResponse) => ({
+        type: ParameterType.CONTINUOUS,
+        name: apiResponse.name,
+        groupName: SCALAR_RESPONSES_GROUP_NAME,
+        description: null,
+        isConstant: apiResponse.isConstant,
+        isLogarithmic: false,
+        realizations: apiResponse.realizations,
+        values: apiResponse.values,
+    }));
 }
 
 function buildFipRegionsMappingArrFromApiResponse(apiFipRegionArray: FipRegion_api[]): FipRegionMapping[] {

@@ -141,6 +141,9 @@ import type {
     GetRftTableDefinitionData_api,
     GetRftTableDefinitionErrors_api,
     GetRftTableDefinitionResponses_api,
+    GetScalarResponsesData_api,
+    GetScalarResponsesErrors_api,
+    GetScalarResponsesResponses_api,
     GetSeismicCubeMetaListData_api,
     GetSeismicCubeMetaListErrors_api,
     GetSeismicCubeMetaListResponses_api,
@@ -887,6 +890,20 @@ export const getParametersAndSensitivities = <ThrowOnError extends boolean = fal
         url: "/parameters/parameters_and_sensitivities/",
         ...options,
         query: { ...options.query, _rv: "c609c0" },
+    });
+
+/**
+ * Get Scalar Responses
+ *
+ * Get the pre-calculated scalar responses for an ensemble. Returns an empty list if the ensemble has none.
+ */
+export const getScalarResponses = <ThrowOnError extends boolean = false>(
+    options: Options<GetScalarResponsesData_api, ThrowOnError>,
+): RequestResult<GetScalarResponsesResponses_api, GetScalarResponsesErrors_api, ThrowOnError> =>
+    (options.client ?? client).get<GetScalarResponsesResponses_api, GetScalarResponsesErrors_api, ThrowOnError>({
+        responseType: "json",
+        url: "/scalar_responses/scalar_responses/",
+        ...options,
     });
 
 /**

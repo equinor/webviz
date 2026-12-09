@@ -43,6 +43,7 @@ from primary.routers.polygons.router import router as polygons_router
 from primary.routers.pvt.router import router as pvt_router
 from primary.routers.relperm.router import router as relperm_router
 from primary.routers.rft.router import router as rft_router
+from primary.routers.scalar_responses.router import router as scalar_responses_router
 from primary.routers.seismic.router import router as seismic_router
 from primary.routers.surface.router import router as surface_router
 from primary.routers.timeseries.router import router as timeseries_router
@@ -173,6 +174,7 @@ app.include_router(timeseries_router, prefix="/timeseries", tags=["timeseries"])
 app.include_router(inplace_volumes_router, prefix="/inplace_volumes", tags=["inplace_volumes"])
 app.include_router(surface_router, prefix="/surface", tags=["surface"])
 app.include_router(parameters_router, prefix="/parameters", tags=["parameters"])
+app.include_router(scalar_responses_router, prefix="/scalar_responses", tags=["scalar_responses"])
 app.include_router(grid3d_router, prefix="/grid3d", tags=["grid3d"])
 app.include_router(flow_network_router, prefix="/flow_network", tags=["flow_network"])
 app.include_router(flow_data_router, prefix="/flow_data", tags=["flow_data"])

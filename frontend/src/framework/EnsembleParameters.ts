@@ -5,6 +5,15 @@ export enum ParameterType {
     DISCRETE,
 }
 
+/**
+ * Group name under which pre-calculated scalar responses are exposed alongside the ensemble parameters.
+ *
+ * Scalar responses are posted by forward model steps during the ERT run and uploaded to Sumo as a separate
+ * ensemble-level table. Exposing them as continuous parameters in this dedicated group makes them available
+ * for realization filtering and in all parameter-based modules (cross plots, correlations, distributions).
+ */
+export const SCALAR_RESPONSES_GROUP_NAME = "SCALAR_RESPONSES";
+
 export type ContinuousParameter = {
     readonly type: ParameterType.CONTINUOUS;
     readonly name: string;

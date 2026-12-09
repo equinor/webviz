@@ -453,6 +453,30 @@ export type EnsembleParametersAndSensitivities_api = {
 };
 
 /**
+ * EnsembleScalarResponse
+ *
+ * Description/data for a single pre-calculated scalar response in an ensemble
+ */
+export type EnsembleScalarResponse_api = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Isconstant
+     */
+    isConstant: boolean;
+    /**
+     * Realizations
+     */
+    realizations: Array<number>;
+    /**
+     * Values
+     */
+    values: Array<number>;
+};
+
+/**
  * EnsembleSensitivity
  *
  * Description/data for a single sensitivity in an ensemble
@@ -4857,6 +4881,47 @@ export type GetParametersAndSensitivitiesResponses_api = {
 
 export type GetParametersAndSensitivitiesResponse_api =
     GetParametersAndSensitivitiesResponses_api[keyof GetParametersAndSensitivitiesResponses_api];
+
+export type GetScalarResponsesData_api = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Case Uuid
+         *
+         * Sumo case uuid
+         */
+        case_uuid: string;
+        /**
+         * Ensemble Name
+         *
+         * Ensemble name
+         */
+        ensemble_name: string;
+        _cacheBust?: string;
+    };
+    url: "/scalar_responses/scalar_responses/";
+};
+
+export type GetScalarResponsesErrors_api = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError_api;
+};
+
+export type GetScalarResponsesError_api = GetScalarResponsesErrors_api[keyof GetScalarResponsesErrors_api];
+
+export type GetScalarResponsesResponses_api = {
+    /**
+     * Response Get Scalar Responses
+     *
+     * Successful Response
+     */
+    200: Array<EnsembleScalarResponse_api>;
+};
+
+export type GetScalarResponsesResponse_api = GetScalarResponsesResponses_api[keyof GetScalarResponsesResponses_api];
 
 export type GetGridModelsInfoData_api = {
     body?: never;
