@@ -11,6 +11,7 @@ import { useStatusWriter } from "@framework/StatusWriter";
 import type { SettingAnnotation } from "@lib/components/Setting";
 import { useFlagActionRequiredToStatusWriter } from "@modules/_shared/hooks/useAddStatusWriterMessages";
 import { propagateQueryErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import type { FieldAnnotations } from "@lib/components/Setting";
 import { useLogQueries } from "@modules/_shared/hooks/useLogQueries";
 import { propagateQueryWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
@@ -51,7 +52,7 @@ function summarizeMissingVectors(items: readonly StackedStatusItem[]): string {
  *   none of them are invalid, which is shown on the field only.
  */
 export function useMakeSettingsStatusWriterMessages(): {
-    handlePanelAnnotationsChange: (annotations: SettingAnnotation[]) => void;
+    handlePanelAnnotationsChange: (annotations: FieldAnnotations) => void;
 } {
     const statusWriter = useStatusWriter();
     const annotationsStatusWriter = useStatusWriter({ resetOnRender: false });
@@ -74,11 +75,14 @@ export function useMakeSettingsStatusWriterMessages(): {
     });
 
     const handlePanelAnnotationsChange = React.useCallback(
-        function handlePanelAnnotationsChange(annotations: SettingAnnotation[]) {
+        function handlePanelAnnotationsChange(annotations: FieldAnnotations) {
             annotationsStatusWriter.set(
-                annotations
-                    .filter((annotation) => annotation.type === "error")
-                    .map((annotation) => ({ category: StatusCategory.ACTION_REQUIRED, message: annotation.message })),
+                Object.entries(annotations).flatMap(([fieldId, fieldAnnotations]) => {
+                    const error = fieldAnnotations.find((annotation) => annotation.type === "error");
+                    return error
+                        ? [{ category: StatusCategory.ACTION_REQUIRED, key: fieldId, message: error.message }]
+                        : [];
+                }),
             );
         },
         [annotationsStatusWriter],

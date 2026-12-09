@@ -23,7 +23,11 @@ import {
 } from "@framework/internal/components/SettingsContentPanels";
 import { ChannelManagerNotificationTopic } from "@framework/internal/DataChannels/ChannelManager";
 import { ModuleInstanceStatusManagerTopic } from "@framework/internal/ModuleInstanceStatusManager";
-import { countStatusEntries, makeDisplayedStatusEntries } from "@framework/internal/statusEntryUtils";
+import {
+    countStatusEntries,
+    makeActionRequiredText,
+    makeDisplayedStatusEntries,
+} from "@framework/internal/statusEntryUtils";
 import { PrivateWorkbenchSessionTopic } from "@framework/internal/WorkbenchSession/PrivateWorkbenchSession";
 import type { ModuleInstance } from "@framework/ModuleInstance";
 import { ModuleInstanceTopic, useModuleInstanceTopicValue } from "@framework/ModuleInstance";
@@ -726,10 +730,7 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
             <Popover.Root key="state-indicator-warning" actionsRef={popoverActionsRef}>
                 <Popover.Trigger variant="ghost" size="small" iconOnly tone="neutral" aria-label={badgeTitle}>
                     <Tooltip content={badgeTitle} side="bottom">
-                        <Badge
-                            badgeContent={numUnacknowledged}
-                            invisible={props.isMinimized || numUnacknowledged === 0}
-                        >
+                        <Badge badgeContent={numUnacknowledged} invisible={props.isMinimized}>
                             <div className="gap-x-4xs flex items-center whitespace-nowrap">
                                 <Block
                                     fontSize="inherit"
@@ -761,26 +762,41 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
                 <Popover.Popup side="bottom">
                     <Popover.Content>
                         <ul className="gap-y-2xs p-2xs flex flex-col">
-                            {displayedEntries.map((entry) => (
-                                <li key={entry.id} className="px-3xs py-4xs flex flex-col">
+                            {numActionRequired > 0 && (
+                                <li className="px-3xs py-4xs flex flex-col">
                                     <Typography
                                         as="span"
                                         size="xs"
-                                        title={entry.message}
                                         tone="neutral"
                                         layoutClassName="gap-x-2xs flex items-center"
                                     >
-                                        <StatusCategoryIcon category={entry.category} />
-                                        {entry.message}
-                                        {entry.acknowledged && " (acknowledged)"}
+                                        <StatusCategoryIcon category={StatusCategory.ACTION_REQUIRED} />
+                                        {makeActionRequiredText(numActionRequired)}
                                     </Typography>
-                                    {entry.additionalInfo && (
-                                        <Typography as="span" size="xs" tone="neutral">
-                                            {makeAdditionalInfoText(entry.additionalInfo)}
-                                        </Typography>
-                                    )}
                                 </li>
-                            ))}
+                            )}
+                            {displayedEntries
+                                .filter((entry) => entry.category !== StatusCategory.ACTION_REQUIRED)
+                                .map((entry) => (
+                                    <li key={entry.id} className="px-3xs py-4xs flex flex-col">
+                                        <Typography
+                                            as="span"
+                                            size="xs"
+                                            title={entry.message}
+                                            tone="neutral"
+                                            layoutClassName="gap-x-2xs flex items-center"
+                                        >
+                                            <StatusCategoryIcon category={entry.category} />
+                                            {entry.message}
+                                            {entry.acknowledged && " (acknowledged)"}
+                                        </Typography>
+                                        {entry.additionalInfo && (
+                                            <Typography as="span" size="xs" tone="neutral">
+                                                {makeAdditionalInfoText(entry.additionalInfo)}
+                                            </Typography>
+                                        )}
+                                    </li>
+                                ))}
                         </ul>
                     </Popover.Content>
                 </Popover.Popup>
@@ -802,11 +818,6 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
             </Button>
         </Tooltip>,
     );
-
-    function handleShowLogFromPopoverClick() {
-        popoverActionsRef.current?.close();
-        showModuleLog();
-    }
 
     return <>{stateIndicators}</>;
 }

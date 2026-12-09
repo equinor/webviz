@@ -11,11 +11,13 @@ import { PanelOverlaysContext } from "../_contexts/PanelOverlaysContext";
 
 import type { SettingAnnotation, Overlay } from "./Field";
 
+export type FieldAnnotations = Readonly<Record<string, readonly SettingAnnotation[]>>;
+
 export type PanelProps = {
     /** The Setting.Field items to render inside the panel. */
     children?: React.ReactNode;
-    /** Flattened `SettingAnnotation[]` from every field; filter by `type` as needed. */
-    onAnnotationsChange?: (annotations: SettingAnnotation[]) => void;
+    /** Current annotations keyed by field identity. */
+    onAnnotationsChange?: (annotations: FieldAnnotations) => void;
     /** Flattened `Overlay[]` from every field; filter by `type`. An overlay blocks interaction with its field. */
     onOverlaysChange?: (overlays: Overlay[]) => void;
     /** Flattened messages reported by `Setting.Banner`s (opt-in via `report`); filter by `type`. */
@@ -63,13 +65,11 @@ export const Panel = React.forwardRef<HTMLDivElement, PanelProps>(function Panel
         setFieldAnnotations((prev) => setOrRemoveEntry(prev, fieldId, annotations.length === 0 ? null : annotations));
     }, []);
 
-    const allAnnotations = React.useMemo(() => Object.values(fieldAnnotations).flat(), [fieldAnnotations]);
-
     React.useEffect(
         function notifyAnnotationsChange() {
-            onAnnotationsChange?.(allAnnotations);
+            onAnnotationsChange?.(fieldAnnotations);
         },
-        [allAnnotations, onAnnotationsChange],
+        [fieldAnnotations, onAnnotationsChange],
     );
 
     const [fieldOverlays, setFieldOverlays] = React.useState<Record<string, Overlay>>({});
