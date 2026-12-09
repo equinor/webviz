@@ -7,10 +7,10 @@ import { AxesLayer, Grid3DLayer, MapLayer } from "@webviz/subsurface-viewer/dist
 
 import type { HoverService } from "@framework/HoverService";
 import type { ViewContext } from "@framework/ModuleContext";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter, useViewStatusWriter } from "@framework/StatusWriter";
 import type { WorkbenchSession } from "@framework/WorkbenchSession";
 import type { WorkbenchSettings } from "@framework/WorkbenchSettings";
-import { ContentActionRequired } from "@modules/_shared/components/ContentMessage";
+import { ContentActionRequired, ContentInfo } from "@modules/_shared/components/ContentMessage";
 import { PolylinesLayer } from "@modules/_shared/customDeckGlLayers/PolylinesLayer";
 import { WebvizWellsLayer } from "@modules/_shared/customDeckGlLayers/WebvizWellsLayer";
 import {
@@ -122,6 +122,7 @@ export function DpfSubsurfaceViewerWrapper(props: DpfSubsurfaceViewerWrapperProp
     }, [props.customHoverDataTransformations]);
 
     const statusWriter = useViewStatusWriter(props.viewContext);
+    const dashboardStatusWriter = useStatusWriter(props.viewContext, { groupKey: ["dashboard-settings"] });
 
     const usedPolylineIds = props.visualizationAssemblerProduct.accumulatedData.polylineIds;
 
@@ -197,6 +198,9 @@ export function DpfSubsurfaceViewerWrapper(props: DpfSubsurfaceViewerWrapperProp
 
     for (const message of props.visualizationAssemblerProduct.aggregatedActionRequiredMessages) {
         statusWriter.flagActionRequired(message);
+    }
+    for (const message of props.visualizationAssemblerProduct.aggregatedDashboardSettingMessages) {
+        dashboardStatusWriter.flagDashboardSettingUnavailable(message);
     }
 
     const hasRenderableLayers = deckGlLayers.length > 0;
@@ -291,6 +295,14 @@ export function DpfSubsurfaceViewerWrapper(props: DpfSubsurfaceViewerWrapperProp
                 )}
             </ContentActionRequired>
         );
+    }
+
+    if (
+        !hasRenderableLayers &&
+        !isVisualizationLoading(props.visualizationAssemblerProduct) &&
+        props.visualizationAssemblerProduct.aggregatedDashboardSettingMessages.length > 0
+    ) {
+        return <ContentInfo>Dashboard settings are not available for these layers.</ContentInfo>;
     }
 
     return (

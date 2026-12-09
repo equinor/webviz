@@ -7,6 +7,7 @@ const CATEGORY_DISPLAY_ORDER: readonly StatusCategory[] = [
     StatusCategory.DATA_ERROR,
     StatusCategory.RETRYABLE_ERROR,
     StatusCategory.WARNING,
+    StatusCategory.DASHBOARD_SETTING_UNAVAILABLE,
 ];
 
 export type StatusCounts = {
@@ -16,6 +17,7 @@ export type StatusCounts = {
     /** Data errors */
     numErrors: number;
     numWarnings: number;
+    numDashboardSettingsUnavailable: number;
 };
 
 export type StatusItem = {
@@ -78,7 +80,13 @@ export function countStatusEntries(
     statusEntries: readonly StatusEntry[],
     predicate?: (entry: StatusEntry) => boolean,
 ): StatusCounts {
-    const counts: StatusCounts = { numActionRequired: 0, numRequestFailures: 0, numErrors: 0, numWarnings: 0 };
+    const counts: StatusCounts = {
+        numActionRequired: 0,
+        numRequestFailures: 0,
+        numErrors: 0,
+        numWarnings: 0,
+        numDashboardSettingsUnavailable: 0,
+    };
     for (const entry of statusEntries) {
         if (predicate && !predicate(entry)) {
             continue;
@@ -89,6 +97,8 @@ export function countStatusEntries(
             counts.numRequestFailures++;
         } else if (entry.category === StatusCategory.WARNING) {
             counts.numWarnings++;
+        } else if (entry.category === StatusCategory.DASHBOARD_SETTING_UNAVAILABLE) {
+            counts.numDashboardSettingsUnavailable++;
         } else {
             counts.numErrors++;
         }

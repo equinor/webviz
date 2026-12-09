@@ -290,7 +290,8 @@ type MenuBadgeProps = {
 };
 
 function MenuBadge(props: MenuBadgeProps): React.ReactNode {
-    const { numActionRequired, numRequestFailures, numErrors, numWarnings } = props.statusCounts;
+    const { numActionRequired, numRequestFailures, numErrors, numWarnings, numDashboardSettingsUnavailable } =
+        props.statusCounts;
     const numErrorsAndActionRequired = numActionRequired + numRequestFailures + numErrors;
     const hasSyncedSettings = props.numSyncedSettings > 0;
 
@@ -305,6 +306,14 @@ function MenuBadge(props: MenuBadgeProps): React.ReactNode {
     if (numWarnings > 0) {
         return (
             <Badge badgeContent={numWarnings} tone="warning">
+                {props.children}
+            </Badge>
+        );
+    }
+
+    if (numDashboardSettingsUnavailable > 0) {
+        return (
+            <Badge badgeContent={numDashboardSettingsUnavailable} tone="info">
                 {props.children}
             </Badge>
         );
@@ -333,6 +342,9 @@ function makeStatusIcon(statusCounts: StatusCounts): React.ReactNode {
     if (statusCounts.numWarnings > 0) {
         categories.push(StatusCategory.WARNING);
     }
+    if (statusCounts.numDashboardSettingsUnavailable > 0) {
+        categories.push(StatusCategory.DASHBOARD_SETTING_UNAVAILABLE);
+    }
 
     return (
         <span className="relative flex items-center justify-center">
@@ -350,7 +362,7 @@ function makeStatusIcon(statusCounts: StatusCounts): React.ReactNode {
 }
 
 function makeStatusText(statusCounts: StatusCounts): string {
-    const { numRequestFailures, numErrors, numWarnings } = statusCounts;
+    const { numRequestFailures, numErrors, numWarnings, numDashboardSettingsUnavailable } = statusCounts;
     const parts: string[] = [];
 
     if (numRequestFailures > 0) {
@@ -361,6 +373,9 @@ function makeStatusText(statusCounts: StatusCounts): string {
     }
     if (numWarnings > 0) {
         parts.push(`${numWarnings} warning${numWarnings > 1 ? "s" : ""}`);
+    }
+    if (numDashboardSettingsUnavailable > 0) {
+        parts.push(`${numDashboardSettingsUnavailable} unavailable dashboard setting${numDashboardSettingsUnavailable > 1 ? "s" : ""}`);
     }
 
     return parts.join(", ");
@@ -671,7 +686,11 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
 
     const displayedEntries = makeDisplayedStatusEntries(statusEntries, isLoading);
     const statusCounts = countStatusEntries(displayedEntries);
-    const numStatuses = statusCounts.numRequestFailures + statusCounts.numErrors + statusCounts.numWarnings;
+    const numStatuses =
+        statusCounts.numRequestFailures +
+        statusCounts.numErrors +
+        statusCounts.numWarnings +
+        statusCounts.numDashboardSettingsUnavailable;
 
     const stateIndicators: React.ReactNode[] = [];
 

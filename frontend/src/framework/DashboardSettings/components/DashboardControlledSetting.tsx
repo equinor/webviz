@@ -43,7 +43,11 @@ export function DashboardControlledSetting<TValue>(props: DashboardControlledSet
             }
 
             reportAnnotations(fieldId, [
-                { type: "error", message: `Dashboard setting value for "${props.label}" is not valid here` },
+                {
+                    type: "info",
+                    message: `Dashboard setting value for "${props.label}" is not valid here`,
+                    source: "dashboardSetting",
+                },
             ]);
 
             return function retractSettingAnnotation() {
@@ -61,10 +65,10 @@ export function DashboardControlledSetting<TValue>(props: DashboardControlledSet
             }
 
             sectionStatus.reportField(fieldId, {
-                hasInvalidValue: true,
+                hasInvalidValue: false,
                 hasError: false,
                 hasWarning: false,
-                hasInfo: false,
+                hasInfo: true,
             });
 
             return function retractFieldStatus() {
@@ -92,7 +96,7 @@ export function DashboardControlledSetting<TValue>(props: DashboardControlledSet
         }
 
         if (!props.isValueValidHere) {
-            return <i className="text-warning-subtle text-body-sm">Dashboard value not valid here</i>;
+            return <i className="text-info-subtle text-body-sm">Dashboard value not valid here</i>;
         }
 
         return (

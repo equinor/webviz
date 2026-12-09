@@ -62,6 +62,10 @@ export class ModuleInstanceStatusWriter implements StatusWriter {
         this.add({ category: StatusCategory.ACTION_REQUIRED, message, ...options });
     }
 
+    flagDashboardSettingUnavailable(message: string, options?: AddStatusOptions): void {
+        this.add({ category: StatusCategory.DASHBOARD_SETTING_UNAVAILABLE, message, ...options });
+    }
+
     addRetryableError(message: string, retry?: () => void, options?: AddStatusOptions): void {
         this.add({ category: StatusCategory.RETRYABLE_ERROR, message, retry, ...options });
     }
@@ -120,7 +124,11 @@ export class ModuleInstanceStatusWriter implements StatusWriter {
 
         const identities = new Set<string>();
         for (const status of this._statuses) {
-            if (!status.log || status.category === StatusCategory.ACTION_REQUIRED) {
+            if (
+                !status.log ||
+                status.category === StatusCategory.ACTION_REQUIRED ||
+                status.category === StatusCategory.DASHBOARD_SETTING_UNAVAILABLE
+            ) {
                 continue;
             }
             const identity = makeStatusIdentity(status);

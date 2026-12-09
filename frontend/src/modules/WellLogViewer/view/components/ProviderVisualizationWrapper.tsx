@@ -6,6 +6,7 @@ import type { WellPickProps } from "@webviz/well-log-viewer/dist/components/Well
 import type { ColormapFunction } from "@webviz/well-log-viewer/dist/utils/color-function";
 
 import type { WellboreTrajectory_api } from "@api";
+import { useStatusWriter } from "@framework/StatusWriter";
 import type { DataProviderManager } from "@modules/_shared/DataProviderFramework/framework/DataProviderManager/DataProviderManager";
 import { isVisualizationLoading } from "@modules/_shared/DataProviderFramework/visualization/VisualizationAssembler";
 import type { Template, TemplatePlot, TemplateTrack } from "@modules/_shared/types/wellLogTemplates";
@@ -164,6 +165,10 @@ export function ProviderVisualizationWrapper(props: ProviderVisualizationWrapper
     const { trajectoryData, limitDomainToData, providerManager, ...rest } = props;
 
     const factoryProduct = useLogViewerVisualizationProduct(providerManager);
+    const dashboardStatusWriter = useStatusWriter(props.moduleProps.viewContext, { groupKey: ["dashboard-settings"] });
+    for (const message of factoryProduct?.aggregatedDashboardSettingMessages ?? []) {
+        dashboardStatusWriter.flagDashboardSettingUnavailable(message);
+    }
 
     const colorMapFuncDefs = React.useMemo(() => createColorMapDefsFromProduct(factoryProduct), [factoryProduct]);
     const wellPicks = React.useMemo(() => createWellPickPropFromProduct(factoryProduct), [factoryProduct]);

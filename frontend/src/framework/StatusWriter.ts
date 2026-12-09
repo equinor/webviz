@@ -42,6 +42,7 @@ export interface StatusWriter {
     addError(message: string, options?: AddStatusOptions): void;
     addWarning(message: string, options?: AddStatusOptions): void;
     flagActionRequired(message: string, options?: AddStatusOptions): void;
+    flagDashboardSettingUnavailable(message: string, options?: AddStatusOptions): void;
     /** Without `retry`, the error has no retry action */
     addRetryableError(message: string, retry?: () => void, options?: AddStatusOptions): void;
     /** Replaces all statuses of this writer */

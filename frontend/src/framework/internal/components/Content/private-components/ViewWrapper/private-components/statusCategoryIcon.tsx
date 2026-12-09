@@ -36,5 +36,7 @@ function makeIcon(category: StatusCategory): React.ReactNode {
             return <SyncDisabled fontSize="inherit" color="error" />;
         case StatusCategory.WARNING:
             return <Warning fontSize="inherit" color="warning" />;
+        case StatusCategory.DASHBOARD_SETTING_UNAVAILABLE:
+            return <Block fontSize="inherit" color="info" />;
     }
 }

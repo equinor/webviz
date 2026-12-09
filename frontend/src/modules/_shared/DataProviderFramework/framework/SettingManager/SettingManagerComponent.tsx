@@ -154,7 +154,7 @@ export function SettingManagerComponent<
                                 props.manager.getWorkbenchSettings(),
                             )
                         ) : (
-                            <i className="text-warning-subtle">Dashboard value not valid here</i>
+                            <i className="text-info-subtle">Dashboard value not valid here</i>
                         )}
                     </StatusWrapper>
                 </div>

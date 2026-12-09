@@ -53,6 +53,9 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
         [statusEntries, isLoading],
     );
     const actionRequired = entries.filter((entry) => entry.category === StatusCategory.ACTION_REQUIRED);
+    const unavailableDashboardSettings = entries.filter(
+        (entry) => entry.category === StatusCategory.DASHBOARD_SETTING_UNAVAILABLE,
+    );
     const requestFailures = React.useMemo(
         () => entries.filter((entry) => entry.category === StatusCategory.RETRYABLE_ERROR),
         [entries],
@@ -115,13 +118,20 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
             makeText: makeDataStatusText,
             isUrgent: false,
         },
+        {
+            key: "dashboardSettings",
+            entries: props.isVisible ? unavailableDashboardSettings : [],
+            makeText: makeDataStatusText,
+            isUrgent: false,
+        },
     ]);
 
     const hasVisibleBanners =
         actionRequired.length > 0 ||
         requestFailureBanner.entries.length > 0 ||
         dataErrorBanner.entries.length > 0 ||
-        warningBanner.entries.length > 0;
+        warningBanner.entries.length > 0 ||
+        unavailableDashboardSettings.length > 0;
 
     const containerRef = React.useRef<HTMLDivElement>(null);
     const { resumeCountdown: resumeRequestFailureCountdown } = requestFailureBanner;
@@ -248,6 +258,13 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
                         transientBanner={warningBanner}
                     />
                 )}
+                {unavailableDashboardSettings.length > 0 && (
+                    <Banner
+                        category={StatusCategory.DASHBOARD_SETTING_UNAVAILABLE}
+                        text={makeNewDataStatusSummary(unavailableDashboardSettings, statusManager)}
+                        details={makeStatusDetailsText(unavailableDashboardSettings, statusManager)}
+                    />
+                )}
             </div>
         </>
     );
@@ -347,6 +364,7 @@ type BannerProps = {
 
 function Banner(props: BannerProps): React.ReactNode {
     const isWarning = props.category === StatusCategory.WARNING;
+    const isInfo = props.category === StatusCategory.DASHBOARD_SETTING_UNAVAILABLE;
 
     const content = (
         <Typography
@@ -372,7 +390,8 @@ function Banner(props: BannerProps): React.ReactNode {
                 "px-xs gap-x-xs py-4xs text-body-lg shadow-elevation-raised relative flex shrink-0 items-center justify-between border-b backdrop-blur-xs",
                 {
                     "bg-warning/40 border-b-warning-subtle": isWarning,
-                    "bg-danger/40 border-b-danger-subtle": !isWarning,
+                    "bg-info/40 border-b-info-subtle": isInfo,
+                    "bg-danger/40 border-b-danger-subtle": !isWarning && !isInfo,
                 },
             )}
         >

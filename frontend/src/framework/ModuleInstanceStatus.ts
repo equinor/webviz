@@ -4,6 +4,8 @@
 export enum StatusCategory {
     /** The user must change the settings */
     ACTION_REQUIRED = "ACTION_REQUIRED",
+    /** The selected dashboard setting value is unavailable in this module */
+    DASHBOARD_SETTING_UNAVAILABLE = "DASHBOARD_SETTING_UNAVAILABLE",
     /** The data can't be shown. Stays until the cause is resolved */
     DATA_ERROR = "DATA_ERROR",
     /** A transient failure, e.g. a network error or rate limit */

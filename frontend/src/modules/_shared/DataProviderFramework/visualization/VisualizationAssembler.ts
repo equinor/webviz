@@ -108,6 +108,7 @@ export type VisualizationGroup<
     aggregatedErrorMessages: (StatusMessage | string)[];
     aggregatedWarningMessages: (StatusMessage | string)[];
     aggregatedActionRequiredMessages: (StatusMessage | string)[];
+    aggregatedDashboardSettingMessages: string[];
     allItemIds: Set<string>;
     combinedBoundingBox: bbox.BBox | null;
     numLoadingDataProviders: number;
@@ -295,6 +296,7 @@ export class VisualizationAssembler<
         const aggregatedErrorMessages: (StatusMessage | string)[] = [];
         const aggregatedWarningMessages: (StatusMessage | string)[] = [];
         const aggregatedActionRequiredMessages: (StatusMessage | string)[] = [];
+        const aggregatedDashboardSettingMessages: string[] = [];
         const allItemIds = new Set<string>();
         let hoverVisualizationFunctions: HoverVisualizationFunctions<TTarget> = {};
         let numLoadingDataProviders = 0;
@@ -329,6 +331,7 @@ export class VisualizationAssembler<
             aggregatedErrorMessages.push(...product.aggregatedErrorMessages);
             aggregatedWarningMessages.push(...product.aggregatedWarningMessages);
             aggregatedActionRequiredMessages.push(...product.aggregatedActionRequiredMessages);
+            aggregatedDashboardSettingMessages.push(...product.aggregatedDashboardSettingMessages);
 
             // Add all descendant item ids of the group to the set of all item ids
             for (const id of product.allItemIds) {
@@ -354,11 +357,24 @@ export class VisualizationAssembler<
                 numLoadingDataProviders++;
             }
 
-            if (child.getStatus() === DataProviderStatus.INVALID_SETTINGS) {
-                const invalidSettings = child.getSettingsContextDelegate().getInvalidSettings();
+            if (
+                child.getStatus() === DataProviderStatus.INVALID_SETTINGS ||
+                child.getStatus() === DataProviderStatus.DASHBOARD_SETTING_UNAVAILABLE
+            ) {
+                const settings = child.getSettingsContextDelegate();
+                const allInvalidSettings = settings.getInvalidSettings();
+                const invalidSettings = settings.getInvalidSettings({ excludeDashboardControlled: true });
+                const unavailableDashboardSettings = settings.getUnavailableDashboardSettings();
                 const name = child.getItemDelegate().getName();
-                const details = invalidSettings.length > 0 ? `: invalid ${invalidSettings.join(", ")}` : "";
-                aggregatedActionRequiredMessages.push(`${name}${details}`);
+                if (invalidSettings.length > 0 || allInvalidSettings.length === 0) {
+                    const details = invalidSettings.length > 0 ? `: invalid ${invalidSettings.join(", ")}` : "";
+                    aggregatedActionRequiredMessages.push(`${name}${details}`);
+                }
+                if (unavailableDashboardSettings.length > 0) {
+                    aggregatedDashboardSettingMessages.push(
+                        `${name}: dashboard setting unavailable: ${unavailableDashboardSettings.join(", ")}`,
+                    );
+                }
                 continue;
             }
 
@@ -412,6 +428,7 @@ export class VisualizationAssembler<
             aggregatedErrorMessages,
             aggregatedWarningMessages,
             aggregatedActionRequiredMessages,
+            aggregatedDashboardSettingMessages,
             allItemIds,
             combinedBoundingBox,
             annotations,
@@ -475,6 +492,7 @@ export class VisualizationAssembler<
             aggregatedErrorMessages: product.aggregatedErrorMessages,
             aggregatedWarningMessages: product.aggregatedWarningMessages,
             aggregatedActionRequiredMessages: product.aggregatedActionRequiredMessages,
+            aggregatedDashboardSettingMessages: product.aggregatedDashboardSettingMessages,
             allItemIds: product.allItemIds,
             combinedBoundingBox: product.combinedBoundingBox,
             numLoadingDataProviders: product.numLoadingDataProviders,

@@ -9,7 +9,7 @@ import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/defi
 import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 import type { ModuleSettingsProps } from "@framework/Module";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
+import { useSettingsStatusWriter, useStatusWriter } from "@framework/StatusWriter";
 import { isoStringToTimestampUtcMs } from "@framework/utils/timestampUtils";
 import { useEnsembleRealizationFilterFunc, useEnsembleSet } from "@framework/WorkbenchSession";
 import { Combobox } from "@lib/components/Combobox";
@@ -51,6 +51,7 @@ import { realizationFlowNetworkQueryAtom } from "./atoms/queryAtoms";
 export function Settings({ workbenchSession, settingsContext }: ModuleSettingsProps<Interfaces>) {
     const ensembleSet = useEnsembleSet(workbenchSession);
     const statusWriter = useSettingsStatusWriter(settingsContext);
+    const dashboardStatusWriter = useStatusWriter(settingsContext, { groupKey: ["dashboard-settings"] });
     const flagActionRequiredToStatusWriter = useFlagActionRequiredToStatusWriter(statusWriter);
 
     const availableRealizations = useAtomValue(availableRealizationsAtom);
@@ -72,6 +73,27 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
     const effectiveDateTime = useAtomValue(effectiveDateTimeAtom);
     const setSelectedDateTime = useSetAtom(selectedDateTimeAtom);
     const isDateTimeDashboardControlled = useAtomValue(isDateTimeDashboardControlledAtom);
+
+    if (
+        isRealizationDashboardControlled &&
+        selectedEnsembleIdent.isValidInContext &&
+        !effectiveRealization.isValidInContext &&
+        !effectiveRealization.isLoading &&
+        !effectiveRealization.isBlocked &&
+        !effectiveRealization.depsHaveError
+    ) {
+        dashboardStatusWriter.flagDashboardSettingUnavailable("The dashboard realization is not available here.");
+    }
+    if (
+        isDateTimeDashboardControlled &&
+        selectedEnsembleIdent.isValidInContext &&
+        !effectiveDateTime.isValidInContext &&
+        !effectiveDateTime.isLoading &&
+        !effectiveDateTime.isBlocked &&
+        !effectiveDateTime.depsHaveError
+    ) {
+        dashboardStatusWriter.flagDashboardSettingUnavailable("The dashboard time is not available here.");
+    }
 
     const flowNetworkQuery = useAtomValue(realizationFlowNetworkQueryAtom);
     const areQuerySelectionsValid = useAtomValue(areQuerySelectionsValidAtom);
@@ -148,7 +170,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
         function handleSettingsAnnotationsChange(annotations: FieldAnnotations) {
             const invalidFieldValueMessages = Object.values(annotations)
                 .flat()
-                .filter((a) => a.type === "error")
+                .filter((a) => a.type === "error" && a.source !== "dashboardSetting")
                 .map((a) => a.message);
             flagActionRequiredToStatusWriter(invalidFieldValueMessages);
         },

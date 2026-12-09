@@ -99,6 +99,10 @@ test.describe("Dashboard-controlled DPF setting", () => {
         const component = await mount(<DashboardControlledSettingHarness blocked={false} />);
 
         await expect(component.getByText("Dashboard value not valid here")).toBeVisible();
+        await expect(component.getByText("Dashboard value not valid here")).toHaveClass(/text-info-subtle/);
+        await expect(
+            component.getByLabel('Controlled by the dashboard setting "Time", whose value is not available here'),
+        ).toHaveClass(/text-info-subtle/);
     });
 
     test("shows why it is blocked instead of reporting the dashboard value as unavailable", async ({ mount }) => {

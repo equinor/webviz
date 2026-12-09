@@ -4,7 +4,7 @@ import { useAtom, useSetAtom } from "jotai";
 
 import type { HoverService } from "@framework/HoverService";
 import type { ViewContext } from "@framework/ModuleContext";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter, useViewStatusWriter } from "@framework/StatusWriter";
 import type { SyncSettingsService } from "@framework/SyncSettingsService";
 import type { WorkbenchSession } from "@framework/WorkbenchSession";
 import type { WorkbenchSettings } from "@framework/WorkbenchSettings";
@@ -155,6 +155,7 @@ VISUALIZATION_ASSEMBLER.registerDataProviderTransformers(
 
 export function DataProvidersWrapper(props: DataProvidersWrapperProps): React.ReactNode {
     const statusWriter = useViewStatusWriter(props.viewContext);
+    const dashboardStatusWriter = useStatusWriter(props.viewContext, { groupKey: ["dashboard-settings"] });
 
     const fieldIdentifier = props.dataProviderManager.getGlobalSetting("fieldId");
 
@@ -163,6 +164,9 @@ export function DataProvidersWrapper(props: DataProvidersWrapperProps): React.Re
 
     // Assemble visualization of providers
     const assemblerProduct = useVisualizationAssemblerProduct(props.dataProviderManager, VISUALIZATION_ASSEMBLER);
+    for (const message of assemblerProduct.aggregatedDashboardSettingMessages) {
+        dashboardStatusWriter.flagDashboardSettingUnavailable(message);
+    }
 
     if (assemblerProduct.children.length === 0) {
         statusWriter.addWarning("Create intersection view to visualize");

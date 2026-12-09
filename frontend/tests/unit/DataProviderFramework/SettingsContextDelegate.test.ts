@@ -2,9 +2,11 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { DashboardSettingsService } from "@framework/DashboardSettings/DashboardSettingsService";
 import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
+import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 import { PublishSubscribeDelegate } from "@lib/utils/PublishSubscribeDelegate";
 import {
     SettingsContextDelegate,
+    SettingsContextDelegateTopic,
     SettingsContextStatus,
 } from "@modules/_shared/DataProviderFramework/delegates/SettingsContextDelegate";
 import type {
@@ -16,7 +18,11 @@ import { SettingManager } from "@modules/_shared/DataProviderFramework/framework
 import type { CustomSettingsHandler } from "@modules/_shared/DataProviderFramework/interfacesAndTypes/customSettingsHandler";
 import { DropdownNumberSetting } from "@modules/_shared/DataProviderFramework/settings/implementations/DropdownNumberSetting";
 import { DropdownStringSetting } from "@modules/_shared/DataProviderFramework/settings/implementations/DropdownStringSetting";
-import { makeIdentityDpfDashboardSettingAdapter } from "@modules/_shared/DataProviderFramework/settings/SettingRegistry/dashboardSettingAdapters";
+import { TimeOrIntervalSetting } from "@modules/_shared/DataProviderFramework/settings/implementations/TimeOrIntervalSetting";
+import {
+    makeIdentityDpfDashboardSettingAdapter,
+    makeTimePointDpfDashboardSettingAdapter,
+} from "@modules/_shared/DataProviderFramework/settings/SettingRegistry/dashboardSettingAdapters";
 import { Setting } from "@modules/_shared/DataProviderFramework/settings/settingsDefinitions";
 
 const SETTINGS = [Setting.SURFACE_NAME] as const;
@@ -85,6 +91,78 @@ describe("SettingsContextDelegate status with persisted values", () => {
         vi.restoreAllMocks();
     });
 
+    test("notifies when unavailable dashboard-setting details change", () => {
+        const service = new DashboardSettingsService();
+        const realization = service.addSetting(REALIZATION_DASHBOARD_SETTING);
+        const time = service.addSetting(TIME_DASHBOARD_SETTING);
+        realization.registerConstraintSource("other-realization").updateConstraints([3]);
+        time.registerConstraintSource("other-time").updateConstraints([Date.UTC(2020, 0, 1)]);
+
+        const realizationSetting = new SettingManager({
+            type: Setting.REALIZATION,
+            label: "Realization",
+            defaultValue: null,
+            customSettingImplementation: new DropdownNumberSetting(),
+            dashboardSettingAdapter: makeIdentityDpfDashboardSettingAdapter(REALIZATION_DASHBOARD_SETTING),
+        });
+        const timeSetting = new SettingManager({
+            type: Setting.TIME_POINT,
+            label: "Time Point",
+            defaultValue: null,
+            customSettingImplementation: new TimeOrIntervalSetting(),
+            dashboardSettingAdapter: makeTimePointDpfDashboardSettingAdapter(),
+        });
+        const settings = [Setting.REALIZATION, Setting.TIME_POINT] as const;
+        const handler: CustomSettingsHandler<typeof settings> = { settings, setupBindings: () => {} };
+        const { manager } = makeFakeDataProviderManager(service);
+        const context = new SettingsContextDelegate<typeof settings>(handler, manager, {
+            [Setting.REALIZATION]: realizationSetting,
+            [Setting.TIME_POINT]: timeSetting,
+        });
+        realizationSetting.setValueConstraints([1, 2]);
+        timeSetting.setValueConstraints(["2018-01-01T00:00:00", "2019-01-01T00:00:00"]);
+        time.setValue(Date.UTC(2018, 0, 1));
+        realization.setValue(3);
+
+        expect(context.getUnavailableDashboardSettings()).toEqual(["Realization"]);
+        const onStatus = vi.fn();
+        context.getPublishSubscribeDelegate().subscribe(SettingsContextDelegateTopic.STATUS, onStatus);
+
+        time.setValue(Date.UTC(2020, 0, 1));
+
+        expect(context.getStatus()).toBe(SettingsContextStatus.DASHBOARD_SETTING_UNAVAILABLE);
+        expect(context.getUnavailableDashboardSettings()).toEqual(["Realization", "Time Point"]);
+        expect(onStatus).toHaveBeenCalledTimes(1);
+        context.beforeDestroy();
+    });
+
+    test("identifies unavailable dashboard values only after the setting settles", () => {
+        const dashboardSettingsService = new DashboardSettingsService();
+        const realization = dashboardSettingsService.addSetting(REALIZATION_DASHBOARD_SETTING);
+        const otherSource = realization.registerConstraintSource("other");
+        otherSource.updateConstraints([3]);
+        const { context, setting } = makeRealizationContext(dashboardSettingsService);
+        setting.setValueConstraints([1, 2]);
+        realization.setValue(3);
+
+        expect(context.getUnavailableDashboardSettings()).toEqual(["Realization"]);
+        expect(context.getStatus()).toBe(SettingsContextStatus.DASHBOARD_SETTING_UNAVAILABLE);
+        expect(context.getInvalidSettings()).toEqual(["Realization"]);
+        expect(context.getInvalidSettings({ excludeDashboardControlled: true })).toEqual([]);
+
+        setting.setLoading(true);
+        expect(context.getUnavailableDashboardSettings()).toEqual([]);
+        setting.setLoading(false);
+
+        setting.setBlocked(true, ["Ensemble"]);
+        expect(context.getUnavailableDashboardSettings()).toEqual([]);
+        setting.setBlocked(false, []);
+
+        realization.setValue(1);
+        expect(context.getUnavailableDashboardSettings()).toEqual([]);
+        expect(context.getStatus()).toBe(SettingsContextStatus.VALID_SETTINGS);
+    });
+
     test("is LOADING while a persisted value waits for value constraints", () => {
         const { context, publishGlobalSettings } = makeContext();
         context.deserializeSettings({ [Setting.SURFACE_NAME]: JSON.stringify("A") }, () => {});
@@ -113,6 +191,7 @@ describe("SettingsContextDelegate status with persisted values", () => {
 
         expect(context.getStatus()).toBe(SettingsContextStatus.INVALID_SETTINGS);
         expect(setting.isPersistedValue()).toBe(true);
+        expect(context.getInvalidSettings({ excludeDashboardControlled: true })).toEqual(["Surface Name"]);
     });
 
     test("is INVALID_SETTINGS when the persisted value failed to deserialize, even if the default is valid", () => {
