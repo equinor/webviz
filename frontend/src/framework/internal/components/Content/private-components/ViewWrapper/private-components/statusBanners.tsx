@@ -33,6 +33,7 @@ type StatusBannersProps = {
     workbench: Workbench;
     moduleInstance: ModuleInstance<any, any>;
     statusIconRef: React.RefObject<HTMLSpanElement>;
+    isVisible: boolean;
 };
 
 const DATA_STATUS_BANNER_MIN_TIMEOUT_MS = 5000;
@@ -68,6 +69,7 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
     const requestFailureBanner = useTransientStatusBanner({
         activeEntries: requestFailures,
         isLoading,
+        isVisible: props.isVisible,
         minTimeoutMs: REQUEST_FAILURE_BANNER_MIN_TIMEOUT_MS,
         makeText: makeRequestFailureText,
         flightTargetRef: props.statusIconRef,
@@ -79,6 +81,7 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
     const dataErrorBanner = useTransientStatusBanner({
         activeEntries: dataErrors,
         isLoading,
+        isVisible: props.isVisible,
         minTimeoutMs: DATA_STATUS_BANNER_MIN_TIMEOUT_MS,
         makeText: makeDataStatusText,
         flightTargetRef: props.statusIconRef,
@@ -86,6 +89,7 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
     const warningBanner = useTransientStatusBanner({
         activeEntries: warnings,
         isLoading,
+        isVisible: props.isVisible,
         minTimeoutMs: DATA_STATUS_BANNER_MIN_TIMEOUT_MS,
         makeText: makeDataStatusText,
         flightTargetRef: props.statusIconRef,

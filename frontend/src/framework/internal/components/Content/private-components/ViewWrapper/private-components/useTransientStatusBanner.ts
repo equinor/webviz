@@ -12,6 +12,7 @@ export type TransientStatusBannerOptions = {
     /** Statuses that can be announced. Must be reference stable while unchanged */
     activeEntries: readonly StatusEntry[];
     isLoading: boolean;
+    isVisible: boolean;
     /** The banner is shown at least this long, longer for long texts (up to 15 s) */
     minTimeoutMs: number;
     /** The banner text, used to make the timeout longer for long texts */
@@ -36,7 +37,7 @@ export type TransientStatusBanner = {
 export type BannerPauseReason = "hover" | "focus";
 
 // The countdown runs only while there is no reason to pause it
-type CountdownPauseReason = BannerPauseReason | "windowInactive";
+type CountdownPauseReason = BannerPauseReason | "windowInactive" | "hidden";
 
 /**
  * Announces new statuses in a banner that hides itself after a timeout, shown as a countdown bar.
@@ -77,6 +78,18 @@ export function useTransientStatusBanner(options: TransientStatusBannerOptions):
             animation.play();
         }
     }, []);
+
+    React.useLayoutEffect(
+        function pauseWhileHidden() {
+            if (options.isVisible) {
+                pauseReasonsRef.current.delete("hidden");
+            } else {
+                pauseReasonsRef.current.add("hidden");
+            }
+            applyPauseState();
+        },
+        [options.isVisible, applyPauseState],
+    );
 
     const cancelFlight = React.useCallback(function cancelFlight() {
         flightAnimationRef.current?.cancel();
@@ -145,25 +158,32 @@ export function useTransientStatusBanner(options: TransientStatusBannerOptions):
         [cancelFlight],
     );
 
-    const { activeEntries, isLoading } = options;
+    const { activeEntries, isLoading, isVisible } = options;
 
     React.useEffect(
         function trackNewStatuses() {
+            if (!hasInitialSnapshotRef.current) {
+                previousIdentitiesRef.current = new Set(
+                    isVisible ? activeEntries.map((entry) => entry.identity) : [],
+                );
+                hasInitialSnapshotRef.current = true;
+                if (!isLoading) {
+                    return;
+                }
+            }
+
             // While loading, the final status is unknown, so hide the banner and wait for it
             if (isLoading) {
                 clearBannerWhileLoading();
                 return;
             }
 
-            const activeEntriesByIdentity = new Map(activeEntries.map((entry) => [entry.identity, entry]));
-            const activeIdentities = new Set(activeEntriesByIdentity.keys());
-
-            // Statuses present when the component mounts were already there before - don't announce them
-            if (!hasInitialSnapshotRef.current) {
-                previousIdentitiesRef.current = activeIdentities;
-                hasInitialSnapshotRef.current = true;
+            if (!isVisible) {
                 return;
             }
+
+            const activeEntriesByIdentity = new Map(activeEntries.map((entry) => [entry.identity, entry]));
+            const activeIdentities = new Set(activeEntriesByIdentity.keys());
 
             const newEntries = activeEntries.filter((entry) => !previousIdentitiesRef.current.has(entry.identity));
             previousIdentitiesRef.current = activeIdentities;
@@ -206,7 +226,7 @@ export function useTransientStatusBanner(options: TransientStatusBannerOptions):
             // eslint-disable-next-line @eslint-react/set-state-in-effect
             setCountdownRevision((previous) => previous + 1);
         },
-        [activeEntries, isLoading, cancelFlight, clearBannerWhileLoading],
+        [activeEntries, isLoading, isVisible, cancelFlight, clearBannerWhileLoading],
     );
 
     React.useEffect(

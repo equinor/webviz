@@ -9,6 +9,7 @@ import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import type { StackedStatusItem, StatusStack } from "@framework/ModuleInstanceStatus";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { useStatusWriter } from "@framework/StatusWriter";
+import { isQueryLoading } from "@framework/utils/queryUtils";
 import type { FieldAnnotations } from "@lib/components/Setting";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 import { joinStringArrayToHumanReadableString } from "@modules/SimulationTimeSeries/utils/stringUtils";
@@ -67,6 +68,7 @@ export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsCon
     const selectedEnsembleIdents = useAtomValue(selectedEnsembleIdentsAtom).value ?? [];
     const selectedVectorNames = useAtomValue(selectedVectorNamesAtom);
 
+    requestsStatusWriter.setLoading(vectorListQueries.some(isQueryLoading));
     reportQueryErrors(requestsStatusWriter, vectorListQueries);
 
     const handlePanelAnnotationsChange = React.useCallback(
@@ -98,9 +100,12 @@ export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsCon
         }
     }
 
-    for (const ensembleIdent of selectedEnsembleIdents) {
-        warnIfVectorsMissingInEnsemble(ensembleIdent);
-    }
+    selectedEnsembleIdents.forEach((ensembleIdent, index) => {
+        const query = vectorListQueries[index];
+        if (query?.isEnabled && query.isSuccess) {
+            warnIfVectorsMissingInEnsemble(ensembleIdent);
+        }
+    });
 
     return { handlePanelAnnotationsChange };
 }

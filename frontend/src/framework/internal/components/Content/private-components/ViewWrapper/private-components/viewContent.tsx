@@ -29,11 +29,12 @@ type ViewContentProps = {
     moduleInstance: ModuleInstance<any, any>;
     workbench: Workbench;
     statusIconRef: React.RefObject<HTMLSpanElement>;
+    isViewVisible: boolean;
 };
 
 export const ViewContent = React.memo((props: ViewContentProps) => {
     const workbenchSession = useActiveSession();
-    const { dashboard } = useDashboard();
+    const { dashboard, isActive } = useDashboard();
     const importState = useModuleInstanceTopicValue(props.moduleInstance, ModuleInstanceTopic.IMPORT_STATUS);
     const moduleInstanceLifeCycleState = useModuleInstanceTopicValue(
         props.moduleInstance,
@@ -165,6 +166,7 @@ export const ViewContent = React.memo((props: ViewContentProps) => {
                     workbench={props.workbench}
                     moduleInstance={props.moduleInstance}
                     statusIconRef={props.statusIconRef}
+                    isVisible={isActive && props.isViewVisible}
                 />
                 <div className="px-2xs py-2xs h-full w-full">
                     <DebugProfiler

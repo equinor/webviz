@@ -192,6 +192,7 @@ export const ViewWrapper: React.FC<ViewWrapperProps> = (props) => {
                             workbench={props.workbench}
                             moduleInstance={props.moduleInstance}
                             statusIconRef={statusIconRef}
+                            isViewVisible={!props.isMinimized && !props.changingLayout}
                         />
                         <ChannelReceiverNodesWrapper
                             forwardedRef={ref}
