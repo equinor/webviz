@@ -1,6 +1,7 @@
 import React from "react";
 
 import { Input, Warning } from "@mui/icons-material";
+import { useAtomValue } from "jotai";
 
 import type { Parameter } from "@framework/EnsembleParameters";
 import { ParameterIdent } from "@framework/EnsembleParameters";
@@ -17,6 +18,7 @@ import { isVaryingNumericParameter } from "@modules/_shared/parameterUtils";
 import type { Interfaces } from "../interfaces";
 import { PlotType } from "../typesAndEnums";
 
+import { highlightedRealizationAtom } from "./atoms/dashboardSettingAtoms";
 import type { scatterPlotParameterResponseData } from "./utils/scatterPlotParameterResponseFigure";
 import { ScatterPlotParameterResponseFigure } from "./utils/scatterPlotParameterResponseFigure";
 
@@ -39,10 +41,12 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
     const [prevParameterIdentString, setPrevParameterIdentString] = React.useState<string | null>(null);
     const [prevSize, setPrevSize] = React.useState<Size2D | null>(null);
     const [prevShowTrendline, setPrevShowTrendline] = React.useState<boolean>(false);
+    const [prevHighlightedRealization, setPrevHighlightedRealization] = React.useState<number | null>(null);
 
     const plotType = viewContext.useSettingsToViewInterfaceValue("plotType");
     const parameterIdentString = viewContext.useSettingsToViewInterfaceValue("parameterIdentString");
     const showTrendline = viewContext.useSettingsToViewInterfaceValue("showTrendline");
+    const highlightedRealization = useAtomValue(highlightedRealizationAtom);
 
     const ensembleSet = workbenchSession.getEnsembleSet();
     const statusWriter = useViewStatusWriter(viewContext);
@@ -62,12 +66,14 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
         plotType !== prevPlotType ||
         parameterIdentString !== prevParameterIdentString ||
         prevShowTrendline !== showTrendline ||
+        highlightedRealization !== prevHighlightedRealization ||
         wrapperDivSize !== prevSize
     ) {
         setRevNumberResponse(receiverResponse.revisionNumber);
         setPrevParameterIdentString(parameterIdentString);
         setPrevPlotType(plotType);
         setPrevShowTrendline(showTrendline);
+        setPrevHighlightedRealization(highlightedRealization);
 
         setPrevSize(wrapperDivSize);
 
@@ -191,7 +197,14 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
 
                     const channelTitle = `${parameterIdent.name} / <b>${responseChannelData.metaData.displayString}`;
 
-                    figure.addSubplot(scatterPlotData, rowIndex + 1, colIndex + 1, cellIndex + 1, channelTitle);
+                    figure.addSubplot(
+                        scatterPlotData,
+                        rowIndex + 1,
+                        colIndex + 1,
+                        cellIndex + 1,
+                        channelTitle,
+                        highlightedRealization,
+                    );
 
                     cellIndex++;
                 }
