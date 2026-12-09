@@ -65,7 +65,7 @@ function reportError(
     const message = apiErrorHelper.makeUserFacingMessage();
     const options: AddStatusOptions = {
         key: errorUpdateCount !== null ? `${message} (${errorUpdateCount})` : undefined,
-        additionalInfo: makeAdditionalInfo(apiErrorHelper),
+        additionalInfo: makeApiErrorDetails(apiErrorHelper),
     };
 
     if (apiErrorHelper.isRetryable()) {
@@ -76,7 +76,10 @@ function reportError(
     statusWriter.addError(message, options);
 }
 
-function makeAdditionalInfo(apiErrorHelper: ApiErrorHelper): Record<string, string | number> {
+/**
+ * Details of an API error, as shown with its status and its log entry: endpoint, status code, service and type.
+ */
+export function makeApiErrorDetails(apiErrorHelper: ApiErrorHelper): Record<string, string | number> {
     const additionalInfo: Record<string, string | number> = {
         endpoint: apiErrorHelper.getEndPoint(),
     };

@@ -1,10 +1,12 @@
 import React from "react";
 
+import type { PopoverRootActions } from "@base-ui/react";
 import {
     Block,
     Close,
     CloseFullscreen,
     Error,
+    History,
     Input,
     Link,
     MoreVert,
@@ -13,8 +15,12 @@ import {
     Warning,
 } from "@mui/icons-material";
 
-import { GuiEvent, GuiState, useGuiValue } from "@framework/GuiMessageBroker";
+import { GuiEvent, GuiState, RightDrawerContent, useGuiValue, useSetGuiState } from "@framework/GuiMessageBroker";
 import { useDashboard } from "@framework/internal/components/DashboardContext";
+import {
+    SETTINGS_PANEL_DEFAULT_VISIBLE_WIDTH_PERCENT,
+    SETTINGS_PANEL_MIN_VISIBLE_WIDTH_PERCENT,
+} from "@framework/internal/components/SettingsContentPanels";
 import { ChannelManagerNotificationTopic } from "@framework/internal/DataChannels/ChannelManager";
 import { ModuleInstanceStatusManagerTopic } from "@framework/internal/ModuleInstanceStatusManager";
 import { countStatusEntries, makeDisplayedStatusEntries } from "@framework/internal/statusEntryUtils";
@@ -384,6 +390,7 @@ type CompactHeaderActionsProps = HeaderActionsProps & {
 
 function CompactHeaderActions(props: CompactHeaderActionsProps): React.ReactNode {
     const syncedSettings = useModuleInstanceTopicValue(props.moduleInstance, ModuleInstanceTopic.SYNCED_SETTINGS);
+    const showModuleLog = useShowModuleLog(props.workbench, props.moduleInstance.getId());
 
     return (
         <div className="gap-4xs flex shrink-0 items-center">
@@ -434,6 +441,7 @@ function CompactHeaderActions(props: CompactHeaderActionsProps): React.ReactNode
                             text={makeStatusText(props.numErrors, props.numWarnings, props.numActionRequired)}
                         />
                     )}
+                    <Menu.Item icon={<History fontSize="inherit" />} text="Show module log" onClick={showModuleLog} />
                     {props.hasDataReceiver && !props.isSnapshotMode && (
                         <Menu.Item
                             icon={<Input fontSize="inherit" />}
@@ -679,6 +687,9 @@ type StatusIndicatorProps = {
 };
 
 function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
+    const popoverActionsRef = React.useRef<PopoverRootActions | null>(null);
+    const showModuleLog = useShowModuleLog(props.workbench, props.moduleInstance.getId());
+
     const statusManager = props.moduleInstance.getStatusManager();
     const statusEntries = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.STATUSES);
     const isLoading = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.LOADING);
@@ -712,7 +723,7 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
                 : "All statuses acknowledged";
 
         stateIndicators.push(
-            <Popover.Root key="state-indicator-warning">
+            <Popover.Root key="state-indicator-warning" actionsRef={popoverActionsRef}>
                 <Popover.Trigger variant="ghost" size="small" iconOnly tone="neutral" aria-label={badgeTitle}>
                     <Tooltip content={badgeTitle} side="bottom">
                         <Badge
@@ -777,6 +788,26 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
         );
     }
 
+    stateIndicators.push(
+        <Tooltip content="Show log for this module" key="header-module-log">
+            <Button
+                onClick={showModuleLog}
+                variant="ghost"
+                tone="neutral"
+                size="small"
+                iconOnly
+                aria-label="Show log for this module"
+            >
+                <History fontSize="inherit" />
+            </Button>
+        </Tooltip>,
+    );
+
+    function handleShowLogFromPopoverClick() {
+        popoverActionsRef.current?.close();
+        showModuleLog();
+    }
+
     return <>{stateIndicators}</>;
 }
 
@@ -784,4 +815,25 @@ function makeAdditionalInfoText(additionalInfo: Readonly<Record<string, string |
     return Object.entries(additionalInfo)
         .map(([key, value]) => `${key}: ${value}`)
         .join(" · ");
+}
+
+function useShowModuleLog(workbench: Workbench, moduleInstanceId: string): () => void {
+    const { dashboard } = useDashboard();
+    const guiMessageBroker = workbench.getGuiMessageBroker();
+    const setRightSettingsPanelWidth = useSetGuiState(guiMessageBroker, GuiState.RightSettingsPanelWidthInPercent);
+    const setRightDrawerContent = useSetGuiState(guiMessageBroker, GuiState.RightDrawerContent);
+
+    return React.useCallback(
+        function showModuleLog() {
+            if (
+                guiMessageBroker.getState(GuiState.RightSettingsPanelWidthInPercent) <=
+                SETTINGS_PANEL_MIN_VISIBLE_WIDTH_PERCENT
+            ) {
+                setRightSettingsPanelWidth(SETTINGS_PANEL_DEFAULT_VISIBLE_WIDTH_PERCENT);
+            }
+            dashboard.setActiveModuleInstanceId(moduleInstanceId);
+            setRightDrawerContent(RightDrawerContent.ModuleInstanceLog);
+        },
+        [guiMessageBroker, setRightSettingsPanelWidth, dashboard, moduleInstanceId, setRightDrawerContent],
+    );
 }
