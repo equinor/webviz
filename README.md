@@ -85,6 +85,7 @@ You can update, for example, the `review` branch with the state of another featu
 git push upstream <featurebranchname>:review --force
 ```
 
+
 The `review2` and `review3` branches are updated similarly. The `main` branch only accepts commits through pull requests.
 
 NB: Note that Radix will always use the `radixconfig.yml` as it is in `main` branch (unless changed in Radix UI).
