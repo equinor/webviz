@@ -127,6 +127,8 @@ export const regularEnsembleHistoricalVectorDataQueriesAtom = atomWithQueries((g
     const { regularEnsembleVectorSpecifications } = get(categorizedVectorSpecificationsAtom);
     const showHistorical = get(showHistoricalAtom);
     const resampleFrequency = get(resampleFrequencyAtom);
+    const ensembleSet = get(EnsembleSetAtom);
+    const logger = get(CurrentModuleLoggerAtom);
 
     // Vector specifications for Regular Ensemble that have historical vectors
     const vectorSpecificationsWithHistorical = regularEnsembleVectorSpecifications.filter(
@@ -134,15 +136,21 @@ export const regularEnsembleHistoricalVectorDataQueriesAtom = atomWithQueries((g
     );
 
     const queries = vectorSpecificationsWithHistorical.map(({ item }) => {
-        const options = getHistoricalVectorDataOptions({
-            query: {
-                case_uuid: item.ensembleIdent.getCaseUuid(),
-                ensemble_name: item.ensembleIdent.getEnsembleName(),
-                non_historical_vector_name: item.vectorName,
-                resampling_frequency: resampleFrequency ?? Frequency_api.MONTHLY,
-                ...makeCacheBustingQueryParam(item.ensembleIdent),
-            },
-        });
+        const ensembleName =
+            ensembleSet.findEnsemble(item.ensembleIdent)?.getDisplayName() ?? item.ensembleIdent.toString();
+        const options = withRequestLogging(
+            getHistoricalVectorDataOptions({
+                query: {
+                    case_uuid: item.ensembleIdent.getCaseUuid(),
+                    ensemble_name: item.ensembleIdent.getEnsembleName(),
+                    non_historical_vector_name: item.vectorName,
+                    resampling_frequency: resampleFrequency ?? Frequency_api.MONTHLY,
+                    ...makeCacheBustingQueryParam(item.ensembleIdent),
+                },
+            }),
+            logger,
+            `historical data of ${item.vectorName} for ${ensembleName}`,
+        );
 
         return () => ({
             ...options,
@@ -193,6 +201,8 @@ export const regularEnsembleHistoricalVectorDataQueriesAtom = atomWithQueries((g
 export const vectorObservationsQueriesAtom = atomWithQueries((get) => {
     const showObservations = get(showObservationsAtom);
     const vectorSpecifications = get(vectorSpecificationsAtom);
+    const ensembleSet = get(EnsembleSetAtom);
+    const logger = get(CurrentModuleLoggerAtom);
 
     const uniqueEnsembleIdents: RegularEnsembleIdent[] = [];
     for (const { ensembleIdent } of vectorSpecifications) {
@@ -203,13 +213,18 @@ export const vectorObservationsQueriesAtom = atomWithQueries((get) => {
     }
 
     const queries = uniqueEnsembleIdents.map((item) => {
-        const options = getSummaryObservationsOptions({
-            query: {
-                case_uuid: item.getCaseUuid(),
-                ensemble_name: item.getEnsembleName(),
-                ...makeCacheBustingQueryParam(item),
-            },
-        });
+        const ensembleName = ensembleSet.findEnsemble(item)?.getDisplayName() ?? item.toString();
+        const options = withRequestLogging(
+            getSummaryObservationsOptions({
+                query: {
+                    case_uuid: item.getCaseUuid(),
+                    ensemble_name: item.getEnsembleName(),
+                    ...makeCacheBustingQueryParam(item),
+                },
+            }),
+            logger,
+            `observations for ${ensembleName}`,
+        );
         return () => ({
             ...options,
             enabled: Boolean(showObservations && item.getCaseUuid()),
