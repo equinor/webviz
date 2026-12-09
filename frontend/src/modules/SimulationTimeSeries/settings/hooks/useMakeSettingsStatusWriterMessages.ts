@@ -14,7 +14,6 @@ import { useFlagActionRequiredToStatusWriter } from "@modules/_shared/hooks/useA
 import { propagateQueryErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
 import type { FieldAnnotations } from "@lib/components/Setting";
 import { useLogQueries } from "@modules/_shared/hooks/useLogQueries";
-import { propagateQueryWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 import { joinStringArrayToHumanReadableString } from "@modules/SimulationTimeSeries/utils/stringUtils";
 
@@ -49,7 +48,7 @@ function summarizeMissingVectors(items: readonly StackedStatusItem[]): string {
 
 /**
  * Single place for all status writes for the SimulationTimeSeries settings:
- * - Reports vector list query errors and warnings.
+ * - Reports vector list query errors.
  * - Exposes `handlePanelAnnotationsChange` for `Setting.Panel`'s `onAnnotationsChange`, so every
  *   field's error annotations are reported as ActionRequired without each field wiring it manually.
  * - Warns when a valid selected vector does not exist in one of several selected ensembles. Vectors that exist in
@@ -70,8 +69,6 @@ export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsCon
     const selectedVectorNames = useAtomValue(selectedVectorNamesAtom);
 
     reportQueryErrors(statusWriter, vectorListQueries);
-
-    propagateQueryWarningsToStatusWriter(vectorListQueries, statusWriter);
 
     useLogQueries(settingsContext, vectorListQueries, function makeVectorListLabel(index) {
         const ensembleIdent = selectedEnsembleIdents[index];
