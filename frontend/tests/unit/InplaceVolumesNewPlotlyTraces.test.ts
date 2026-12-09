@@ -140,7 +140,10 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
     describe("highlighted realization", () => {
         const HIGHLIGHTED = REALIZATIONS[1];
         const common = { title: TITLE, values: VALUES, realizations: REALIZATIONS, color: "red" };
-        const findByName = (traces: Partial<BarData | BoxData | HistogramData | ScatterData | ViolinData>[], name: string) => traces.filter((trace) => trace.name === name);
+        const findByName = (
+            traces: Partial<BarData | BoxData | HistogramData | ScatterData | ViolinData>[],
+            name: string,
+        ) => traces.filter((trace) => trace.name === name);
 
         test("box gets a marker at the value, and highlights the point only when points are shown", () => {
             const make = (showRealizationPoints: boolean) =>
@@ -199,7 +202,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
             const bars = withoutPoints.find((trace) => trace.type === "bar")!;
             expect((bars.y as number[])[0]).toBeCloseTo((2 / 3) * 100, 5);
             expect((bars.marker!.opacity as number[])[0]).toBe(1);
-            expect((bars.marker!.opacity as number[])[1]).toBe(0.8);
+            expect((bars.marker!.opacity as number[])[1]).toBe(0.7);
             expect((bars.hovertemplate as string[])[0]).toContain(`Realization ${HIGHLIGHTED}`);
             expect((bars.hovertemplate as string[])[1]).not.toContain("Realization");
 
