@@ -375,7 +375,9 @@ function makeStatusText(statusCounts: StatusCounts): string {
         parts.push(`${numWarnings} warning${numWarnings > 1 ? "s" : ""}`);
     }
     if (numDashboardSettingsUnavailable > 0) {
-        parts.push(`${numDashboardSettingsUnavailable} unavailable dashboard setting${numDashboardSettingsUnavailable > 1 ? "s" : ""}`);
+        parts.push(
+            `${numDashboardSettingsUnavailable} unavailable dashboard setting${numDashboardSettingsUnavailable > 1 ? "s" : ""}`,
+        );
     }
 
     return parts.join(", ");

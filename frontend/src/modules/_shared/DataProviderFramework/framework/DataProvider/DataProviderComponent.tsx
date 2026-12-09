@@ -61,13 +61,13 @@ export function DataProviderComponent(props: DataProviderComponentProps): React.
             title={<EditName item={props.dataProvider} />}
             startAdornment={<StartActions dataProvider={props.dataProvider} />}
             endAdornment={<EndActions dataProvider={props.dataProvider} />}
-                        headerClassNames={
-                                isErrorOrInvalid
-                                        ? "bg-danger-canvas!"
-                                        : status === DataProviderStatus.DASHBOARD_SETTING_UNAVAILABLE
-                                            ? "bg-info-canvas!"
-                                            : undefined
-                        }
+            headerClassNames={
+                isErrorOrInvalid
+                    ? "bg-danger-canvas!"
+                    : status === DataProviderStatus.DASHBOARD_SETTING_UNAVAILABLE
+                      ? "bg-info-canvas!"
+                      : undefined
+            }
         >
             <div className="bg-neutral/20 relative">
                 <ErrorOverlay itemDelegate={props.dataProvider.getItemDelegate()} isExpanded={isExpanded} />

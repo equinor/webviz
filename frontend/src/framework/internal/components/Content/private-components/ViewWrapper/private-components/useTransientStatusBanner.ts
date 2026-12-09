@@ -163,9 +163,7 @@ export function useTransientStatusBanner(options: TransientStatusBannerOptions):
     React.useEffect(
         function trackNewStatuses() {
             if (!hasInitialSnapshotRef.current) {
-                previousIdentitiesRef.current = new Set(
-                    isVisible ? activeEntries.map((entry) => entry.identity) : [],
-                );
+                previousIdentitiesRef.current = new Set(isVisible ? activeEntries.map((entry) => entry.identity) : []);
                 hasInitialSnapshotRef.current = true;
                 if (!isLoading) {
                     return;

@@ -290,10 +290,15 @@ export class SettingsContextDelegate<
     }
 
     // The labels of the shown settings that make the settings invalid, including those still holding a rejected persisted value
-    getInvalidSettings({ excludeDashboardControlled = false }: { excludeDashboardControlled?: boolean } = {}): string[] {
+    getInvalidSettings({
+        excludeDashboardControlled = false,
+    }: { excludeDashboardControlled?: boolean } = {}): string[] {
         const invalidSettings: string[] = [];
         for (const key in this._settings) {
-            if (this.isSettingInvalid(key) && (!excludeDashboardControlled || !this._settings[key].isDashboardControlled())) {
+            if (
+                this.isSettingInvalid(key) &&
+                (!excludeDashboardControlled || !this._settings[key].isDashboardControlled())
+            ) {
                 invalidSettings.push(this._settings[key].getLabel());
             }
         }

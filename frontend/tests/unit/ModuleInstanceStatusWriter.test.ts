@@ -57,7 +57,10 @@ describe("ModuleInstanceStatusWriter logging", () => {
         const { logger, entries } = makeLogger();
         const render = makeRenderingWriter(logger);
         function writeStatuses(writer: ModuleInstanceStatusWriter) {
-            writer.addRetryableError("Service unavailable", undefined, { additionalInfo: { statusCode: 503 }, log: true });
+            writer.addRetryableError("Service unavailable", undefined, {
+                additionalInfo: { statusCode: 503 },
+                log: true,
+            });
             writer.addError("Delta ensembles cannot be used with RAW resampling frequency", { log: true });
             writer.addWarning("Realization 3 is missing", { log: true });
             writer.flagActionRequired("No ensemble selected", { log: true });
@@ -136,16 +139,18 @@ describe("dashboard-setting status", () => {
     });
 
     it("counts an unavailable dashboard value separately from errors", () => {
-        const counts = countStatusEntries([{
-            id: "dashboard-setting",
-            identity: "dashboard-setting",
-            groupKey: ["settings"],
-            category: StatusCategory.DASHBOARD_SETTING_UNAVAILABLE,
-            message: "Dashboard value is not available here",
-            additionalInfo: null,
-            canRetry: false,
-            stack: null,
-        }]);
+        const counts = countStatusEntries([
+            {
+                id: "dashboard-setting",
+                identity: "dashboard-setting",
+                groupKey: ["settings"],
+                category: StatusCategory.DASHBOARD_SETTING_UNAVAILABLE,
+                message: "Dashboard value is not available here",
+                additionalInfo: null,
+                canRetry: false,
+                stack: null,
+            },
+        ]);
 
         expect(counts).toMatchObject({ numDashboardSettingsUnavailable: 1, numErrors: 0 });
     });
