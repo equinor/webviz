@@ -4,7 +4,7 @@ import { Close, Deselect, SelectAll } from "@mui/icons-material";
 import { isEqual } from "lodash-es";
 
 import { Field, useFieldStateDataAttributes } from "@lib/components/Field";
-import { handleListKeyboardNavigation } from "@lib/utils/listKeyboardNavigation";
+import { ensureKeyboardSelectionInView, handleListKeyboardNavigation } from "@lib/utils/listKeyboardNavigation";
 import { resolveClassNames } from "@lib/utils/resolveClassNames";
 
 import { withDefaults } from "../_shared/utils/defaultProps";
@@ -251,10 +251,14 @@ function SelectComponent<TValue = string>(props: SelectProps<TValue>, ref: React
 
         if (res.newFocusIndex !== undefined) {
             const focusIdx = res.newFocusIndex;
-            setCurrentFocusIndex(focusIdx);
-            setVirtualizationStartIndex((prev) =>
-                ensureKeyboardSelectionInView(prev, reportedVirtualizationStartIndex, focusIdx, defaultedProps.size),
+            const newVertIndex = ensureKeyboardSelectionInView(
+                reportedVirtualizationStartIndex,
+                focusIdx,
+                defaultedProps.size,
             );
+
+            setCurrentFocusIndex(focusIdx);
+            setVirtualizationStartIndex(newVertIndex);
         }
 
         if (res.newAnchorIndex !== undefined) {
@@ -389,23 +393,6 @@ function SelectComponent<TValue = string>(props: SelectProps<TValue>, ref: React
             </div>
         </div>
     );
-}
-
-function ensureKeyboardSelectionInView(
-    prevViewStartIndex: number,
-    reportedViewStartIndex: number,
-    keyboardFocusIndex: number,
-    viewSize: number,
-) {
-    if (keyboardFocusIndex >= reportedViewStartIndex + viewSize) {
-        return Math.max(0, keyboardFocusIndex - viewSize + 1);
-    }
-
-    if (keyboardFocusIndex <= reportedViewStartIndex) {
-        return keyboardFocusIndex;
-    }
-
-    return prevViewStartIndex;
 }
 
 export const Select = React.forwardRef(SelectComponent) as <TValue = string>(

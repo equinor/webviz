@@ -90,6 +90,12 @@ export function handleListKeyboardNavigation<T>(args: ListKeyboardNavigationHand
 
         const focusedItem = args.listItems[args.currentFocusIndex];
 
+        if (args.selectedItems[0] === focusedItem) {
+            return {
+                newSelection: [],
+            };
+        }
+
         return {
             newSelection: [focusedItem],
         };
@@ -195,4 +201,16 @@ function isListSelectKey(key: string): boolean {
 
 function isListIndexMoveKey(key: string): boolean {
     return [Key.ArrowUp, Key.ArrowDown, Key.PageUp, Key.PageDown, Key.Home, Key.End].includes(key as Key);
+}
+
+export function ensureKeyboardSelectionInView(currentViewStart: number, keyboardFocusIndex: number, viewSize: number) {
+    if (keyboardFocusIndex >= currentViewStart + viewSize) {
+        return Math.max(0, keyboardFocusIndex - viewSize + 1);
+    }
+
+    if (keyboardFocusIndex <= currentViewStart) {
+        return keyboardFocusIndex;
+    }
+
+    return currentViewStart;
 }

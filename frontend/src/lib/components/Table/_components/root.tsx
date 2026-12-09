@@ -152,26 +152,34 @@ export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function 
 
     // Calculate available body height if the table was to fill the wrapper. This is used for the PendingRows "fill" option to automatically fill the remaining space in the table body.
     // ! This assumes that header and footer sizes are static, and only re-triggers if the wrapper size changes
-    const availableBodyHeight = React.useMemo(() => {
+    const tableBodyHeight = React.useMemo(() => {
         if (!innerWrapperRef.current || !innerTableRef.current) return 0;
 
         const wrapperHeight = wrapperSize.height;
-
         const tableElement = innerTableRef.current;
 
         const headerElement = tableElement.querySelector("thead");
         const footerElement = tableElement.querySelector("tfoot");
 
+        const headerHeight = headerElement?.clientHeight ?? 0;
+        const footerHeight = footerElement?.clientHeight ?? 0;
+
+        const bodyHeight = wrapperHeight - headerHeight - footerHeight;
+        return Math.max(bodyHeight, 0);
+    }, [wrapperSize.height]);
+
+    const availableBodyHeight = React.useMemo(() => {
+        if (!innerWrapperRef.current || !innerTableRef.current) return 0;
+
+        const tableElement = innerTableRef.current;
+
         // TODO: Do we actually use the "partial" fill anywhere?
         const existingRows = tableElement.querySelectorAll("tbody tr:not(.--pending-row)");
         const existingRowsHeight = Array.from(existingRows).reduce((sum, row) => sum + row.clientHeight, 0);
 
-        const headerHeight = headerElement?.clientHeight ?? 0;
-        const footerHeight = footerElement?.clientHeight ?? 0;
-
-        const bodyHeight = wrapperHeight - headerHeight - footerHeight - existingRowsHeight;
-        return Math.max(bodyHeight, 0);
-    }, [wrapperSize.height]);
+        const availableBodyHeight = tableBodyHeight - existingRowsHeight;
+        return Math.max(availableBodyHeight, 0);
+    }, [tableBodyHeight]);
 
     const handleColumnSort = React.useCallback(
         function handleColumnSortFunc(columnKey: string, direction: SortDirection, additive: boolean) {
@@ -255,6 +263,7 @@ export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function 
                 <TableRootContext.Provider
                     value={{
                         overflowWrapperRef: innerWrapperRef,
+                        tableBodyHeight: tableBodyHeight,
                         availableBodyHeight: availableBodyHeight,
                         sortable: props.sortable,
                         fixed: props.fixed,
