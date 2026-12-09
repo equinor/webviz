@@ -39,7 +39,7 @@ export function propagateQueryWarningsToStatusWriter(
     statusWriter: WarningStatusWriter,
 ): string[] {
     return propagateWarningsToStatusWriter(
-        queryResults.flatMap((query) => getQueryResultWarnings(query)),
+        queryResults.flatMap((query) => (query.isEnabled ? getQueryResultWarnings(query) : [])),
         statusWriter,
     );
 }

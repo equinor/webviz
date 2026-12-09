@@ -42,6 +42,7 @@ export const ViewWrapper: React.FC<ViewWrapperProps> = (props) => {
     const isActive = props.moduleInstance.getId() === activeModuleInstanceId;
 
     const ref = React.useRef<HTMLDivElement>(null);
+    const warningStatusIconRef = React.useRef<HTMLSpanElement>(null);
 
     const guiMessageBroker = props.workbench.getGuiMessageBroker();
 
@@ -106,7 +107,7 @@ export const ViewWrapper: React.FC<ViewWrapperProps> = (props) => {
         handleModuleClick();
     }
 
-    function makeHeader() {
+    function makeHeader(statusIconRef?: React.RefObject<HTMLSpanElement>) {
         return (
             <Header
                 workbench={props.workbench}
@@ -114,6 +115,7 @@ export const ViewWrapper: React.FC<ViewWrapperProps> = (props) => {
                 isMinimized={props.isMinimized}
                 moduleInstance={props.moduleInstance}
                 isDragged={props.isDragged}
+                warningStatusIconRef={statusIconRef}
                 onPointerDown={handleHeaderPointerDown}
             />
         );
@@ -179,14 +181,18 @@ export const ViewWrapper: React.FC<ViewWrapperProps> = (props) => {
                             },
                         )}
                     />
-                    {makeHeader()}
+                    {makeHeader(warningStatusIconRef)}
                     <div
                         className={resolveClassNames("h-0 grow overflow-auto", {
                             hidden: props.changingLayout || props.isMinimized,
                         })}
                         onClick={handleModuleClick}
                     >
-                        <ViewContent workbench={props.workbench} moduleInstance={props.moduleInstance} />
+                        <ViewContent
+                            workbench={props.workbench}
+                            moduleInstance={props.moduleInstance}
+                            warningStatusIconRef={warningStatusIconRef}
+                        />
                         <ChannelReceiverNodesWrapper
                             forwardedRef={ref}
                             moduleInstance={props.moduleInstance}

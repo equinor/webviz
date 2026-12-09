@@ -8,31 +8,30 @@ import { ApiErrorHelper } from "@framework/utils/ApiErrorHelper";
  */
 export type QueryResultWithError = {
     error: Error | null;
-    errorUpdateCount: number;
+    isEnabled: boolean;
     refetch: () => unknown;
 };
 
 /**
- * Reports the errors of query results. Retryable errors can be retried with the query's `refetch`, and show up
- * again after being dismissed when the query fails again.
+ * Reports errors from enabled queries, with retryable errors using the query's `refetch`.
  */
 export function reportQueryErrors(statusWriter: StatusWriter, queryResults: readonly QueryResultWithError[]): void {
     for (const queryResult of queryResults) {
-        if (!queryResult.error) {
+        if (!queryResult.isEnabled || !queryResult.error) {
             continue;
         }
 
-        reportError(statusWriter, queryResult.error, makeRefetchRetry(queryResult), queryResult.errorUpdateCount);
+        reportError(statusWriter, queryResult.error, makeRefetchRetry(queryResult));
     }
 }
 
 /**
  * Reports errors that are not attached to a query result, e.g. the errors of combined queries.
- * Without `retry`, retryable errors can only be dismissed.
+ * Without `retry`, retryable errors have no retry action.
  */
 export function reportApiErrors(statusWriter: StatusWriter, errors: readonly Error[], retry?: () => void): void {
     for (const error of errors) {
-        reportError(statusWriter, error, retry, null);
+        reportError(statusWriter, error, retry);
     }
 }
 
@@ -42,12 +41,7 @@ function makeRefetchRetry(queryResult: QueryResultWithError): () => void {
     };
 }
 
-function reportError(
-    statusWriter: StatusWriter,
-    error: Error,
-    retry: (() => void) | undefined,
-    errorUpdateCount: number | null,
-): void {
+function reportError(statusWriter: StatusWriter, error: Error, retry: (() => void) | undefined): void {
     if (error instanceof CancelledError) {
         return;
     }
@@ -64,7 +58,6 @@ function reportError(
 
     const message = apiErrorHelper.makeUserFacingMessage();
     const options: AddStatusOptions = {
-        key: errorUpdateCount !== null ? `${message} (${errorUpdateCount})` : undefined,
         additionalInfo: makeApiErrorDetails(apiErrorHelper),
     };
 

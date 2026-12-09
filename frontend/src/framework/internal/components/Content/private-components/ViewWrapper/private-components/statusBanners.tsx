@@ -1,337 +1,475 @@
 import React from "react";
 
-import { Close, ExpandLess, ExpandMore } from "@mui/icons-material";
-
-import { GuiState, LeftSettingsPanelContent, useGuiValue, useSetGuiState } from "@framework/GuiMessageBroker";
-import { useDashboard } from "@framework/internal/components/DashboardContext";
-import { DashboardTopic } from "@framework/internal/Dashboard";
-import type { StatusEntry } from "@framework/internal/ModuleInstanceStatusManager";
-import { ModuleInstanceStatusManagerTopic } from "@framework/internal/ModuleInstanceStatusManager";
 import {
-    countStatusEntries,
+    ModuleInstanceStatusManagerTopic,
+    type ModuleInstanceStatusManager,
+    type StatusEntry,
+} from "@framework/internal/ModuleInstanceStatusManager";
+import { useUserSettings } from "@framework/internal/providers/UserSettingsProvider";
+import {
     makeActionRequiredText,
     makeDisplayedStatusEntries,
+    makeStatusItems,
 } from "@framework/internal/statusEntryUtils";
 import type { ModuleInstance } from "@framework/ModuleInstance";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import type { Workbench } from "@framework/Workbench";
 import { Button } from "@lib/components/Button";
+import { Popover } from "@lib/components/Popover";
+import { Tooltip } from "@lib/components/Tooltip";
 import { Typography } from "@lib/components/Typography";
 import { usePublishSubscribeTopicValue } from "@lib/utils/PublishSubscribeDelegate";
 import { resolveClassNames } from "@lib/utils/resolveClassNames";
 
 import { StatusCategoryIcon } from "./statusCategoryIcon";
-import { Chip } from "@lib/components/Chip";
+import { StatusOverview } from "./statusOverview";
+import { useModuleSettingsNavigation } from "./useModuleSettingsNavigation";
 
 type StatusBannersProps = {
     workbench: Workbench;
     moduleInstance: ModuleInstance<any, any>;
+    warningStatusIconRef: React.RefObject<HTMLSpanElement>;
 };
 
-/**
- * Shows the module instance's statuses as banners over the top of its view, most severe first.
- */
-export function StatusBanners(props: StatusBannersProps): React.ReactNode {
-    const { dashboard } = useDashboard();
-    const activeModuleInstanceId = usePublishSubscribeTopicValue(dashboard, DashboardTopic.ACTIVE_MODULE_INSTANCE_ID);
-    const isLeftSettingsPanelCollapsed = useGuiValue(
-        props.workbench.getGuiMessageBroker(),
-        GuiState.LeftSettingsPanelIsCollapsed,
-    );
-    const leftSettingsPanelContent = useGuiValue(
-        props.workbench.getGuiMessageBroker(),
-        GuiState.LeftSettingsPanelContent,
-    );
-    const setLeftSettingsPanelContent = useSetGuiState(
-        props.workbench.getGuiMessageBroker(),
-        GuiState.LeftSettingsPanelContent,
-    );
-    const setLeftSettingsPanelIsCollapsed = useSetGuiState(
-        props.workbench.getGuiMessageBroker(),
-        GuiState.LeftSettingsPanelIsCollapsed,
-    );
+const DATA_STATUS_BANNER_MIN_TIMEOUT_MS = 5000;
+const DATA_STATUS_BANNER_MS_PER_CHARACTER = 40;
 
+export function StatusBanners(props: StatusBannersProps): React.ReactNode {
+    const { settings, setShowStatusBanners } = useUserSettings();
+    const { areSettingsVisible, openSettings } = useModuleSettingsNavigation(
+        props.workbench,
+        props.moduleInstance.getId(),
+    );
     const statusManager = props.moduleInstance.getStatusManager();
     const statusEntries = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.STATUSES);
     const isLoading = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.LOADING);
-
-    const bannerEntries = makeDisplayedStatusEntries(statusEntries, isLoading).filter(function isBannerShown(entry) {
-        return !entry.acknowledged;
-    });
-    const { numActionRequired } = countStatusEntries(bannerEntries);
-    const bannerItems = makeBannerItems(
-        bannerEntries.filter((entry) => entry.category !== StatusCategory.ACTION_REQUIRED),
+    const entries = React.useMemo(
+        () => makeDisplayedStatusEntries(statusEntries, isLoading),
+        [statusEntries, isLoading],
     );
-    const areSettingsVisible =
-        !isLeftSettingsPanelCollapsed &&
-        leftSettingsPanelContent === LeftSettingsPanelContent.ModuleSettings &&
-        activeModuleInstanceId === props.moduleInstance.getId();
+    const actionRequired = entries.filter((entry) => entry.category === StatusCategory.ACTION_REQUIRED);
+    const requestFailures = entries.filter((entry) => entry.category === StatusCategory.RETRYABLE_ERROR);
+    const activeDataStatuses = React.useMemo(
+        () =>
+            entries.filter(
+                (entry) => entry.category === StatusCategory.DATA_ERROR || entry.category === StatusCategory.WARNING,
+            ),
+        [entries],
+    );
+    const details = entries.filter((entry) => entry.category !== StatusCategory.ACTION_REQUIRED);
 
-    if (numActionRequired === 0 && bannerItems.length === 0) {
+    const [transientDataStatuses, setTransientDataStatuses] = React.useState<StatusEntry[]>([]);
+    const hasInitialStatusSnapshotRef = React.useRef(false);
+    const previousDataStatusIdentitiesRef = React.useRef<ReadonlySet<string>>(new Set());
+    const transientDataStatusIdentitiesRef = React.useRef<ReadonlySet<string>>(new Set());
+    const previousCountdownIdentitiesRef = React.useRef<ReadonlySet<string>>(new Set());
+    const warningBannerRef = React.useRef<HTMLDivElement>(null);
+    const countdownRef = React.useRef<HTMLDivElement>(null);
+    const timeoutRef = React.useRef<number | null>(null);
+    const countdownDurationRef = React.useRef(DATA_STATUS_BANNER_MIN_TIMEOUT_MS);
+    const countdownAnimationRef = React.useRef<Animation | null>(null);
+    const flightAnimationRef = React.useRef<Animation | null>(null);
+    const flightCleanupRef = React.useRef<(() => void) | null>(null);
+
+    React.useEffect(
+        function trackNewDataStatuses() {
+            const activeEntriesByIdentity = new Map(activeDataStatuses.map((entry) => [entry.identity, entry]));
+            const activeIdentities = new Set(activeEntriesByIdentity.keys());
+            if (!hasInitialStatusSnapshotRef.current) {
+                if (isLoading) {
+                    return;
+                }
+                previousDataStatusIdentitiesRef.current = activeIdentities;
+                hasInitialStatusSnapshotRef.current = true;
+                return;
+            }
+
+            if (isLoading) {
+                return;
+            }
+
+            const newEntries = activeDataStatuses.filter(
+                (entry) => !previousDataStatusIdentitiesRef.current.has(entry.identity),
+            );
+            previousDataStatusIdentitiesRef.current = activeIdentities;
+
+            if (!settings.showStatusBanners) {
+                if (timeoutRef.current !== null) {
+                    window.clearTimeout(timeoutRef.current);
+                    timeoutRef.current = null;
+                }
+                transientDataStatusIdentitiesRef.current = new Set();
+                // Clear pending transient banners when the global preference is disabled.
+                // eslint-disable-next-line @eslint-react/set-state-in-effect
+                setTransientDataStatuses([]);
+                return;
+            }
+
+            const nextTransientIdentities =
+                newEntries.length > 0
+                    ? new Set(newEntries.map((entry) => entry.identity))
+                    : new Set(
+                          Array.from(transientDataStatusIdentitiesRef.current).filter((identity) =>
+                              activeIdentities.has(identity),
+                          ),
+                      );
+            transientDataStatusIdentitiesRef.current = nextTransientIdentities;
+            const nextTransientStatuses = Array.from(nextTransientIdentities).flatMap((identity) => {
+                const entry = activeEntriesByIdentity.get(identity);
+                return entry ? [entry] : [];
+            });
+            // Reflect new statuses and remove ones that resolved before their timeout.
+            // eslint-disable-next-line @eslint-react/set-state-in-effect
+            setTransientDataStatuses(nextTransientStatuses);
+
+            if (newEntries.length === 0) {
+                if (nextTransientIdentities.size === 0 && timeoutRef.current !== null) {
+                    window.clearTimeout(timeoutRef.current);
+                    timeoutRef.current = null;
+                }
+                return;
+            }
+
+            if (timeoutRef.current !== null) {
+                window.clearTimeout(timeoutRef.current);
+            }
+            const bannerSummary = makeNewDataStatusSummary(nextTransientStatuses, statusManager);
+            const timeoutDuration = Math.max(
+                DATA_STATUS_BANNER_MIN_TIMEOUT_MS,
+                bannerSummary.length * DATA_STATUS_BANNER_MS_PER_CHARACTER,
+            );
+            countdownDurationRef.current = timeoutDuration;
+            flightAnimationRef.current?.cancel();
+            flightCleanupRef.current?.();
+            flightAnimationRef.current = null;
+            flightCleanupRef.current = null;
+            timeoutRef.current = window.setTimeout(function handleDataStatusTimeout() {
+                timeoutRef.current = null;
+                if (transientDataStatusIdentitiesRef.current.size > 0) {
+                    const flight = makeBannerFlight(warningBannerRef.current, props.warningStatusIconRef.current);
+                    if (flight) {
+                        flightAnimationRef.current = flight.animation;
+                        flightCleanupRef.current = flight.cleanup;
+                        flight.animation.onfinish = function removeBannerFlight() {
+                            flight.cleanup();
+                            flightAnimationRef.current = null;
+                            flightCleanupRef.current = null;
+                        };
+                    }
+                }
+                transientDataStatusIdentitiesRef.current = new Set();
+                setTransientDataStatuses([]);
+            }, timeoutDuration);
+        },
+        [activeDataStatuses, isLoading, props.warningStatusIconRef, settings.showStatusBanners, statusManager],
+    );
+
+    React.useEffect(
+        function animateCountdownBar() {
+            const currentIdentities = new Set(transientDataStatuses.map((entry) => entry.identity));
+            const hasNewStatuses = Array.from(currentIdentities).some(
+                (identity) => !previousCountdownIdentitiesRef.current.has(identity),
+            );
+            previousCountdownIdentitiesRef.current = currentIdentities;
+
+            if (currentIdentities.size === 0) {
+                countdownAnimationRef.current?.cancel();
+                countdownAnimationRef.current = null;
+                return;
+            }
+            if (!hasNewStatuses) {
+                return;
+            }
+
+            const countdown = countdownRef.current;
+            if (!countdown) {
+                return;
+            }
+            countdownAnimationRef.current?.cancel();
+            countdownAnimationRef.current = countdown.animate(
+                [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
+                {
+                    duration: countdownDurationRef.current,
+                    easing: "linear",
+                    fill: "forwards",
+                },
+            );
+        },
+        [transientDataStatuses],
+    );
+
+    React.useEffect(function cleanUpBannerTimeoutAndFlight() {
+        return function cleanUp() {
+            if (timeoutRef.current !== null) {
+                window.clearTimeout(timeoutRef.current);
+                timeoutRef.current = null;
+            }
+            countdownAnimationRef.current?.cancel();
+            flightAnimationRef.current?.cancel();
+            flightCleanupRef.current?.();
+            countdownAnimationRef.current = null;
+            flightAnimationRef.current = null;
+            flightCleanupRef.current = null;
+            previousDataStatusIdentitiesRef.current = new Set();
+            hasInitialStatusSnapshotRef.current = false;
+            transientDataStatusIdentitiesRef.current = new Set();
+            previousCountdownIdentitiesRef.current = new Set();
+        };
+    }, []);
+
+    const hasVisibleBanners =
+        actionRequired.length > 0 || requestFailures.length > 0 || transientDataStatuses.length > 0;
+    if (!settings.showStatusBanners || !hasVisibleBanners) {
         return null;
     }
 
-    function handleGoToSettings() {
-        dashboard.setActiveModuleInstanceId(props.moduleInstance.getId());
-        setLeftSettingsPanelContent(LeftSettingsPanelContent.ModuleSettings);
-        setLeftSettingsPanelIsCollapsed(false);
-    }
-
-    function handleRetry(id: string) {
-        statusManager.retry(id);
-    }
-
-    function handleAcknowledge(id: string) {
-        statusManager.acknowledge(id);
-    }
-
-    function handleAcknowledgeAll(ids: string[]) {
-        for (const id of ids) {
-            statusManager.acknowledge(id);
+    function hideBanners() {
+        if (timeoutRef.current !== null) {
+            window.clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
         }
+        transientDataStatusIdentitiesRef.current = new Set();
+        setTransientDataStatuses([]);
+        setShowStatusBanners(false);
     }
+
+    function retryAll() {
+        statusManager.retryAll();
+    }
+
+    const transientSummary = makeNewDataStatusSummary(transientDataStatuses, statusManager);
 
     return (
-        <div className="z-overlay absolute flex max-h-[40%] w-full flex-col overflow-y-auto select-none">
-            {numActionRequired > 0 && (
-                <div className={makeBannerClassName(false)}>
-                    <div className="gap-x-2xs flex min-w-0 items-center">
-                        <span className="flex shrink-0 items-center">
-                            <StatusCategoryIcon category={StatusCategory.ACTION_REQUIRED} />
-                        </span>
-                        <Typography as="span" size="xs" layoutClassName="min-w-0 truncate">
-                            {makeActionRequiredText(numActionRequired)}
-                        </Typography>
-                    </div>
-                    <div className="gap-x-2xs flex min-h-6 shrink-0 items-center">
-                        {!areSettingsVisible && (
-                            <Button size="small" variant="outlined" tone="danger" onClick={handleGoToSettings}>
-                                Open settings
+        <div className="z-overlay absolute top-0 max-h-full w-full overflow-y-auto select-none">
+            {actionRequired.length > 0 && (
+                <Banner
+                    category={StatusCategory.ACTION_REQUIRED}
+                    text={makeActionRequiredText(actionRequired.length)}
+                    onHide={hideBanners}
+                >
+                    {!areSettingsVisible && (
+                        <Button size="small" variant="outlined" tone="danger" onClick={openSettings}>
+                            Open settings
+                        </Button>
+                    )}
+                </Banner>
+            )}
+            {requestFailures.length > 0 && (
+                <Popover.Root>
+                    <Banner
+                        category={StatusCategory.RETRYABLE_ERROR}
+                        text={`${requestFailures.length} request ${requestFailures.length === 1 ? "failure" : "failures"}`}
+                        onHide={hideBanners}
+                        showDetails
+                    >
+                        {requestFailures.some((entry) => entry.canRetry) && (
+                            <Button size="small" variant="outlined" tone="danger" onClick={retryAll}>
+                                Retry all
                             </Button>
                         )}
-                    </div>
-                </div>
+                    </Banner>
+                    <Popover.Popup align="start">
+                        <Popover.Title fontSize="sm">Module status</Popover.Title>
+                        <StatusOverview statusManager={statusManager} entries={details} />
+                    </Popover.Popup>
+                </Popover.Root>
             )}
-            {bannerItems.map((item) =>
-                item.entries.length > 1 && item.stack ? (
-                    <StackedWarningBanner
-                        key={`stack-${item.stack.key}`}
-                        title={item.stack.title}
-                        summary={statusManager.summarizeStack(item.entries.map((entry) => entry.id))}
-                        entries={item.entries}
-                        onAcknowledge={handleAcknowledge}
-                        onAcknowledgeAll={handleAcknowledgeAll}
-                    />
-                ) : (
-                    <StatusBanner
-                        key={item.entries[0].id}
-                        entry={item.entries[0]}
-                        onRetry={handleRetry}
-                        onAcknowledge={handleAcknowledge}
-                    />
-                ),
+            {transientDataStatuses.length > 0 && (
+                <Banner
+                    category={
+                        transientDataStatuses.some((entry) => entry.category === StatusCategory.DATA_ERROR)
+                            ? StatusCategory.DATA_ERROR
+                            : StatusCategory.WARNING
+                    }
+                    text={transientSummary}
+                    onHide={hideBanners}
+                    elementRef={warningBannerRef}
+                    countdownRef={countdownRef}
+                />
             )}
         </div>
     );
 }
 
-type BannerItem = {
-    stack: StatusEntry["stack"];
-    entries: StatusEntry[];
+type BannerProps = {
+    category: StatusCategory;
+    text: string;
+    onHide: () => void;
+    showDetails?: boolean;
+    children?: React.ReactNode;
+    elementRef?: React.RefObject<HTMLDivElement>;
+    countdownRef?: React.RefObject<HTMLDivElement>;
 };
 
-/**
- * Groups entries with the same stack key into one item, placed where the first of them is.
- */
-function makeBannerItems(entries: readonly StatusEntry[]): BannerItem[] {
-    const items: BannerItem[] = [];
-    const stackItems = new Map<string, BannerItem>();
-
-    for (const entry of entries) {
-        if (!entry.stack) {
-            items.push({ stack: null, entries: [entry] });
-            continue;
-        }
-
-        const stackItem = stackItems.get(entry.stack.key);
-        if (stackItem) {
-            stackItem.entries.push(entry);
-            continue;
-        }
-
-        const newStackItem: BannerItem = { stack: entry.stack, entries: [entry] };
-        stackItems.set(entry.stack.key, newStackItem);
-        items.push(newStackItem);
-    }
-
-    return items;
-}
-
-function makeBannerClassName(isWarning: boolean): string {
-    return resolveClassNames(
-        "px-xs gap-x-xs py-4xs text-body-lg shadow-elevation-raised flex shrink-0 items-center justify-between border-b backdrop-blur-xs",
-        {
-            "bg-warning/40 border-b-warning-subtle": isWarning,
-            "bg-danger/40 border-b-danger-subtle": !isWarning,
-        },
+function Banner(props: BannerProps): React.ReactNode {
+    const isWarning = props.category === StatusCategory.WARNING;
+    const summary = (
+        <>
+            <StatusCategoryIcon category={props.category} />
+            <span className="min-w-0 truncate" title={props.text}>
+                {props.text}
+            </span>
+        </>
     );
-}
-
-type StackedWarningBannerProps = {
-    title: string;
-    /** Made by the stack's `summarize` from the shown entries, if it has one */
-    summary: string | null;
-    entries: StatusEntry[];
-    onAcknowledge: (id: string) => void;
-    onAcknowledgeAll: (ids: string[]) => void;
-};
-
-function StackedWarningBanner(props: StackedWarningBannerProps): React.ReactNode {
-    const [isExpanded, setIsExpanded] = React.useState(false);
-    const text = props.summary ?? `${props.title} (${props.entries.length})`;
-
-    function handleToggleExpanded() {
-        setIsExpanded((previous) => !previous);
-    }
-
-    function handleAcknowledgeAllClick() {
-        props.onAcknowledgeAll(props.entries.map((entry) => entry.id));
-    }
 
     return (
-        <div className="my-4xs border-l-warning-strong flex shrink-0 flex-col border-l-4">
-            <div className={makeBannerClassName(true)}>
-                <div className="gap-x-2xs flex min-w-0 items-center">
-                    <span className="flex shrink-0 items-center">
-                        <StatusCategoryIcon category={StatusCategory.WARNING} />
-                    </span>
-                    <Typography as="span" size="xs" title={text} layoutClassName="min-w-0 truncate">
-                        {text}
-                    </Typography>
-                </div>
-                <div className="gap-x-2xs flex min-h-6 shrink-0 items-center">
-                    <Button
-                        size="small"
-                        variant="ghost"
-                        tone="neutral"
-                        aria-label={isExpanded ? "Hide details" : "Show details"}
-                        title={isExpanded ? "Hide details" : "Show details"}
-                        aria-expanded={isExpanded}
-                        onClick={handleToggleExpanded}
-                    >
-                        <span className="bg-warning text-warning-subtle text-body-xs py-4xs px-2xs rounded">
-                            {props.entries.length}
-                        </span>
-                        {isExpanded ? <ExpandLess /> : <ExpandMore />}
-                    </Button>
-                    <Button
-                        size="small"
-                        variant="ghost"
-                        tone="neutral"
-                        iconOnly
-                        aria-label="Acknowledge all"
-                        title="Acknowledge all and hide"
-                        onClick={handleAcknowledgeAllClick}
-                    >
-                        <Close />
-                    </Button>
-                </div>
-            </div>
-            {isExpanded &&
-                props.entries.map((entry) => (
-                    <StackedWarningRow key={entry.id} entry={entry} onAcknowledge={props.onAcknowledge} />
-                ))}
-        </div>
-    );
-}
-
-type StackedWarningRowProps = {
-    entry: StatusEntry;
-    onAcknowledge: (id: string) => void;
-};
-
-function StackedWarningRow(props: StackedWarningRowProps): React.ReactNode {
-    function handleAcknowledgeClick() {
-        props.onAcknowledge(props.entry.id);
-    }
-
-    return (
-        <div className={resolveClassNames(makeBannerClassName(true), "pl-lg!")}>
-            <Typography as="span" size="xs" title={props.entry.message} layoutClassName="min-w-0 truncate">
-                {props.entry.message}
-            </Typography>
-            <div className="gap-x-2xs flex min-h-6 shrink-0 items-center">
-                <Button
-                    size="small"
+        <div
+            ref={props.elementRef}
+            className={resolveClassNames(
+                "px-xs gap-x-xs py-4xs text-body-lg shadow-elevation-raised relative flex shrink-0 items-center justify-between border-b backdrop-blur-xs",
+                {
+                    "bg-warning/40 border-b-warning-subtle": isWarning,
+                    "bg-danger/40 border-b-danger-subtle": !isWarning,
+                },
+            )}
+        >
+            {props.showDetails ? (
+                <Popover.Trigger
                     variant="ghost"
                     tone="neutral"
-                    iconOnly
-                    aria-label="Acknowledge"
-                    title="Acknowledge and hide"
-                    onClick={handleAcknowledgeClick}
+                    size="small"
+                    layoutClassName="min-w-0 flex-1 justify-start"
+                    aria-label={`${props.text}; show status details`}
                 >
-                    <Close />
-                </Button>
+                    {summary}
+                </Popover.Trigger>
+            ) : (
+                <Typography as="span" size="xs" layoutClassName="gap-x-2xs flex min-w-0 flex-1 items-center">
+                    {summary}
+                </Typography>
+            )}
+            <div className="gap-x-2xs flex min-h-6 shrink-0 items-center">
+                {props.children}
+                <Tooltip content="Restore banners in Global settings in the top bar.">
+                    <Button size="small" variant="ghost" tone="neutral" onClick={props.onHide}>
+                        <Typography as="span" size="xs">
+                            Hide all banners
+                        </Typography>
+                    </Button>
+                </Tooltip>
             </div>
+            {props.countdownRef && (
+                <div
+                    ref={props.countdownRef}
+                    aria-hidden="true"
+                    className={resolveClassNames("absolute inset-x-0 bottom-0 h-[2px] origin-left", {
+                        "bg-warning-strong": isWarning,
+                        "bg-danger-strong": !isWarning,
+                    })}
+                />
+            )}
         </div>
     );
 }
 
-type StatusBannerProps = {
-    entry: StatusEntry;
-    onRetry: (id: string) => void;
-    onAcknowledge: (id: string) => void;
-};
+function makeNewDataStatusSummary(entries: readonly StatusEntry[], statusManager: ModuleInstanceStatusManager): string {
+    return makeStatusItems(entries)
+        .map(function summarizeStatusItem(item) {
+            if (item.stack && item.entries.length > 1) {
+                const summary = statusManager.summarizeStack(item.entries.map((entry) => entry.id));
+                return `${item.stack.title} (${item.entries.length})${summary ? `: ${summary}` : ""}`;
+            }
+            return item.entries[0].message;
+        })
+        .join(" · ");
+}
 
-function StatusBanner(props: StatusBannerProps): React.ReactNode {
-    const isWarning = props.entry.category === StatusCategory.WARNING;
-
-    function handleRetryClick() {
-        props.onRetry(props.entry.id);
+function makeBannerFlight(
+    source: HTMLElement | null,
+    target: HTMLElement | null,
+): { animation: Animation; cleanup: () => void } | null {
+    if (!source || !target || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        return null;
     }
 
-    function handleAcknowledgeClick() {
-        props.onAcknowledge(props.entry.id);
+    const layer = target.closest<HTMLElement>("[data-warning-status-layer]");
+    const targetButton = target.closest<HTMLButtonElement>("button");
+    if (!layer || !targetButton) {
+        return null;
+    }
+    const button = targetButton;
+
+    const sourceRect = source.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const layerRect = layer.getBoundingClientRect();
+    if (
+        sourceRect.width === 0 ||
+        sourceRect.height === 0 ||
+        targetRect.width === 0 ||
+        targetRect.height === 0 ||
+        layerRect.width === 0 ||
+        layerRect.height === 0
+    ) {
+        return null;
     }
 
-    return (
-        <div className={makeBannerClassName(isWarning)}>
-            <div className="gap-x-2xs flex min-w-0 items-center">
-                <span className="flex shrink-0 items-center">
-                    <StatusCategoryIcon category={props.entry.category} />
-                </span>
-                <Typography as="span" size="xs" title={props.entry.message} layoutClassName="min-w-0 truncate">
-                    {props.entry.message}
-                </Typography>
-            </div>
-            {/* Fits a small button, so banners have the same height with and without actions */}
-            <div className="gap-x-2xs flex min-h-6 shrink-0 items-center">
-                {props.entry.category === StatusCategory.RETRYABLE_ERROR && (
-                    <>
-                        {props.entry.canRetry && (
-                            <Button size="small" variant="outlined" tone="danger" onClick={handleRetryClick}>
-                                Retry
-                            </Button>
-                        )}
-                        <Button size="small" variant="ghost" tone="danger" onClick={handleAcknowledgeClick}>
-                            Dismiss
-                        </Button>
-                    </>
-                )}
-                {isWarning && (
-                    <Button
-                        size="small"
-                        variant="ghost"
-                        tone="neutral"
-                        iconOnly
-                        aria-label="Acknowledge"
-                        title="Acknowledge and hide"
-                        onClick={handleAcknowledgeClick}
-                    >
-                        <Close />
-                    </Button>
-                )}
-            </div>
-        </div>
+    const clone = source.cloneNode(true) as HTMLElement;
+    clone.setAttribute("aria-hidden", "true");
+    clone.inert = true;
+    Object.assign(clone.style, {
+        position: "absolute",
+        top: `${sourceRect.top - layerRect.top}px`,
+        left: `${sourceRect.left - layerRect.left}px`,
+        width: `${sourceRect.width}px`,
+        height: `${sourceRect.height}px`,
+        margin: "0",
+        zIndex: "calc(var(--z-overlay) + 1)",
+        pointerEvents: "none",
+        overflow: "hidden",
+        transformOrigin: "top left",
+        willChange: "height, opacity, transform, width",
+    });
+    layer.append(clone);
+
+    const highlightClasses = ["relative", "z-toast", "rounded-sm", "motion-safe:animate-pulse"];
+    const addedHighlightClasses = highlightClasses.filter((className) => !button.classList.contains(className));
+    button.classList.add(...highlightClasses);
+
+    const deltaX = targetRect.left + targetRect.width / 2 - (sourceRect.left + sourceRect.width / 2);
+    const deltaY = targetRect.top + targetRect.height / 2 - (sourceRect.top + sourceRect.height / 2);
+    const controlX = deltaX * 0.5;
+    const controlY = deltaY * 0.5 - Math.max(96, sourceRect.height * 2.5);
+    const keyframes: Keyframe[] = Array.from({ length: 9 }, function makeArcKeyframe(_, index) {
+        const progress = index / 8;
+        const inverseProgress = 1 - progress;
+        const centerX = 2 * inverseProgress * progress * controlX + progress ** 2 * deltaX;
+        const centerY = 2 * inverseProgress * progress * controlY + progress ** 2 * deltaY;
+        const widthProgress = progress ** 0.65;
+        const heightProgress = progress ** 1.7;
+        const width = sourceRect.width + (targetRect.width - sourceRect.width) * widthProgress;
+        const height = sourceRect.height + (targetRect.height - sourceRect.height) * heightProgress;
+        const translateX = centerX + (sourceRect.width - width) / 2;
+        const translateY = centerY + (sourceRect.height - height) / 2;
+
+        return {
+            transform: `translate3d(${translateX}px, ${translateY}px, 0)`,
+            width: `${width}px`,
+            height: `${height}px`,
+            opacity: Math.max(0, 1 - (progress - 0.8) / 0.2),
+            borderRadius: `${widthProgress * 50}%`,
+            offset: progress,
+        };
+    });
+    const animation = clone.animate(keyframes, {
+        duration: 850,
+        easing: "ease-in-out",
+        fill: "forwards",
+    });
+    const iconAnimation = target.animate(
+        [
+            { transform: "scale(1)", offset: 0 },
+            { transform: "scale(1)", offset: 0.65 },
+            { transform: "scale(1.12)", offset: 0.88 },
+            { transform: "scale(1)", offset: 1 },
+        ],
+        { duration: 850, easing: "cubic-bezier(0.35, 0, 0.65, 1)" },
     );
+    function cleanup() {
+        clone.remove();
+        iconAnimation.cancel();
+        for (const className of addedHighlightClasses) {
+            button.classList.remove(className);
+        }
+    }
+    return { animation, cleanup };
 }

@@ -7,7 +7,7 @@ import type { RegularEnsemble } from "@framework/RegularEnsemble";
 import { useStatusWriter } from "@framework/StatusWriter";
 import { isEnsembleIdentOfType } from "@framework/utils/ensembleIdentUtils";
 import { useLogQueries } from "@modules/_shared/hooks/useLogQueries";
-import { reportApiErrors, reportQueryErrors } from "@modules/_shared/utils/reportErrors";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import {
     resampleFrequencyAtom,
@@ -29,7 +29,7 @@ export function useMakeViewStatusWriterMessages(
     parameterDisplayName: string | null,
     ensemblesWithoutParameter: (RegularEnsemble | DeltaEnsemble)[],
 ) {
-    const statusWriter = useStatusWriter();
+    const statusWriter = useStatusWriter({ groupKey: ["view", "data"] });
     const ensembleSet = useAtomValue(EnsembleSetAtom);
     const resampleFrequency = useAtomValue(resampleFrequencyAtom);
     const vectorSpecifications = useAtomValue(vectorSpecificationsAtom);
@@ -47,8 +47,8 @@ export function useMakeViewStatusWriterMessages(
     // Query errors
     reportQueryErrors(statusWriter, vectorRealizationsQueries);
     reportQueryErrors(statusWriter, vectorStatisticsQueries);
-    reportApiErrors(statusWriter, vectorHistoricalQueries?.errors ?? []);
-    reportApiErrors(statusWriter, vectorObservationsQueries?.errors ?? []);
+    reportQueryErrors(statusWriter, vectorHistoricalQueries.queryResults);
+    reportQueryErrors(statusWriter, vectorObservationsQueries.queryResults);
 
     // Requests, logged per vector specification (the queries are in the same order)
     function makeVectorSpecificationLabel(index: number): string {

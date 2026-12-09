@@ -1,6 +1,5 @@
 import React from "react";
 
-import type { PopoverRootActions } from "@base-ui/react";
 import {
     Block,
     Close,
@@ -22,12 +21,9 @@ import {
     SETTINGS_PANEL_MIN_VISIBLE_WIDTH_PERCENT,
 } from "@framework/internal/components/SettingsContentPanels";
 import { ChannelManagerNotificationTopic } from "@framework/internal/DataChannels/ChannelManager";
+import type { StatusEntry } from "@framework/internal/ModuleInstanceStatusManager";
 import { ModuleInstanceStatusManagerTopic } from "@framework/internal/ModuleInstanceStatusManager";
-import {
-    countStatusEntries,
-    makeActionRequiredText,
-    makeDisplayedStatusEntries,
-} from "@framework/internal/statusEntryUtils";
+import { countStatusEntries, makeDisplayedStatusEntries } from "@framework/internal/statusEntryUtils";
 import { PrivateWorkbenchSessionTopic } from "@framework/internal/WorkbenchSession/PrivateWorkbenchSession";
 import type { ModuleInstance } from "@framework/ModuleInstance";
 import { ModuleInstanceTopic, useModuleInstanceTopicValue } from "@framework/ModuleInstance";
@@ -42,12 +38,12 @@ import { Menu } from "@lib/components/Menu";
 import { Popover } from "@lib/components/Popover";
 import { Separator } from "@lib/components/Separator";
 import { Tooltip } from "@lib/components/Tooltip";
-import { Typography } from "@lib/components/Typography";
 import { useElementSize } from "@lib/hooks/useElementSize";
 import { usePublishSubscribeTopicValue } from "@lib/utils/PublishSubscribeDelegate";
 import { resolveClassNames } from "@lib/utils/resolveClassNames";
 
-import { StatusCategoryIcon } from "./statusCategoryIcon";
+import { StatusOverview } from "./statusOverview";
+import { useModuleSettingsNavigation } from "./useModuleSettingsNavigation";
 
 export type HeaderProps = {
     workbench: Workbench;
@@ -55,6 +51,7 @@ export type HeaderProps = {
     isMinimized?: boolean;
     moduleInstance: ModuleInstance<any, any>;
     isDragged: boolean;
+    warningStatusIconRef?: React.RefObject<HTMLSpanElement>;
     onPointerDown?: (event: React.PointerEvent<HTMLDivElement>) => void;
 };
 
@@ -144,7 +141,6 @@ export const Header: React.FC<HeaderProps> = (props) => {
     const displayedStatusEntries = makeDisplayedStatusEntries(statusEntries, isLoading);
     const { numErrors, numWarnings, numActionRequired } = countStatusEntries(displayedStatusEntries);
     const hasErrors = numErrors > 0;
-    // Acknowledging a warning hides its banner, but the shown data is still affected by it
     const hasWarnings = displayedStatusEntries.some((entry) => entry.category === StatusCategory.WARNING);
 
     const sharedActionProps: HeaderActionsProps = {
@@ -170,6 +166,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
     return (
         <div
             ref={headerRef}
+            data-warning-status-layer
             className={resolveClassNames(
                 "px-xs gap-4xs bg-neutral shadow-elevation-raised py-4xs text-body-lg border-neutral-subtle relative flex touch-none items-center border select-none",
                 {
@@ -188,6 +185,14 @@ export const Header: React.FC<HeaderProps> = (props) => {
                 isDragged={props.isDragged}
                 isSnapshotMode={isSnapshot}
                 onPointerDown={props.onPointerDown}
+            />
+
+            <StatusIndicator
+                workbench={props.workbench}
+                moduleInstance={props.moduleInstance}
+                isMinimized={props.isMinimized}
+                isCompact={isCompact}
+                warningStatusIconRef={props.warningStatusIconRef}
             />
 
             {!isCompact ? (
@@ -249,12 +254,6 @@ function DefaultHeaderActions(props: HeaderActionsProps): React.ReactNode {
     return (
         <>
             <SyncedSettingsIndicator moduleInstance={props.moduleInstance} />
-            <Separator orientation="vertical" />
-            <StatusIndicator
-                workbench={props.workbench}
-                moduleInstance={props.moduleInstance}
-                isMinimized={props.isMinimized}
-            />
             <Separator orientation="vertical" />
             <DataChannelButtons
                 workbench={props.workbench}
@@ -353,7 +352,7 @@ function makeStatusIcon(numErrors: number, numWarnings: number, numActionRequire
                     <Warning
                         fontSize="inherit"
                         color="warning"
-                        className="absolute -right-1 -bottom-1 text-[0.65em]!"
+                        className="absolute -right-[4px] -bottom-[4px] text-[0.65em]!"
                     />
                 )}
             </span>
@@ -438,12 +437,6 @@ function CompactHeaderActions(props: CompactHeaderActionsProps): React.ReactNode
                                 />
                             ))}
                         </Menu.SubmenuItem>
-                    )}
-                    {(props.numErrors > 0 || props.numWarnings > 0 || props.numActionRequired > 0) && (
-                        <Menu.Item
-                            icon={makeStatusIcon(props.numErrors, props.numWarnings, props.numActionRequired)}
-                            text={makeStatusText(props.numErrors, props.numWarnings, props.numActionRequired)}
-                        />
                     )}
                     <Menu.Item icon={<History fontSize="inherit" />} text="Show module log" onClick={showModuleLog} />
                     {props.hasDataReceiver && !props.isSnapshotMode && (
@@ -688,29 +681,28 @@ type StatusIndicatorProps = {
     workbench: Workbench;
     moduleInstance: ModuleInstance<any, any>;
     isMinimized?: boolean;
+    isCompact: boolean;
+    warningStatusIconRef?: React.RefObject<HTMLSpanElement>;
 };
 
 function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
-    const popoverActionsRef = React.useRef<PopoverRootActions | null>(null);
     const showModuleLog = useShowModuleLog(props.workbench, props.moduleInstance.getId());
+    const { openSettings } = useModuleSettingsNavigation(props.workbench, props.moduleInstance.getId());
 
     const statusManager = props.moduleInstance.getStatusManager();
     const statusEntries = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.STATUSES);
     const isLoading = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.LOADING);
+    const highlightWarnings = useWarningHighlight(statusEntries);
 
     const displayedEntries = makeDisplayedStatusEntries(statusEntries, isLoading);
     const { numErrors, numWarnings, numActionRequired } = countStatusEntries(displayedEntries);
-    const numUnacknowledged = numErrors + numWarnings + numActionRequired;
+    const numStatuses = numErrors + numWarnings;
 
     const hasActionRequired = displayedEntries.some((entry) => entry.category === StatusCategory.ACTION_REQUIRED);
-    const hasWarnings = displayedEntries.some((entry) => entry.category === StatusCategory.WARNING);
-    const hasErrors = displayedEntries.some(
-        (entry) => entry.category === StatusCategory.DATA_ERROR || entry.category === StatusCategory.RETRYABLE_ERROR,
-    );
 
     const stateIndicators: React.ReactNode[] = [];
 
-    if (isLoading) {
+    if (isLoading && !props.isCompact) {
         stateIndicators.push(
             <Tooltip key="header-loading" content="This module is currently loading new content.">
                 <div className="px-3xs flex cursor-help items-center justify-center">
@@ -720,112 +712,118 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
         );
     }
 
-    if (displayedEntries.length > 0) {
-        const badgeTitle =
-            numUnacknowledged > 0
-                ? makeStatusText(numErrors, numWarnings, numActionRequired)
-                : "All statuses acknowledged";
+    if (hasActionRequired) {
+        const title = `${makeStatusText(0, 0, numActionRequired)}; open settings`;
+        stateIndicators.push(
+            <Tooltip key="header-action-required" content={title} side="bottom">
+                <Button variant="ghost" size="small" iconOnly tone="neutral" aria-label={title} onClick={openSettings}>
+                    <Badge badgeContent={numActionRequired} invisible={props.isMinimized} tone="danger">
+                        <Block fontSize="inherit" color="error" />
+                    </Badge>
+                </Button>
+            </Tooltip>,
+        );
+    }
+
+    if (numStatuses > 0) {
+        const badgeTitle = makeStatusText(numErrors, numWarnings, 0);
 
         stateIndicators.push(
-            <Popover.Root key="state-indicator-warning" actionsRef={popoverActionsRef}>
-                <Popover.Trigger variant="ghost" size="small" iconOnly tone="neutral" aria-label={badgeTitle}>
+            <Popover.Root key="state-indicator-warning">
+                <Popover.Trigger
+                    variant="ghost"
+                    size="small"
+                    iconOnly
+                    tone="neutral"
+                    aria-label={badgeTitle}
+                    layoutClassName={resolveClassNames({
+                        "rounded-sm motion-safe:animate-pulse": highlightWarnings && numWarnings > 0,
+                    })}
+                >
                     <Tooltip content={badgeTitle} side="bottom">
-                        <Badge badgeContent={numUnacknowledged} invisible={props.isMinimized}>
-                            <div className="gap-x-4xs flex items-center whitespace-nowrap">
-                                <Block
-                                    fontSize="inherit"
-                                    color="error"
-                                    style={{ display: hasActionRequired ? "block" : "none" }}
-                                />
-                                <Error
-                                    fontSize="inherit"
-                                    color="error"
-                                    style={{ display: hasErrors ? "block" : "none" }}
-                                    className={resolveClassNames({
-                                        "-ml-xs": hasActionRequired,
-                                    })}
-                                />
-                                <div className="overflow-hidden">
-                                    <Warning
-                                        fontSize="inherit"
-                                        color="warning"
-                                        style={{ display: hasWarnings ? "block" : "none" }}
-                                        className={resolveClassNames({
-                                            "-ml-xs": hasErrors || hasActionRequired,
-                                        })}
-                                    />
-                                </div>
-                            </div>
+                        <Badge
+                            ref={props.warningStatusIconRef}
+                            badgeContent={numStatuses}
+                            invisible={props.isMinimized}
+                        >
+                            <span className="inline-flex items-center justify-center">
+                                {makeStatusIcon(numErrors, numWarnings, 0)}
+                            </span>
                         </Badge>
                     </Tooltip>
                 </Popover.Trigger>
                 <Popover.Popup side="bottom">
-                    <Popover.Content>
-                        <ul className="gap-y-2xs p-2xs flex flex-col">
-                            {numActionRequired > 0 && (
-                                <li className="px-3xs py-4xs flex flex-col">
-                                    <Typography
-                                        as="span"
-                                        size="xs"
-                                        tone="neutral"
-                                        layoutClassName="gap-x-2xs flex items-center"
-                                    >
-                                        <StatusCategoryIcon category={StatusCategory.ACTION_REQUIRED} />
-                                        {makeActionRequiredText(numActionRequired)}
-                                    </Typography>
-                                </li>
-                            )}
-                            {displayedEntries
-                                .filter((entry) => entry.category !== StatusCategory.ACTION_REQUIRED)
-                                .map((entry) => (
-                                    <li key={entry.id} className="px-3xs py-4xs flex flex-col">
-                                        <Typography
-                                            as="span"
-                                            size="xs"
-                                            title={entry.message}
-                                            tone="neutral"
-                                            layoutClassName="gap-x-2xs flex items-center"
-                                        >
-                                            <StatusCategoryIcon category={entry.category} />
-                                            {entry.message}
-                                            {entry.acknowledged && " (acknowledged)"}
-                                        </Typography>
-                                        {entry.additionalInfo && (
-                                            <Typography as="span" size="xs" tone="neutral">
-                                                {makeAdditionalInfoText(entry.additionalInfo)}
-                                            </Typography>
-                                        )}
-                                    </li>
-                                ))}
-                        </ul>
-                    </Popover.Content>
+                    <Popover.Title fontSize="sm">Module status</Popover.Title>
+                    <StatusOverview
+                        statusManager={statusManager}
+                        entries={displayedEntries.filter((entry) => entry.category !== StatusCategory.ACTION_REQUIRED)}
+                    />
                 </Popover.Popup>
             </Popover.Root>,
         );
     }
 
-    stateIndicators.push(
-        <Tooltip content="Show log for this module" key="header-module-log">
-            <Button
-                onClick={showModuleLog}
-                variant="ghost"
-                tone="neutral"
-                size="small"
-                iconOnly
-                aria-label="Show log for this module"
-            >
-                <History fontSize="inherit" />
-            </Button>
-        </Tooltip>,
-    );
+    if (!props.isCompact) {
+        stateIndicators.push(
+            <Tooltip content="Show log for this module" key="header-module-log">
+                <Button
+                    onClick={showModuleLog}
+                    variant="ghost"
+                    tone="neutral"
+                    size="small"
+                    iconOnly
+                    aria-label="Show log for this module"
+                >
+                    <History fontSize="inherit" />
+                </Button>
+            </Tooltip>,
+        );
+    }
 
     return <>{stateIndicators}</>;
 }
 
-function makeAdditionalInfoText(additionalInfo: Readonly<Record<string, string | number>>): string {
-    return Object.entries(additionalInfo)
-        .map(([key, value]) => `${key}: ${value}`)
-        .join(" · ");
+function useWarningHighlight(entries: readonly StatusEntry[]): boolean {
+    const [highlighted, setHighlighted] = React.useState(false);
+    const previousWarningsRef = React.useRef<ReadonlySet<string>>(new Set());
+    const timerRef = React.useRef<number | null>(null);
+
+    React.useEffect(
+        function highlightAddedWarnings() {
+            const warnings = new Set(
+                entries.filter((entry) => entry.category === StatusCategory.WARNING).map((entry) => entry.identity),
+            );
+            const hasAddedWarning = Array.from(warnings).some((identity) => !previousWarningsRef.current.has(identity));
+            previousWarningsRef.current = warnings;
+            if (!hasAddedWarning) {
+                return;
+            }
+
+            if (timerRef.current !== null) {
+                window.clearTimeout(timerRef.current);
+            }
+            // The highlight responds to changes in the external status snapshot.
+            // eslint-disable-next-line @eslint-react/set-state-in-effect
+            setHighlighted(true);
+            timerRef.current = window.setTimeout(function clearHighlight() {
+                setHighlighted(false);
+                timerRef.current = null;
+            }, 3000);
+        },
+        [entries],
+    );
+
+    React.useEffect(function clearHighlightOnUnmount() {
+        return function cleanup() {
+            if (timerRef.current !== null) {
+                window.clearTimeout(timerRef.current);
+            }
+            timerRef.current = null;
+            previousWarningsRef.current = new Set();
+        };
+    }, []);
+
+    return highlighted;
 }
 
 function useShowModuleLog(workbench: Workbench, moduleInstanceId: string): () => void {

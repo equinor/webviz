@@ -2,13 +2,13 @@
  * The category of a status decides how it is shown in the module's banners and which actions are offered.
  */
 export enum StatusCategory {
-    /** The user must change the settings. Can't be dismissed */
+    /** The user must change the settings */
     ACTION_REQUIRED = "ACTION_REQUIRED",
     /** The data can't be shown. Stays until the cause is resolved */
     DATA_ERROR = "DATA_ERROR",
-    /** A transient failure, e.g. a network error or rate limit. Can be retried or dismissed */
+    /** A transient failure, e.g. a network error or rate limit */
     RETRYABLE_ERROR = "RETRYABLE_ERROR",
-    /** The data is shown, but is affected by something the user should know about. Can be acknowledged */
+    /** The data is shown, but is affected by something the user should know about */
     WARNING = "WARNING",
 }
 
@@ -27,15 +27,15 @@ export type StackedStatusItem = {
 };
 
 /**
- * Shows statuses of the same type in one banner, while each is still acknowledged on its own.
+ * Groups statuses of the same type in the status overview.
  * Currently only used for warnings.
  */
 export type StatusStack = {
     key: string;
-    /** Shown on the stacked banner, with the number of items, when there is no `summarize` */
+    /** Shown on the stack, with the number of items, when there is no `summarize` */
     title: string;
     /**
-     * Makes the text of the stacked banner from the items it shows - those not acknowledged yet.
+     * Makes the text of the stack from the items it shows.
      * Put the data needed for it in each status' `additionalInfo`.
      */
     summarize?: (items: readonly StackedStatusItem[]) => string;
@@ -45,14 +45,14 @@ export type Status = {
     category: StatusCategory;
     message: string;
     /**
-     * Used instead of the message to identify the status when it is acknowledged.
-     * Set it to make a status show up again after being acknowledged, e.g. when the same request fails again.
+     * Contributes to the status identity along with its category, message and additional info.
+     * Set it to distinguish otherwise identical statuses, e.g. separate request failures.
      */
     key?: string;
     /** Retries the failed operation. Only used for `RETRYABLE_ERROR` */
     retry?: () => void;
     /** Details shown in the status overview, e.g. HTTP status code or endpoint */
     additionalInfo?: StatusAdditionalInfo;
-    /** Stacks this status with others of the same type in one banner. Only used for `WARNING` */
+    /** Stacks this status with others of the same type. Only used for `WARNING` */
     stack?: StatusStack;
 };

@@ -172,6 +172,7 @@ export const regularEnsembleHistoricalVectorDataQueriesAtom = atomWithQueries((g
                 isError: results.some((result) => result.isError),
                 vectorsWithHistoricalData,
                 errors: results.filter((result) => result.isError).map((result) => result.error),
+                queryResults: results,
             };
         },
     };
@@ -215,7 +216,12 @@ export const vectorObservationsQueriesAtom = atomWithQueries((get) => {
         combine: (results: QueryObserverResult<SummaryVectorObservations_api[]>[]) => {
             const combinedResult: EnsembleVectorObservationDataMap = new Map();
             if (!vectorSpecifications) {
-                return { isFetching: false, isError: false, ensembleVectorObservationDataMap: combinedResult };
+                return {
+                    isFetching: false,
+                    isError: false,
+                    ensembleVectorObservationDataMap: combinedResult,
+                    queryResults: results,
+                };
             }
 
             results.forEach((result, index) => {
@@ -249,6 +255,7 @@ export const vectorObservationsQueriesAtom = atomWithQueries((get) => {
                 isError: results.some((result) => result.isError),
                 ensembleVectorObservationDataMap: combinedResult,
                 errors: results.filter((result) => result.isError).map((result) => result.error),
+                queryResults: results,
             };
         },
     };

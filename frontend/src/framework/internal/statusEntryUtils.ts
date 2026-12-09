@@ -15,6 +15,35 @@ export type StatusCounts = {
     numWarnings: number;
 };
 
+export type StatusItem = {
+    stack: StatusEntry["stack"];
+    entries: StatusEntry[];
+};
+
+export function makeStatusItems(entries: readonly StatusEntry[]): StatusItem[] {
+    const items: StatusItem[] = [];
+    const stackItems = new Map<string, StatusItem>();
+
+    for (const entry of entries) {
+        if (!entry.stack) {
+            items.push({ stack: null, entries: [entry] });
+            continue;
+        }
+
+        const stackItem = stackItems.get(entry.stack.key);
+        if (stackItem) {
+            stackItem.entries.push(entry);
+            continue;
+        }
+
+        const newStackItem: StatusItem = { stack: entry.stack, entries: [entry] };
+        stackItems.set(entry.stack.key, newStackItem);
+        items.push(newStackItem);
+    }
+
+    return items;
+}
+
 /**
  * Returns the status entries to display, most severe first. Equal statuses from several contributors are shown
  * once - preferring one that can be retried. While loading, only statuses that require action are shown, since
@@ -43,7 +72,7 @@ export function makeActionRequiredText(count: number): string {
 }
 
 /**
- * Counts the unacknowledged entries per kind. Data errors and retryable errors both count as errors.
+ * Counts entries per kind. Data errors and retryable errors both count as errors.
  */
 export function countStatusEntries(
     statusEntries: readonly StatusEntry[],
