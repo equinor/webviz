@@ -77,4 +77,39 @@ describe("realizationHighlight", () => {
         expect(zeroSized.y).toEqual([100]);
         expect(zeroSized.width).toBe(1);
     });
+
+    test("histogram bars put values on a decimal bin edge in the upper bin", () => {
+        const trace = makeHistogramBarTraceWithHighlightedBin({
+            values: [0.3, 0.31],
+            bins: { start: 0, size: 0.1 },
+            color: "rgb(255, 0, 0)",
+            highlightedValue: 0.3,
+            highlightedRealization: 7,
+        });
+        expect(trace.y).toEqual([100, 0]);
+        expect((trace.marker as { line: { width: number[] } }).line.width).toEqual([3, 1]);
+    });
+
+    test("histogram bars handle a large number of values", () => {
+        const values = Array.from({ length: 200_000 }, (_, i) => (i % 10) + 0.5);
+        const trace = makeHistogramBarTraceWithHighlightedBin({
+            values,
+            bins: { start: 0, size: 1 },
+            color: "rgb(255, 0, 0)",
+            highlightedValue: null,
+            highlightedRealization: 7,
+        });
+        expect(trace.y).toEqual(new Array(10).fill(10));
+    });
+
+    test("histogram hover keeps bin edges apart for large values", () => {
+        const trace = makeHistogramBarTraceWithHighlightedBin({
+            values: [10000.5],
+            bins: { start: 10000, size: 1 },
+            color: "rgb(255, 0, 0)",
+            highlightedValue: null,
+            highlightedRealization: 7,
+        });
+        expect((trace.hovertemplate as string[])[0]).toContain("Range: 10000.0 - 10001.0");
+    });
 });

@@ -1,6 +1,14 @@
 import { formatRgb, parse } from "culori";
 import type { BarData, BoxData, HistogramData, ScatterData, ViolinData } from "plotly.js";
 
+/** Tolerance for floating-point roundoff when assigning values to bins */
+const BIN_INDEX_EPSILON = 1e-9;
+/** Significant digits of the bin edges shown in the hover, within these limits */
+const MIN_BIN_EDGE_PRECISION = 4;
+const MAX_BIN_EDGE_PRECISION = 15;
+/** Bar width when all values are equal and the bins have no size */
+const HISTOGRAM_ZERO_BIN_SIZE_WIDTH = 1;
+
 /** Opacity of everything that is not the highlighted realization, while one is highlighted. */
 export const DIMMED_OPACITY = 0.6;
 export const HIGHLIGHTED_BORDER_WIDTH = 3;
@@ -13,8 +21,7 @@ export const HIGHLIGHTED_SMALL_POINT_SIZE = 9;
 
 /** Fill opacity of histogram bins, and of the highlighted bin */
 export const HISTOGRAM_BIN_OPACITY = 0.7;
-/** Bar width when all values are equal and the bins have no size */
-const HISTOGRAM_ZERO_BIN_SIZE_WIDTH = 1;
+
 /** Fill opacity of the other bins while a realization is highlighted */
 export const HISTOGRAM_DIMMED_BIN_OPACITY = 0.4;
 
@@ -121,6 +128,15 @@ export function makeHighlightMarkerTrace(options: {
     };
 }
 
+/** Formats a bin edge with enough significant digits to tell it from the neighbouring edges */
+function formatBinEdge(edge: number, binSize: number): string {
+    if (edge === 0 || binSize <= 0) {
+        return edge.toPrecision(MIN_BIN_EDGE_PRECISION);
+    }
+    const digitsAboveBinSize = Math.floor(Math.log10(Math.abs(edge))) - Math.floor(Math.log10(binSize)) + 2;
+    return edge.toPrecision(Math.min(Math.max(digitsAboveBinSize, MIN_BIN_EDGE_PRECISION), MAX_BIN_EDGE_PRECISION));
+}
+
 /**
  * A histogram drawn as bars, to style the bin holding the highlighted realization: full opacity and a thick
  * border, while the other bins are dimmed. Passing the same `bins` to several traces makes them line up. The tooltip
@@ -143,14 +159,16 @@ export function makeHistogramBarTraceWithHighlightedBin({
     highlightedValue: number | null;
     highlightedRealization: number;
 }): Partial<BarData> {
-    const getBinIndex = (value: number) => (bins.size === 0 ? 0 : Math.floor((value - bins.start) / bins.size));
+    // The epsilon keeps values on a decimal bin edge in the upper bin, e.g. (0.3 - 0) / 0.1 is 2.9999999999999996
+    const getBinIndex = (value: number) =>
+        bins.size === 0 ? 0 : Math.floor((value - bins.start) / bins.size + BIN_INDEX_EPSILON);
     const finiteValues = values.filter(Number.isFinite);
     if (finiteValues.length === 0) {
         return { type: "bar", name, showlegend: false, x: [], y: [] };
     }
     const binIndices = finiteValues.map(getBinIndex);
-    const firstIndex = Math.min(...binIndices);
-    const lastIndex = Math.max(...binIndices);
+    const firstIndex = binIndices.reduce((min, index) => Math.min(min, index), Infinity);
+    const lastIndex = binIndices.reduce((max, index) => Math.max(max, index), -Infinity);
 
     // Pad a lone bin with an empty one, as Plotly derives the bar width from the spacing of x
     const hasBinSize = bins.size > 0;
@@ -192,7 +210,7 @@ export function makeHistogramBarTraceWithHighlightedBin({
             const highlightLine = isHighlighted(binIndex)
                 ? `<br><b>Realization ${highlightedRealization}</b> is in this bin`
                 : "";
-            return `Range: ${left.toPrecision(4)} - ${(left + bins.size).toPrecision(4)}<br>Percentage: ${percentage.toFixed(2)}%${highlightLine}<extra></extra>`;
+            return `Range: ${formatBinEdge(left, bins.size)} - ${formatBinEdge(left + bins.size, bins.size)}<br>Percentage: ${percentage.toFixed(2)}%${highlightLine}<extra></extra>`;
         }),
     };
 }
