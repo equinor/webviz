@@ -2,7 +2,7 @@ import type React from "react";
 
 import { Block, Error, SyncDisabled, Warning } from "@mui/icons-material";
 
-import { StatusCategory } from "@framework/ModuleInstanceStatus";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import { resolveClassNames } from "@lib/utils/resolveClassNames";
 
 export type StatusCategoryIconProps = {

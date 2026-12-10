@@ -2,9 +2,9 @@ import React from "react";
 
 import { PrivateStatusWriter } from "./internal/PrivateStatusWriter";
 import type { ModuleSideContext, SettingsContext, ViewContext } from "./ModuleContext";
-import type { Status, StatusAdditionalInfo, StatusGroupKey, StatusStack } from "./ModuleInstanceStatus";
 import type { ModuleInstanceStatusController, StatusMessage } from "./ModuleInstanceStatusController";
 import { Origin, StatusMessageType, StatusSource } from "./ModuleInstanceStatusController";
+import type { Status, StatusAdditionalInfo, StatusGroupKey, StatusStack } from "./ModuleInstanceStatusManager";
 
 export type StatusWriterOptions = {
     /**

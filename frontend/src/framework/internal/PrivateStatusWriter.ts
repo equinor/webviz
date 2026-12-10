@@ -1,8 +1,8 @@
 import { isEqual } from "lodash-es";
 
 import type { ModuleInstanceLog } from "@framework/ModuleInstanceLog";
-import type { ModuleInstanceStatusManager, StatusGroupKey } from "@framework/ModuleInstanceStatus";
-import { StatusCategory } from "@framework/ModuleInstanceStatus";
+import type { ModuleInstanceStatusManager, StatusGroupKey } from "@framework/ModuleInstanceStatusManager";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import type { AddStatusOptions, StatusToWrite, StatusWriter } from "@framework/StatusWriter";
 
 import { makeStatusIdentity } from "./PrivateModuleInstanceStatusManager";

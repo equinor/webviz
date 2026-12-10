@@ -6,8 +6,8 @@ import type {
     StatusAdditionalInfo,
     StatusGroupKey,
     StatusStack,
-} from "@framework/ModuleInstanceStatus";
-import { StatusCategory } from "@framework/ModuleInstanceStatus";
+} from "@framework/ModuleInstanceStatusManager";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import { PublishSubscribeDelegate, type PublishSubscribe } from "@lib/utils/PublishSubscribeDelegate";
 
 /**

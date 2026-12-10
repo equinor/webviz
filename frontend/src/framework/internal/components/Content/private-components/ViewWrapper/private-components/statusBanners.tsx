@@ -13,7 +13,7 @@ import {
     makeStatusItems,
 } from "@framework/internal/statusEntryUtils";
 import { ModuleInstanceTopic, useModuleInstanceTopicValue, type ModuleInstance } from "@framework/ModuleInstance";
-import { StatusCategory } from "@framework/ModuleInstanceStatus";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import type { Workbench } from "@framework/Workbench";
 import { Button } from "@lib/components/Button";
 import { Tooltip } from "@lib/components/Tooltip";

@@ -7,7 +7,7 @@ import type {
     StatusEntry,
 } from "@framework/internal/PrivateModuleInstanceStatusManager";
 import { makeStatusItems } from "@framework/internal/statusEntryUtils";
-import { StatusCategory } from "@framework/ModuleInstanceStatus";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import { Button } from "@lib/components/Button";
 import { Tooltip } from "@lib/components/Tooltip";
 import { Typography } from "@lib/components/Typography";

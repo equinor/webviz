@@ -8,7 +8,7 @@ import { DashboardControlledSetting } from "@framework/DashboardSettings/compone
 import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
 import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 import type { ModuleSettingsProps } from "@framework/Module";
-import { StatusCategory } from "@framework/ModuleInstanceStatus";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { useStatusWriter } from "@framework/StatusWriter";
 import { isoStringToTimestampUtcMs } from "@framework/utils/timestampUtils";

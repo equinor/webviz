@@ -18,7 +18,7 @@ import {
 import { PrivateWorkbenchSessionTopic } from "@framework/internal/WorkbenchSession/PrivateWorkbenchSession";
 import type { ModuleInstance } from "@framework/ModuleInstance";
 import { ModuleInstanceTopic, useModuleInstanceTopicValue } from "@framework/ModuleInstance";
-import { StatusCategory } from "@framework/ModuleInstanceStatus";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import { SyncSettingsMeta } from "@framework/SyncSettings";
 import type { Workbench } from "@framework/Workbench";
 import { Badge } from "@lib/components/Badge";

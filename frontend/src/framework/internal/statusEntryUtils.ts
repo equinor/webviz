@@ -1,4 +1,4 @@
-import { StatusCategory } from "@framework/ModuleInstanceStatus";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 
 import type { StatusEntry } from "./PrivateModuleInstanceStatusManager";
 

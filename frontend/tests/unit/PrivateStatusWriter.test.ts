@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { PrivateStatusWriter } from "@framework/internal/PrivateStatusWriter";
 import { countStatusEntries } from "@framework/internal/statusEntryUtils";
 import type { LogDetails, ModuleInstanceLog } from "@framework/ModuleInstanceLog";
-import { StatusCategory } from "@framework/ModuleInstanceStatus";
-import type { ModuleInstanceStatusManager, Status } from "@framework/ModuleInstanceStatus";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
+import type { ModuleInstanceStatusManager, Status } from "@framework/ModuleInstanceStatusManager";
 
 type LoggedEntry = { severity: "debug" | "info" | "warn" | "error"; message: string; details?: LogDetails };
 
