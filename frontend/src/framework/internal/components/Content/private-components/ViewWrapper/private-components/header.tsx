@@ -9,7 +9,7 @@ import {
     SETTINGS_PANEL_MIN_VISIBLE_WIDTH_PERCENT,
 } from "@framework/internal/components/SettingsContentPanels";
 import { ChannelManagerNotificationTopic } from "@framework/internal/DataChannels/ChannelManager";
-import { ModuleInstanceStatusManagerTopic } from "@framework/internal/ModuleInstanceStatusManager";
+import { ModuleInstanceStatusManagerTopic } from "@framework/internal/PrivateModuleInstanceStatusManager";
 import {
     countStatusEntries,
     makeDisplayedStatusEntries,

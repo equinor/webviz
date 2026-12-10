@@ -12,10 +12,10 @@ import { CurrentModuleLoggerAtom } from "./GlobalAtoms";
 import type { InitialSettings } from "./InitialSettings";
 import type { Dashboard } from "./internal/Dashboard";
 import { ChannelManager, ChannelManagerNotificationTopic } from "./internal/DataChannels/ChannelManager";
-import { ModuleInstanceLog } from "./internal/ModuleInstanceLog";
 import { ModuleInstanceSerializer } from "./internal/ModuleInstanceSerializer";
 import { ModuleInstanceStatusControllerInternal } from "./internal/ModuleInstanceStatusControllerInternal";
-import { ModuleInstanceStatusManager } from "./internal/ModuleInstanceStatusManager";
+import { PrivateModuleInstanceLog } from "./internal/PrivateModuleInstanceLog";
+import { PrivateModuleInstanceStatusManager } from "./internal/PrivateModuleInstanceStatusManager";
 import type {
     ImportStatus,
     Module,
@@ -90,8 +90,8 @@ export class ModuleInstance<
     private _subscribers: Map<keyof ModuleInstanceTopicValueTypes, Set<() => void>> = new Map();
     private _initialSettings: InitialSettings | null = null;
     private _statusController: ModuleInstanceStatusControllerInternal = new ModuleInstanceStatusControllerInternal();
-    private _statusManager = new ModuleInstanceStatusManager();
-    private _log = new ModuleInstanceLog();
+    private _statusManager = new PrivateModuleInstanceStatusManager();
+    private _log = new PrivateModuleInstanceLog();
 
     // ChannelManager should be elevated to Dashboard level and shared among module instances in the dashboard
     private _channelManager: ChannelManager;
@@ -468,11 +468,11 @@ export class ModuleInstance<
         return this._statusController;
     }
 
-    getStatusManager(): ModuleInstanceStatusManager {
+    getStatusManager(): PrivateModuleInstanceStatusManager {
         return this._statusManager;
     }
 
-    getLog(): ModuleInstanceLog {
+    getLog(): PrivateModuleInstanceLog {
         return this._log;
     }
 

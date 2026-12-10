@@ -1,6 +1,6 @@
 import React from "react";
 
-import { ModuleInstanceStatusWriter } from "./internal/ModuleInstanceStatusWriter";
+import { PrivateStatusWriter } from "./internal/PrivateStatusWriter";
 import type { ModuleSideContext, SettingsContext, ViewContext } from "./ModuleContext";
 import type { Status, StatusAdditionalInfo, StatusGroupKey, StatusStack } from "./ModuleInstanceStatus";
 import type { ModuleInstanceStatusController, StatusMessage } from "./ModuleInstanceStatusController";
@@ -67,7 +67,7 @@ export function useStatusWriter(
     const logger = context.getLogger();
 
     const [statusWriter] = React.useState(
-        () => new ModuleInstanceStatusWriter(statusManager, groupKey, resetOnRender, logger),
+        () => new PrivateStatusWriter(statusManager, groupKey, resetOnRender, logger),
     );
     statusWriter.beginRender(groupKey, resetOnRender, logger);
 

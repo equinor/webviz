@@ -2,7 +2,7 @@ import React from "react";
 
 import { isEqual } from "lodash-es";
 
-import type { StatusEntry } from "@framework/internal/ModuleInstanceStatusManager";
+import type { StatusEntry } from "@framework/internal/PrivateModuleInstanceStatusManager";
 
 const MS_PER_CHARACTER = 40;
 // Long texts are truncated in the banner and shown in full in its tooltip, so reading time beyond this doesn't help

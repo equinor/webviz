@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { ModuleInstanceStatusWriter } from "@framework/internal/ModuleInstanceStatusWriter";
+import { PrivateStatusWriter } from "@framework/internal/PrivateStatusWriter";
 import { countStatusEntries } from "@framework/internal/statusEntryUtils";
+import type { LogDetails, ModuleInstanceLog } from "@framework/ModuleInstanceLog";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
-import type { ModuleStatusManager, Status } from "@framework/ModuleInstanceStatus";
-import type { LogDetails, ModuleLogger } from "@framework/ModuleLogger";
+import type { ModuleInstanceStatusManager, Status } from "@framework/ModuleInstanceStatus";
 
 type LoggedEntry = { severity: "debug" | "info" | "warn" | "error"; message: string; details?: LogDetails };
 
-function makeLogger(): { logger: ModuleLogger; entries: LoggedEntry[] } {
+function makeLogger(): { logger: ModuleInstanceLog; entries: LoggedEntry[] } {
     const entries: LoggedEntry[] = [];
-    const logger: ModuleLogger = {
+    const logger: ModuleInstanceLog = {
         debug: (message, details) => entries.push({ severity: "debug", message, details }),
         info: (message, details) => entries.push({ severity: "info", message, details }),
         warn: (message, details) => entries.push({ severity: "warn", message, details }),
@@ -19,27 +19,27 @@ function makeLogger(): { logger: ModuleLogger; entries: LoggedEntry[] } {
     return { logger, entries };
 }
 
-const noopStatusManager: ModuleStatusManager = {
+const noopStatusManager: ModuleInstanceStatusManager = {
     setGroup: () => {},
     clearGroup: () => {},
 };
 
-function makeRenderingWriter(logger: ModuleLogger | null) {
-    const writer = new ModuleInstanceStatusWriter(noopStatusManager, ["data"], true, logger);
+function makeRenderingWriter(logger: ModuleInstanceLog | null) {
+    const writer = new PrivateStatusWriter(noopStatusManager, ["data"], true, logger);
 
     // Like `useStatusWriter`: reset on render, publish after it
-    return function render(write: (statusWriter: ModuleInstanceStatusWriter) => void) {
+    return function render(write: (statusWriter: PrivateStatusWriter) => void) {
         writer.beginRender(["data"], true, logger);
         write(writer);
         writer.publish();
     };
 }
 
-describe("ModuleInstanceStatusWriter logging", () => {
+describe("PrivateStatusWriter logging", () => {
     it("logs only opted-in statuses once while they remain present", () => {
         const { logger, entries } = makeLogger();
         const render = makeRenderingWriter(logger);
-        function writeStatuses(writer: ModuleInstanceStatusWriter) {
+        function writeStatuses(writer: PrivateStatusWriter) {
             writer.addWarning("Request warning");
             writer.addWarning("Missing vector", { log: true });
         }
@@ -56,7 +56,7 @@ describe("ModuleInstanceStatusWriter logging", () => {
     it("logs errors and warnings once with their details, and never action required", () => {
         const { logger, entries } = makeLogger();
         const render = makeRenderingWriter(logger);
-        function writeStatuses(writer: ModuleInstanceStatusWriter) {
+        function writeStatuses(writer: PrivateStatusWriter) {
             writer.addRetryableError("Service unavailable", undefined, {
                 additionalInfo: { statusCode: 503 },
                 log: true,
@@ -83,7 +83,7 @@ describe("ModuleInstanceStatusWriter logging", () => {
     it("logs a status again after it was absent", () => {
         const { logger, entries } = makeLogger();
         const render = makeRenderingWriter(logger);
-        function writeWarning(writer: ModuleInstanceStatusWriter) {
+        function writeWarning(writer: PrivateStatusWriter) {
             writer.addWarning("Realization 3 is missing", { log: true });
         }
         function writeNothing() {}
@@ -108,7 +108,7 @@ describe("ModuleInstanceStatusWriter logging", () => {
 
     it("logs each new status of a callback writer as it is added", () => {
         const { logger, entries } = makeLogger();
-        const writer = new ModuleInstanceStatusWriter(noopStatusManager, ["callbacks"], false, logger);
+        const writer = new PrivateStatusWriter(noopStatusManager, ["callbacks"], false, logger);
         writer.publish();
 
         writer.addWarning("First", { log: true });
@@ -121,12 +121,12 @@ describe("ModuleInstanceStatusWriter logging", () => {
 describe("dashboard-setting status", () => {
     it("publishes the status without logging it", () => {
         const published: Status[][] = [];
-        const manager: ModuleStatusManager = {
+        const manager: ModuleInstanceStatusManager = {
             setGroup: (_key, statuses) => published.push([...statuses]),
             clearGroup: () => {},
         };
         const { logger, entries } = makeLogger();
-        const writer = new ModuleInstanceStatusWriter(manager, ["settings"], true, logger);
+        const writer = new PrivateStatusWriter(manager, ["settings"], true, logger);
 
         writer.flagDashboardSettingUnavailable("Unavailable", { log: true });
         writer.publish();

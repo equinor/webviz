@@ -1,6 +1,6 @@
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 
-import type { StatusEntry } from "./ModuleInstanceStatusManager";
+import type { StatusEntry } from "./PrivateModuleInstanceStatusManager";
 
 const CATEGORY_DISPLAY_ORDER: readonly StatusCategory[] = [
     StatusCategory.ACTION_REQUIRED,

@@ -64,7 +64,7 @@ export type Status = {
  * Get it with `getStatusManager()` on the view or settings context; it only reaches the groups of that side.
  * Modules normally use it through `useStatusWriter()`.
  */
-export interface ModuleStatusManager {
+export interface ModuleInstanceStatusManager {
     /** Replaces the statuses and loading state of the contributor with the given group key. */
     setGroup(groupKey: StatusGroupKey, statuses: readonly Status[], isLoading: boolean): void;
     /** Removes the contributor with the given group key. */

@@ -1,7 +1,7 @@
 import React from "react";
 
 import { useTransientStatusBanner } from "@framework/internal/components/Content/private-components/ViewWrapper/private-components/useTransientStatusBanner";
-import type { StatusEntry } from "@framework/internal/ModuleInstanceStatusManager";
+import type { StatusEntry } from "@framework/internal/PrivateModuleInstanceStatusManager";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 
 type Props = { visible: boolean; messages: string[] };

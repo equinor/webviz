@@ -1,11 +1,11 @@
 import { isEqual } from "lodash-es";
 
-import type { ModuleStatusManager, StatusGroupKey } from "@framework/ModuleInstanceStatus";
+import type { ModuleInstanceLog } from "@framework/ModuleInstanceLog";
+import type { ModuleInstanceStatusManager, StatusGroupKey } from "@framework/ModuleInstanceStatus";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
-import type { ModuleLogger } from "@framework/ModuleLogger";
 import type { AddStatusOptions, StatusToWrite, StatusWriter } from "@framework/StatusWriter";
 
-import { makeStatusIdentity } from "./ModuleInstanceStatusManager";
+import { makeStatusIdentity } from "./PrivateModuleInstanceStatusManager";
 
 /**
  * Collects the statuses of one contributor and publishes them as its group in the status manager.
@@ -16,11 +16,11 @@ import { makeStatusIdentity } from "./ModuleInstanceStatusManager";
  * Opted-in errors and warnings are logged when published and absent from the previous publish.
  * Action required is never logged: it is a current state of the settings, not an event.
  */
-export class ModuleInstanceStatusWriter implements StatusWriter {
-    private readonly _statusManager: ModuleStatusManager;
+export class PrivateStatusWriter implements StatusWriter {
+    private readonly _statusManager: ModuleInstanceStatusManager;
     private _groupKey: StatusGroupKey;
     private _resetOnRender: boolean;
-    private _logger: ModuleLogger | null;
+    private _logger: ModuleInstanceLog | null;
     private _publishedGroupKey: StatusGroupKey | null = null;
     private _isMounted = false;
     private _statuses: StatusToWrite[] = [];
@@ -29,10 +29,10 @@ export class ModuleInstanceStatusWriter implements StatusWriter {
     private _loggedIdentities: ReadonlySet<string> = new Set();
 
     constructor(
-        statusManager: ModuleStatusManager,
+        statusManager: ModuleInstanceStatusManager,
         groupKey: StatusGroupKey,
         resetOnRender: boolean,
-        logger: ModuleLogger | null,
+        logger: ModuleInstanceLog | null,
     ) {
         this._statusManager = statusManager;
         this._groupKey = groupKey;
@@ -40,7 +40,7 @@ export class ModuleInstanceStatusWriter implements StatusWriter {
         this._logger = logger;
     }
 
-    beginRender(groupKey: StatusGroupKey, resetOnRender: boolean, logger: ModuleLogger | null): void {
+    beginRender(groupKey: StatusGroupKey, resetOnRender: boolean, logger: ModuleInstanceLog | null): void {
         this._groupKey = groupKey;
         this._resetOnRender = resetOnRender;
         this._logger = logger;

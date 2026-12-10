@@ -12,13 +12,13 @@
 /* eslint-disable @eslint-react/rules-of-hooks */
 import { useChannelReceiver } from "./internal/DataChannels/hooks/useChannelReceiver";
 import { usePublishChannelContents } from "./internal/DataChannels/hooks/usePublishChannelContents";
-import { makeScopedStatusManager } from "./internal/ModuleInstanceStatusManager";
+import { makeScopedStatusManager } from "./internal/PrivateModuleInstanceStatusManager";
 import type { ModuleInterfaceTypes } from "./Module";
 import type { ModuleInstance, ModuleInstanceTopicValueTypes } from "./ModuleInstance";
 import { ModuleInstanceTopic, useModuleInstanceTopicValue } from "./ModuleInstance";
-import type { ModuleStatusManager } from "./ModuleInstanceStatus";
+import type { ModuleInstanceLog } from "./ModuleInstanceLog";
+import type { ModuleInstanceStatusManager } from "./ModuleInstanceStatus";
 import type { ModuleInstanceStatusController } from "./ModuleInstanceStatusController";
-import type { ModuleLogger } from "./ModuleLogger";
 import type { SyncSettingKey } from "./SyncSettings";
 import type { ChannelContentDefinition, KeyKind } from "./types/dataChannnel";
 import type { InterfaceBaseType } from "./UniDirectionalModuleComponentsInterface";
@@ -55,7 +55,7 @@ export class ModuleContext<TInterfaceTypes extends ModuleInterfaceTypes> {
     }
 
     /** The log of the module instance. It is stable; write to it from callbacks and effects, not during render. */
-    getLogger(): ModuleLogger {
+    getLogger(): ModuleInstanceLog {
         return this._moduleInstance.getLog();
     }
 
@@ -108,7 +108,7 @@ export class ModuleContext<TInterfaceTypes extends ModuleInterfaceTypes> {
  * Created by the framework where it provides the view and the settings.
  */
 export class ModuleSideContext<TInterfaceTypes extends ModuleInterfaceTypes> extends ModuleContext<TInterfaceTypes> {
-    private readonly _statusManager: ModuleStatusManager;
+    private readonly _statusManager: ModuleInstanceStatusManager;
 
     constructor(moduleInstance: ModuleInstance<TInterfaceTypes, any>, kind: ModuleContextKind) {
         super(moduleInstance);
@@ -116,7 +116,7 @@ export class ModuleSideContext<TInterfaceTypes extends ModuleInterfaceTypes> ext
     }
 
     /** Only reaches the status groups of this side (view or settings). Use it with `useStatusWriter()`. */
-    getStatusManager(): ModuleStatusManager {
+    getStatusManager(): ModuleInstanceStatusManager {
         return this._statusManager;
     }
 }

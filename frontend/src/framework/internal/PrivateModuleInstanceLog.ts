@@ -1,5 +1,5 @@
-import type { LogDetails, ModuleLogger } from "@framework/ModuleLogger";
-import { LogSeverity } from "@framework/ModuleLogger";
+import type { LogDetails, ModuleInstanceLog } from "@framework/ModuleInstanceLog";
+import { LogSeverity } from "@framework/ModuleInstanceLog";
 import { PublishSubscribeDelegate, type PublishSubscribe } from "@lib/utils/PublishSubscribeDelegate";
 
 export type LogEntry = {
@@ -23,7 +23,7 @@ const MAX_NUM_ENTRIES = 500;
 /**
  * The log of one module instance. Keeps the newest entries in memory, oldest first.
  */
-export class ModuleInstanceLog implements ModuleLogger, PublishSubscribe<ModuleInstanceLogTopicPayloads> {
+export class PrivateModuleInstanceLog implements ModuleInstanceLog, PublishSubscribe<ModuleInstanceLogTopicPayloads> {
     private readonly _publishSubscribeDelegate = new PublishSubscribeDelegate<ModuleInstanceLogTopicPayloads>();
     private _entries: readonly LogEntry[] = [];
     private _nextId = 0;

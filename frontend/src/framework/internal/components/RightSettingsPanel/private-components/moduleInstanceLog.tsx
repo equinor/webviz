@@ -5,10 +5,10 @@ import { BugReport, ClearAll, Error, History, Info, Warning } from "@mui/icons-m
 import { GuiState, useGuiValue } from "@framework/GuiMessageBroker";
 import { Drawer } from "@framework/internal/components/Drawer";
 import { DashboardTopic } from "@framework/internal/Dashboard";
-import type { LogEntry } from "@framework/internal/ModuleInstanceLog";
-import { ModuleInstanceLogTopic } from "@framework/internal/ModuleInstanceLog";
+import type { LogEntry } from "@framework/internal/PrivateModuleInstanceLog";
+import { ModuleInstanceLogTopic } from "@framework/internal/PrivateModuleInstanceLog";
 import type { ModuleInstance } from "@framework/ModuleInstance";
-import { LogSeverity } from "@framework/ModuleLogger";
+import { LogSeverity } from "@framework/ModuleInstanceLog";
 import type { Workbench } from "@framework/Workbench";
 import { Button } from "@lib/components/Button";
 import { Tooltip } from "@lib/components/Tooltip";

@@ -1,7 +1,7 @@
 import { isEqual } from "lodash-es";
 
 import type {
-    ModuleStatusManager,
+    ModuleInstanceStatusManager,
     Status,
     StatusAdditionalInfo,
     StatusGroupKey,
@@ -48,8 +48,8 @@ type StoredStatus = StatusEntry & {
  * group key, and whether any contributor is loading. Status is the state of what the view shows right now - it is
  * not logged.
  */
-export class ModuleInstanceStatusManager
-    implements ModuleStatusManager, PublishSubscribe<ModuleInstanceStatusManagerTopicPayloads>
+export class PrivateModuleInstanceStatusManager
+    implements ModuleInstanceStatusManager, PublishSubscribe<ModuleInstanceStatusManagerTopicPayloads>
 {
     private readonly _publishSubscribeDelegate =
         new PublishSubscribeDelegate<ModuleInstanceStatusManagerTopicPayloads>();
@@ -212,7 +212,10 @@ export class ModuleInstanceStatusManager
  * Limits a status manager to the groups under `scope`, e.g. `"view"`: group key `["data"]` becomes
  * `["view", "data"]`. Contributors in one scope can't reach the groups of another.
  */
-export function makeScopedStatusManager(statusManager: ModuleStatusManager, scope: string): ModuleStatusManager {
+export function makeScopedStatusManager(
+    statusManager: ModuleInstanceStatusManager,
+    scope: string,
+): ModuleInstanceStatusManager {
     return {
         setGroup(groupKey, statuses, isLoading) {
             statusManager.setGroup([scope, ...groupKey], statuses, isLoading);

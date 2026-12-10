@@ -4,9 +4,9 @@ import { Close, Replay } from "@mui/icons-material";
 
 import {
     ModuleInstanceStatusManagerTopic,
-    type ModuleInstanceStatusManager,
+    type PrivateModuleInstanceStatusManager,
     type StatusEntry,
-} from "@framework/internal/ModuleInstanceStatusManager";
+} from "@framework/internal/PrivateModuleInstanceStatusManager";
 import {
     makeActionRequiredText,
     makeDisplayedStatusEntries,
@@ -471,7 +471,10 @@ function getRequestFailureCause(entry: StatusEntry): string {
     return (typeof statusCode === "number" ? REQUEST_FAILURE_CAUSES[statusCode] : undefined) ?? entry.message;
 }
 
-function makeNewDataStatusSummary(entries: readonly StatusEntry[], statusManager: ModuleInstanceStatusManager): string {
+function makeNewDataStatusSummary(
+    entries: readonly StatusEntry[],
+    statusManager: PrivateModuleInstanceStatusManager,
+): string {
     return makeStatusItems(entries)
         .map(function summarizeStatusItem(item) {
             if (item.stack && item.entries.length > 1) {
@@ -486,7 +489,10 @@ function makeNewDataStatusSummary(entries: readonly StatusEntry[], statusManager
 /**
  * One line per status (stacks summarized), followed by its additional info, e.g. status code and endpoint.
  */
-function makeStatusDetailsText(entries: readonly StatusEntry[], statusManager: ModuleInstanceStatusManager): string {
+function makeStatusDetailsText(
+    entries: readonly StatusEntry[],
+    statusManager: PrivateModuleInstanceStatusManager,
+): string {
     return makeStatusItems(entries)
         .map(function makeStatusItemDetails(item) {
             if (item.stack && item.entries.length > 1) {

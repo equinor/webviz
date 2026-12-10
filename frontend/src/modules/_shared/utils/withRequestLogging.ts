@@ -2,7 +2,7 @@ import type { QueryFunction, QueryFunctionContext, QueryKey } from "@tanstack/re
 import { CancelledError } from "@tanstack/react-query";
 import { isObject } from "lodash-es";
 
-import type { ModuleLogger } from "@framework/ModuleLogger";
+import type { ModuleInstanceLog } from "@framework/ModuleInstanceLog";
 import { ApiErrorHelper } from "@framework/utils/ApiErrorHelper";
 import { makeApiErrorDetails } from "@modules/_shared/utils/reportErrors";
 
@@ -19,7 +19,7 @@ import { makeApiErrorDetails } from "@modules/_shared/utils/reportErrors";
  */
 export function withRequestLogging<TOptions extends { queryFn?: unknown }>(
     options: TOptions,
-    logger: ModuleLogger | null,
+    logger: ModuleInstanceLog | null,
     label: string,
 ): TOptions {
     if (!logger || typeof options.queryFn !== "function") {
@@ -49,7 +49,7 @@ export function withRequestLogging<TOptions extends { queryFn?: unknown }>(
 }
 
 function logRequestError(
-    logger: ModuleLogger,
+    logger: ModuleInstanceLog,
     label: string,
     error: unknown,
     signal: AbortSignal,

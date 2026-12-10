@@ -2,7 +2,10 @@ import React from "react";
 
 import { ExpandLess, ExpandMore, Replay } from "@mui/icons-material";
 
-import type { ModuleInstanceStatusManager, StatusEntry } from "@framework/internal/ModuleInstanceStatusManager";
+import type {
+    PrivateModuleInstanceStatusManager,
+    StatusEntry,
+} from "@framework/internal/PrivateModuleInstanceStatusManager";
 import { makeStatusItems } from "@framework/internal/statusEntryUtils";
 import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import { Button } from "@lib/components/Button";
@@ -14,7 +17,7 @@ import { resolveClassNames } from "@lib/utils/resolveClassNames";
 import { StatusCategoryIcon } from "./statusCategoryIcon";
 
 type StatusOverviewProps = {
-    statusManager: ModuleInstanceStatusManager;
+    statusManager: PrivateModuleInstanceStatusManager;
     entries: readonly StatusEntry[];
 };
 

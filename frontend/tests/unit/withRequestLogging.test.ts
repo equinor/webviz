@@ -1,14 +1,14 @@
 import type { QueryFunctionContext, QueryKey } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
-import type { LogDetails, ModuleLogger } from "@framework/ModuleLogger";
+import type { LogDetails, ModuleInstanceLog } from "@framework/ModuleInstanceLog";
 import { withRequestLogging } from "@modules/_shared/utils/withRequestLogging";
 
 type LoggedEntry = { severity: "debug" | "info" | "warn" | "error"; message: string; details?: LogDetails };
 
-function makeLogger(): { logger: ModuleLogger; entries: LoggedEntry[] } {
+function makeLogger(): { logger: ModuleInstanceLog; entries: LoggedEntry[] } {
     const entries: LoggedEntry[] = [];
-    const logger: ModuleLogger = {
+    const logger: ModuleInstanceLog = {
         debug: (message, details) => entries.push({ severity: "debug", message, details }),
         info: (message, details) => entries.push({ severity: "info", message, details }),
         warn: (message, details) => entries.push({ severity: "warn", message, details }),
