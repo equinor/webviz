@@ -1,6 +1,7 @@
 import React from "react";
 
 import { Warning } from "@mui/icons-material";
+import { useAtomValue } from "jotai";
 
 import type { ModuleViewProps } from "@framework/Module";
 import { useViewStatusWriter } from "@framework/StatusWriter";
@@ -18,6 +19,7 @@ import { createSensitivityColorMap } from "../../_shared/sensitivityColors";
 import type { Interfaces } from "../interfaces";
 import { DisplayComponentType } from "../typesAndEnums";
 
+import { highlightedRealizationAtom } from "./atoms/dashboardSettingAtoms";
 import SensitivityTable from "./components/sensitivityTable";
 import { useResponseChannel } from "./hooks/useResponseChannel";
 import { buildSensitivityChartFigure, type SensitivityChartOptions } from "./utils/buildSensitivityChartFigure";
@@ -44,6 +46,7 @@ export const View = ({ viewContext, workbenchSession, workbenchSettings }: Modul
         showSensitivityMeanPoints: viewContext.useSettingsToViewInterfaceValue("showSensitivityMeanPoints"),
         showRealizationPoints: viewContext.useSettingsToViewInterfaceValue("showRealizationPoints"),
         colorBy: viewContext.useSettingsToViewInterfaceValue("colorBy"),
+        highlightedRealization: useAtomValue(highlightedRealizationAtom),
     };
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
     const wrapperDivSize = useElementSize(wrapperDivRef);

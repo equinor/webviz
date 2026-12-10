@@ -5,6 +5,7 @@ import { makeSubplots, type Figure } from "@modules/_shared/Figure";
 import type { SensitivityColorMap } from "@modules/_shared/sensitivityColors";
 import type { SensitivityResponseDataset, SensitivityResponse } from "@modules/_shared/SensitivityProcessing";
 import { formatWithLargeValuePrefixes, makeLargeValuePrefixAxisFormat } from "@modules/_shared/utils/numberFormatting";
+import { highlightPointsOfTrace } from "@modules/_shared/utils/plotly/realizationHighlight";
 
 import { ColorBy } from "../../typesAndEnums";
 import type { SensitivityDataScaler } from "../utils/sensitivityDataScaler";
@@ -26,6 +27,7 @@ export class SensitivityChartFigure {
     private _sensitivityResponses: SensitivityResponse[];
     private _referenceAverage: number;
     private _colorBy: ColorBy;
+    private _highlightedRealization: number | null;
     private _hasRealizationTraces = false;
     private _hasMeanPointTrace = false;
     private readonly _lowBarOrMonteCarloColor = "#1f77b4";
@@ -40,6 +42,7 @@ export class SensitivityChartFigure {
         options: {
             selectedBar?: SelectedBar | null;
             colorBy: ColorBy;
+            highlightedRealization?: number | null;
         },
     ) {
         // Calculate dynamic left margin based on y-axis labels
@@ -72,6 +75,7 @@ export class SensitivityChartFigure {
         this._scaler = sensitivityDataScaler;
         this._selectedBar = options.selectedBar || null;
         this._colorBy = options.colorBy;
+        this._highlightedRealization = options.highlightedRealization ?? null;
     }
 
     private _updateLayout() {
@@ -123,22 +127,25 @@ export class SensitivityChartFigure {
     }
     public buildRealizationTraces() {
         this._hasRealizationTraces = true;
-        this._figure.addTrace(
-            createHighRealizationPointsTrace(
-                this._createHighRealizationsValues(),
-                this._createHighRealizationsLabels(),
-                this.createHighRealizationPointsColors(),
-                this._getHighRealizations(),
-            ),
+        const highRealizations = this._getHighRealizations();
+        const highTrace = createHighRealizationPointsTrace(
+            this._createHighRealizationsValues(),
+            this._createHighRealizationsLabels(),
+            this.createHighRealizationPointsColors(),
+            highRealizations,
         );
-        this._figure.addTrace(
-            createLowRealizationPointsTrace(
-                this._createLowRealizationsValues(),
-                this._createLowRealizationsLabels(),
-                this.createLowRealizationPointsColors(),
-                this._getLowRealizations(),
-            ),
+        highlightPointsOfTrace(highTrace, highRealizations, this._highlightedRealization);
+        this._figure.addTrace(highTrace);
+
+        const lowRealizations = this._getLowRealizations();
+        const lowTrace = createLowRealizationPointsTrace(
+            this._createLowRealizationsValues(),
+            this._createLowRealizationsLabels(),
+            this.createLowRealizationPointsColors(),
+            lowRealizations,
         );
+        highlightPointsOfTrace(lowTrace, lowRealizations, this._highlightedRealization);
+        this._figure.addTrace(lowTrace);
     }
     public buildMeanPointTrace() {
         this._hasMeanPointTrace = true;
