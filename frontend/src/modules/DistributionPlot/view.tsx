@@ -242,6 +242,7 @@ function renderHistogramPlot(options: HistogramPlotOptions): React.ReactElement 
         margin: { t: 0, r: 20, b: 50, l: 90 },
     });
 
+    let hasBarTraces = false;
     channelX.contents.forEach((data, cellIndex) => {
         const rowIndex = Math.floor(cellIndex / numCols);
         const colIndex = cellIndex % numCols;
@@ -259,16 +260,17 @@ function renderHistogramPlot(options: HistogramPlotOptions): React.ReactElement 
                 : data.dataArray.find((el) => el.key === highlightedRealization);
 
         // Plotly's native histogram can't style single bins, so draw it as bars while a realization is highlighted
-        const trace =
-            highlightedElement && histogramTrace.xbins
-                ? makeHistogramBarTraceWithHighlightedBin({
-                      values: xValues,
-                      bins: histogramTrace.xbins as HistogramBins,
-                      color: colorSet.getFirstColor(),
-                      highlightedValue: highlightedElement.value as number,
-                      highlightedRealization: highlightedElement.key as number,
-                  })
-                : histogramTrace;
+        const drawAsBars = highlightedElement !== undefined && histogramTrace.xbins !== undefined;
+        hasBarTraces ||= drawAsBars;
+        const trace = drawAsBars
+            ? makeHistogramBarTraceWithHighlightedBin({
+                  values: xValues,
+                  bins: histogramTrace.xbins as HistogramBins,
+                  color: colorSet.getFirstColor(),
+                  highlightedValue: highlightedElement.value as number,
+                  highlightedRealization: highlightedElement.key as number,
+              })
+            : histogramTrace;
 
         figure.addTrace(trace, rowIndex + 1, colIndex + 1);
 
@@ -284,6 +286,11 @@ function renderHistogramPlot(options: HistogramPlotOptions): React.ReactElement 
         layoutPatch[yAxisKey] = { title: { text: "Percentage (%)" } };
         figure.updateLayout(layoutPatch);
     });
+
+    if (hasBarTraces) {
+        // Unlike native histograms, bars get a gap by default
+        figure.updateLayout({ bargap: 0 });
+    }
 
     return <Plot data={figure.makeData()} layout={figure.makeLayout()} />;
 }
