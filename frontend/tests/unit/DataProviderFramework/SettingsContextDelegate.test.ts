@@ -92,6 +92,50 @@ describe("SettingsContextDelegate status with persisted values", () => {
         vi.restoreAllMocks();
     });
 
+    test("excludes blocked local settings from actionable invalid settings", () => {
+        const service = new DashboardSettingsService();
+        const realization = service.addSetting(REALIZATION_DASHBOARD_SETTING);
+        realization.registerConstraintSource("other").updateConstraints([3]);
+        const realizationSetting = new SettingManager({
+            type: Setting.REALIZATION,
+            label: "Realization",
+            defaultValue: null,
+            customSettingImplementation: new DropdownNumberSetting(),
+            dashboardSettingAdapter: makeIdentityDpfDashboardSettingAdapter(REALIZATION_DASHBOARD_SETTING),
+        });
+        const localSetting = new SettingManager({
+            type: Setting.SURFACE_NAME,
+            label: "Surface Name",
+            defaultValue: null,
+            customSettingImplementation: new DropdownStringSetting(),
+        });
+        const settings = [Setting.REALIZATION, Setting.SURFACE_NAME] as const;
+        const handler: CustomSettingsHandler<typeof settings> = { settings, setupBindings: () => {} };
+        const { manager } = makeFakeDataProviderManager(service);
+        const context = new SettingsContextDelegate<typeof settings>(handler, manager, {
+            [Setting.REALIZATION]: realizationSetting,
+            [Setting.SURFACE_NAME]: localSetting,
+        });
+        context.deserializeSettings(
+            { [Setting.REALIZATION]: JSON.stringify(null), [Setting.SURFACE_NAME]: JSON.stringify("old") },
+            () => {},
+        );
+        localSetting.setBlocked(true, ["Realization"]);
+        realizationSetting.setValueConstraints([1, 2]);
+        realization.setValue(3);
+
+        expect(context.getStatus()).toBe(SettingsContextStatus.DASHBOARD_SETTING_UNAVAILABLE);
+        expect(context.getInvalidSettings({ excludeDashboardControlled: true, excludeBlocked: true })).toEqual([]);
+        expect(context.getInvalidSettings()).toContain("Surface Name");
+
+        localSetting.setValueConstraints(["new"]);
+        expect(context.getStatus()).toBe(SettingsContextStatus.INVALID_SETTINGS);
+        expect(context.getInvalidSettings({ excludeDashboardControlled: true, excludeBlocked: true })).toEqual([
+            "Surface Name",
+        ]);
+        context.beforeDestroy();
+    });
+
     test("notifies when unavailable dashboard-setting details change", () => {
         const service = new DashboardSettingsService();
         const realization = service.addSetting(REALIZATION_DASHBOARD_SETTING);

@@ -363,7 +363,10 @@ export class VisualizationAssembler<
             ) {
                 const settings = child.getSettingsContextDelegate();
                 const allInvalidSettings = settings.getInvalidSettings();
-                const invalidSettings = settings.getInvalidSettings({ excludeDashboardControlled: true });
+                const invalidSettings = settings.getInvalidSettings({
+                    excludeDashboardControlled: true,
+                    excludeBlocked: true,
+                });
                 const unavailableDashboardSettings = settings.getUnavailableDashboardSettings();
                 const name = child.getItemDelegate().getName();
                 if (invalidSettings.length > 0 || allInvalidSettings.length === 0) {

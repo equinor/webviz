@@ -292,12 +292,14 @@ export class SettingsContextDelegate<
     // The labels of the shown settings that make the settings invalid, including those still holding a rejected persisted value
     getInvalidSettings({
         excludeDashboardControlled = false,
-    }: { excludeDashboardControlled?: boolean } = {}): string[] {
+        excludeBlocked = false,
+    }: { excludeDashboardControlled?: boolean; excludeBlocked?: boolean } = {}): string[] {
         const invalidSettings: string[] = [];
         for (const key in this._settings) {
             if (
                 this.isSettingInvalid(key) &&
-                (!excludeDashboardControlled || !this._settings[key].isDashboardControlled())
+                (!excludeDashboardControlled || !this._settings[key].isDashboardControlled()) &&
+                (!excludeBlocked || !this._settings[key].isBlocked())
             ) {
                 invalidSettings.push(this._settings[key].getLabel());
             }
@@ -719,12 +721,19 @@ export class SettingsContextDelegate<
 
         if (!this.areCurrentSettingsValid() || this.isSomePersistedValueUnresolved()) {
             const unavailableDashboardSettings = this.getUnavailableDashboardSettings();
-            const invalidLocalSettings = this.getInvalidSettings({ excludeDashboardControlled: true });
+            const invalidLocalSettings = this.getInvalidSettings({
+                excludeDashboardControlled: true,
+                excludeBlocked: true,
+            });
             const nextStatus =
                 unavailableDashboardSettings.length > 0 && invalidLocalSettings.length === 0
                     ? SettingsContextStatus.DASHBOARD_SETTING_UNAVAILABLE
                     : SettingsContextStatus.INVALID_SETTINGS;
-            const signature = JSON.stringify([this.getInvalidSettings(), unavailableDashboardSettings]);
+            const signature = JSON.stringify([
+                this.getInvalidSettings(),
+                invalidLocalSettings,
+                unavailableDashboardSettings,
+            ]);
             const detailsChanged = signature !== this._invalidDetailsSignature;
             const statusUnchanged = this._status === nextStatus;
             this._invalidDetailsSignature = signature;

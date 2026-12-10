@@ -183,7 +183,10 @@ function EndActions(props: EndActionProps): React.ReactNode {
         ) {
             let errorMessage = "Invalid settings";
             const settings = props.dataProvider.getSettingsContextDelegate();
-            const invalidSettings = settings.getInvalidSettings({ excludeDashboardControlled: true });
+            const invalidSettings = settings.getInvalidSettings({
+                excludeDashboardControlled: true,
+                excludeBlocked: true,
+            });
             const unavailableSettings = settings.getUnavailableDashboardSettings();
 
             if (invalidSettings.length > 0) {

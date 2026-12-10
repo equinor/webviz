@@ -696,6 +696,17 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
 
     const stateIndicators: React.ReactNode[] = [];
 
+    if (props.isMinimized && statusCounts.numActionRequired > 0) {
+        const label = `${statusCounts.numActionRequired} invalid setting${statusCounts.numActionRequired === 1 ? "" : "s"}`;
+        stateIndicators.push(
+            <Tooltip key="header-invalid-settings" content={label}>
+                <span role="img" aria-label={label} className="px-3xs inline-flex items-center">
+                    <StatusCategoryIcon category={StatusCategory.ACTION_REQUIRED} size="md" />
+                </span>
+            </Tooltip>,
+        );
+    }
+
     if (isLoading && !props.isCompact) {
         stateIndicators.push(
             <Tooltip key="header-loading" content="This module is currently loading new content.">
