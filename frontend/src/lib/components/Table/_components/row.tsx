@@ -8,9 +8,12 @@ import { useTableColumnContext } from "../_contexts/tableColumnContext";
 import { TableRootContext, useTableRootContext } from "../_contexts/tableRootContext";
 import { useTableRowFocusContext } from "../_contexts/tableRowFocusContext";
 import { useTableSectionContext } from "../_contexts/tableSectionContext";
+import { useSelectionContext } from "../_contexts/tableSelectionContext";
 
+import { Cell } from "./cell";
 import type { ColumnMetaData } from "./column";
 import type { TableRootProps } from "./root";
+import { TableCheckbox } from "./tableCheckbox";
 
 export type TableRowProps = {
     /** When true, makes this row selectable, overriding the table-level `selectable` setting. */
@@ -18,7 +21,7 @@ export type TableRowProps = {
     /** Overrides the sortable behavior for columns within this row. */
     sortable?: TableRootProps["sortable"];
     /** Unique key identifying this row, required for row selection to work. */
-    rowKey?: string;
+    rowKey?: unknown;
     /**
      * Cells inherit column-level props (e.g. `stickyLeftPx`) from the leaf column at the same position. Set to
      * false for rows whose cells span several columns, such as the generated header rows. @default true
@@ -39,14 +42,39 @@ export const Row = React.forwardRef<HTMLTableRowElement, TableRowProps>(function
     const columnContext = useTableColumnContext();
     const rowSelectContext = useTableRowFocusContext();
 
-    const isSelectable = (props.selectable ?? rootContext.selectable) && sectionContext === "body";
-    const isSelected = !!props.rowKey && isSelectable && rootContext.rowSelection.includes(props.rowKey);
+    const { selectedKeys, toggleSelection, isSelectable, isMultiSelect } = useSelectionContext();
 
-    const childrenWithContext = provideLeafColumns(props.children, props._columns ?? columnContext.leafColumns);
+    const selectable = props.selectable ?? isSelectable;
+    const rowIsSelectable = selectable && sectionContext === "body";
+    const isSelected = props.rowKey != null && rowIsSelectable && selectedKeys.includes(props.rowKey);
+
+    const extraCols = [];
+
+    if (sectionContext === "body" && isMultiSelect) {
+        extraCols.push(
+            <Cell key={"--checkbox"}>
+                <TableCheckbox rowKey={props.rowKey} />
+            </Cell>,
+        );
+    }
+
+    // To avoid spacing issues, populate with empty cells along the checkbox column
+    if (sectionContext === "head-custom" && isMultiSelect) {
+        extraCols.push(<Cell key={"--checkbox"}></Cell>);
+    }
+
+    if (sectionContext === "foot" && isMultiSelect) {
+        extraCols.push(<Cell key={"--checkbox"}></Cell>);
+    }
+
+    const childrenWithContext = provideLeafColumns(
+        [extraCols, props.children],
+        props._columns ?? columnContext.leafColumns,
+    );
 
     // TODO: Nicely allow text selection AND click select. See old table
 
-    if (isSelectable && props.rowKey === undefined) {
+    if (rowIsSelectable && props.rowKey === undefined) {
         console.warn("`rowKey` prop is required for keyboard navigation of selectable rows");
     }
 
@@ -60,21 +88,21 @@ export const Row = React.forwardRef<HTMLTableRowElement, TableRowProps>(function
             data-selected={isSelected ? "" : undefined}
             className={resolveClassNames(baseProps.className, {
                 // Pinned cells mirror the row's hover/selection background through this group
-                "group/row": isSelectable,
+                "group/row": rowIsSelectable,
                 "font-normal": sectionContext === "body",
                 "font-extrabold": sectionContext !== "body",
                 "text-neutral-subtle": true,
-                "hover:bg-neutral-hover": isSelectable && !isSelected,
+                "hover:bg-neutral-hover": rowIsSelectable && !isSelected,
                 // Follows the EDS Table pattern: selected rows get a muted fill and keep the regular text color
                 "bg-accent hover:bg-accent-hover": isSelected,
                 "outline-focus outline-2 -outline-offset-2": focusVisible,
             })}
             onClick={(evt) => {
-                if (!isSelectable) return;
-                if (!props.rowKey) return console.warn("Missing row identifier key");
+                if (!rowIsSelectable) return;
+                if (props.rowKey === undefined) return console.warn("Missing row identifier key");
 
                 rowSelectContext?.focusRow(props.rowKey);
-                rootContext.onRowSelect(props.rowKey);
+                toggleSelection(props.rowKey);
                 props?.onClick?.(evt);
             }}
         >

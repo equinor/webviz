@@ -32,7 +32,7 @@ export const Cell = React.forwardRef<HTMLTableCellElement, TableCellProps>(funct
     const CellTag = sectionContext === "body" ? "td" : "th";
 
     // Local prop takes precedence over root prop
-    const isSortable = (cellProps.sortable ?? rootContext.sortable) && sectionContext === "head";
+    const isSortable = (cellProps.sortable ?? rootContext.sortable) && sectionContext.startsWith("head-");
 
     const isPinned = Boolean(leafColumn?.isPinned);
     const pinOffset = leafColumn?.pinLeftOffset ?? 0;

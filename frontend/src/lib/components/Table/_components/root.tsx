@@ -20,6 +20,8 @@ import type { ColumnMetaData, TableColumnProps } from "./column";
 import { Column } from "./column";
 import { Foot } from "./foot";
 import { Head } from "./head";
+import { SelectionWrapper, type SelectProps } from "./selectionWrapper";
+import { TableCheckbox } from "./tableCheckbox";
 
 type BaseProps = ComponentWrapperProps<React.HTMLAttributes<HTMLTableElement>>;
 
@@ -34,15 +36,8 @@ type SortingProps =
           columnSorting?: TableSortState[];
           onChangeColumnSort?: (columnSort: TableSortState[]) => void;
       };
-type SelectProps =
-    | { selectable?: boolean; rowSelection?: null | string; onChangeRowSelection?: (selection: null | string) => void }
-    | {
-          selectable: "multiple";
-          rowSelection?: string[];
-          onChangeRowSelection?: (rowKey: string[]) => void;
-      };
 
-export type TableRootProps = {
+export type TableRootProps<TKey = unknown> = {
     /** Height of the scroll container. Can be a number (pixels) or a CSS string. */
     height?: number | string;
     /** Maximum height of the scroll container. Can be a number (pixels) or a CSS string. */
@@ -60,14 +55,15 @@ export type TableRootProps = {
     /** When true, applies `table-fixed` layout so column widths are driven by the header. */
     fixed?: boolean;
 } & SortingProps &
-    SelectProps &
+    SelectProps<TKey> &
     BaseProps;
 
 export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function Root(props, ref): React.ReactNode {
-    const { sortable, selectable, onChangeColumnSort, onChangeRowSelection, ...otherProps } = props;
+    const { sortable, selectable, onChangeColumnSort, ...otherProps } = props;
 
     const innerTableRef = React.useRef<HTMLTableElement>(null);
     const innerWrapperRef = React.useRef<HTMLDivElement>(null);
+
     React.useImperativeHandle(ref, () => innerTableRef.current!);
     React.useImperativeHandle(props.overflowWrapperRef, () => innerWrapperRef.current!);
 
@@ -90,29 +86,11 @@ export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function 
         [onChangeColumnSort, sortable],
     );
 
-    const selectStateArray = React.useMemo(() => {
-        if (Array.isArray(props.rowSelection)) return props.rowSelection;
-        if (props.rowSelection != null) return [props.rowSelection];
-        if (props.rowSelection === null) return [];
-        return props.rowSelection;
-    }, [props.rowSelection]);
-    const handleInternalSelectChange = React.useCallback(
-        function handleInternalSelectChange(newSelect: string[]) {
-            if (!selectable || !onChangeRowSelection) return;
-            if (selectable === "multiple") return onChangeRowSelection(newSelect);
-            if (!newSelect.length) return onChangeRowSelection(null);
-
-            return onChangeRowSelection(newSelect[0]);
-        },
-        [onChangeRowSelection, selectable],
-    );
-
     const [columnSortState, setTableSortState] = useOptInControlledValue(
         [],
         tableSortStateArray,
         handleInternalSortChange,
     );
-    const [rowSelectState, setSelectedRows] = useOptInControlledValue([], selectStateArray, handleInternalSelectChange);
 
     const size = useComponentSize(props);
     const baseProps = resolveWrapperProps(
@@ -141,14 +119,46 @@ export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function 
             leafCount: 0,
         };
 
+        const colWidth: Record<SelectableSize, number> = {
+            small: 40,
+            default: 48,
+            large: 53,
+        };
+
         if (headChild) {
-            const rootMetaData = recursivelyProcessColumnChildren(headChild);
+            const rootMetaData = recursivelyProcessColumnChildren(headChild, -1, {
+                pinLeftOffset: selectable === "multiple" ? colWidth[size] : 0,
+            });
 
             colMeta = { ...rootMetaData, leafColumns: collectLeafColumns(rootMetaData.columns) };
         }
 
+        // ? Is there any way to make this appear
+        if (headChild && selectable === "multiple") {
+            const selectColumn: ColumnMetaData = {
+                cellProps: {
+                    noPadding: true,
+                    colKey: "_select",
+                    width: colWidth[size],
+                    sortable: false,
+                    layoutClassName: "px-2xs",
+                },
+                content: <TableCheckbox />,
+                isPinned: true,
+                pinLeftOffset: 0,
+                columns: [],
+                depth: 0,
+                maxDepth: colMeta.maxDepth,
+                leafCount: 1,
+            };
+
+            colMeta.columns.unshift(selectColumn);
+            colMeta.leafColumns.unshift(selectColumn);
+            colMeta.leafCount += 1;
+        }
+
         return colMeta;
-    }, [headChild]);
+    }, [headChild, selectable, size]);
 
     // Calculate available body height if the table was to fill the wrapper. This is used for the PendingRows "fill" option to automatically fill the remaining space in the table body.
     // ! This assumes that header and footer sizes are static, and only re-triggers if the wrapper size changes
@@ -204,40 +214,6 @@ export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function 
         [props.sortable, columnSortState, setTableSortState],
     );
 
-    const handleRowSelect = React.useCallback(
-        function handleRowSelectFunc(rowKey: string) {
-            const isDeselecting = rowSelectState.includes(rowKey);
-            let newSelectState: string[] = [];
-
-            if (props.selectable === "multiple") {
-                // If additive, we want to keep the existing selection for other rows
-                newSelectState = [...rowSelectState.filter((key) => key !== rowKey)];
-                if (!isDeselecting) {
-                    newSelectState.push(rowKey);
-                }
-            } else {
-                // If not additive, we want to replace the selection with just the new row
-                if (!isDeselecting) {
-                    newSelectState = [rowKey];
-                }
-            }
-
-            setSelectedRows(newSelectState);
-        },
-        [props.selectable, rowSelectState, setSelectedRows],
-    );
-
-    const handleSetRowSelection = React.useCallback(
-        function handleSetRowSelectionFunc(newSelection: string[]) {
-            if (props.selectable === "multiple") {
-                setSelectedRows(newSelection);
-            } else {
-                setSelectedRows(newSelection.slice(0, 1));
-            }
-        },
-        [props.selectable, setSelectedRows],
-    );
-
     return (
         <div
             ref={innerWrapperRef}
@@ -268,18 +244,21 @@ export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function 
                         sortable: props.sortable,
                         fixed: props.fixed,
                         compact: props.compact,
-                        selectable: props.selectable,
                         columnSort: columnSortState,
-                        rowSelection: rowSelectState,
                         onColumnSort: handleColumnSort,
-                        onRowSelect: handleRowSelect,
-                        setRowSelection: handleSetRowSelection,
                     }}
                 >
                     <ComponentSizeContext.Provider value={size}>
                         <TableColumnContext.Provider value={headColumnMetaData}>
-                            {props.fixed && <LeafColumnGroup leafColumns={headColumnMetaData.leafColumns} />}
-                            {props.children}
+                            {/* @ts-expect-error -- Type narrowing doesn't fully agree here  */}
+                            <SelectionWrapper
+                                rowSelection={props.rowSelection}
+                                selectable={props.selectable}
+                                onChangeRowSelection={props.onChangeRowSelection}
+                            >
+                                <LeafColumnGroup leafColumns={headColumnMetaData.leafColumns} />
+                                {props.children}
+                            </SelectionWrapper>
                         </TableColumnContext.Provider>
                     </ComponentSizeContext.Provider>
                 </TableRootContext.Provider>

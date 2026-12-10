@@ -121,6 +121,10 @@ export function handleListKeyboardNavigation<T>(args: ListKeyboardNavigationHand
         args.event.preventDefault();
 
         return { newSelection: args.listItems.filter((o, i) => !args.disabledIndices.includes(i)) };
+    } else if (isListDeselectAllKey(args.event.key) && args.allowMultiselect && args.event.ctrlKey) {
+        args.event.preventDefault();
+
+        return { newSelection: [] };
     }
 
     return {};
@@ -193,6 +197,10 @@ function moveListIndex(args: MoveListIndexArgs): number | null {
 
 function isListSelectAllKey(key: string) {
     return key === "a";
+}
+
+function isListDeselectAllKey(key: string) {
+    return key === "d";
 }
 
 function isListSelectKey(key: string): boolean {

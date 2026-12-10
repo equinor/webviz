@@ -12,6 +12,7 @@ import { useTableColumnContext } from "../_contexts/tableColumnContext";
 import { useTableRootContext } from "../_contexts/tableRootContext";
 import { TableRowFocusContext } from "../_contexts/tableRowFocusContext";
 import { TableSectionContext } from "../_contexts/tableSectionContext";
+import { useSelectionContext } from "../_contexts/tableSelectionContext";
 import { ROW_HEIGHT_PX, ROW_HEIGHT_PX_COMPACT } from "../constants";
 
 import { Cell } from "./cell";
@@ -31,7 +32,7 @@ export type TableBodyProps<TRow> = {
     /**
      * @default "id"
      */
-    getRowKey?: string | ((row: TRow) => string);
+    getRowKey?: string | ((row: TRow) => unknown);
     /**
      * @default "disabled"
      */
@@ -57,8 +58,10 @@ export function BodyComp<TRow>(
     const defaultedProps = withDefaults(props, DEFAULT_PROPS);
     const baseProps = resolveWrapperProps(defaultedProps, "emptyMessage", "pageSize");
 
-    const { tableBodyHeight, overflowWrapperRef, selectable, rowSelection, compact, setRowSelection } =
-        useTableRootContext();
+    const { tableBodyHeight, overflowWrapperRef, compact } = useTableRootContext();
+    const { selectedKeys, isMultiSelect, isSelectable, registerDisabledKeys, registerKeys, setSelectedKeys } =
+        useSelectionContext();
+
     const componentSize = useComponentSize();
 
     const innerRef = React.useRef<HTMLTableSectionElement>(null);
@@ -71,32 +74,41 @@ export function BodyComp<TRow>(
 
     const [focusVisible, setFocusVisible] = React.useState(false);
 
-    const [selectableKeys, disabledIndices] = React.useMemo(() => {
+    const [rowKeys, disabledKeys, disabledIndices] = React.useMemo(() => {
+        const rowKeys: unknown[] = [];
+        const disabledKeys: unknown[] = [];
         const disabledIndices: number[] = [];
-        const selectableKeys = defaultedProps.rows.map((r, i) => {
-            const rowKey = getByFunctionOrKey(defaultedProps.getRowKey, r);
-            const disabled = getByFunctionOrKey(defaultedProps.getRowDisabled, r);
+
+        defaultedProps.rows.forEach((row, i) => {
+            const rowKey = getByFunctionOrKey(defaultedProps.getRowKey, row);
+            const disabled = getByFunctionOrKey(defaultedProps.getRowDisabled, row);
 
             if (disabled) disabledIndices.push(i);
-            return rowKey;
+            if (disabled) disabledKeys.push(rowKey);
+            rowKeys.push(rowKey);
         });
 
-        return [selectableKeys, disabledIndices];
+        return [rowKeys, disabledKeys, disabledIndices];
     }, [defaultedProps.getRowDisabled, defaultedProps.getRowKey, defaultedProps.rows]);
 
-    const focusedKey = selectableKeys[focusedRowIndex];
+    React.useEffect(() => {
+        registerKeys(rowKeys);
+        registerDisabledKeys(disabledKeys);
+    }, [disabledKeys, registerDisabledKeys, registerKeys, rowKeys]);
+
+    const focusedKey = rowKeys[focusedRowIndex];
     const rowHeightPx = compact ? ROW_HEIGHT_PX_COMPACT[componentSize] : ROW_HEIGHT_PX[componentSize];
 
     const pageSize = defaultedProps.pageSize ?? Math.floor(tableBodyHeight / rowHeightPx);
 
     const handleKeyDown = React.useCallback(
         function handleKeyDown(evt: React.KeyboardEvent) {
-            if (!selectable) return;
+            if (!isSelectable) return;
 
             const res = handleListKeyboardNavigation({
                 event: evt,
-                listItems: selectableKeys,
-                selectedItems: rowSelection,
+                listItems: rowKeys,
+                selectedItems: selectedKeys,
                 currentFocusIndex: focusedRowIndex,
                 currentAnchorIndex: selectAnchorIndex,
                 pageSize: pageSize,
@@ -104,10 +116,11 @@ export function BodyComp<TRow>(
                 // TODO: Discuss if select and table should have the same behaviors
                 selectOnFocusMove: false,
                 toggleOnSelect: true,
-                allowMultiselect: selectable === "multiple",
+                allowMultiselect: isMultiSelect,
             });
 
             if (res.newFocusIndex !== undefined) {
+                setFocusVisible(true);
                 setFocusedRowIndex(res.newFocusIndex);
                 setVirtualizationStartIndex(
                     ensureKeyboardSelectionInView(reportedVirtualizationStartIndex, res.newFocusIndex, pageSize),
@@ -119,25 +132,26 @@ export function BodyComp<TRow>(
             }
 
             if (res.newSelection !== undefined) {
-                setRowSelection(res.newSelection);
+                setSelectedKeys(res.newSelection);
             }
         },
         [
-            selectable,
-            selectableKeys,
-            rowSelection,
+            isSelectable,
+            rowKeys,
+            selectedKeys,
             focusedRowIndex,
             selectAnchorIndex,
             pageSize,
             disabledIndices,
+            isMultiSelect,
             reportedVirtualizationStartIndex,
-            setRowSelection,
+            setSelectedKeys,
         ],
     );
 
     const handleFocusRow = React.useCallback(
         function handleFocusRow(rowKey: string) {
-            const newIndex = selectableKeys.indexOf(rowKey);
+            const newIndex = rowKeys.indexOf(rowKey);
 
             setFocusedRowIndex(newIndex);
             setSelectAnchorIndex(newIndex);
@@ -146,7 +160,7 @@ export function BodyComp<TRow>(
                 ensureKeyboardSelectionInView(reportedVirtualizationStartIndex, newIndex, pageSize),
             );
         },
-        [pageSize, reportedVirtualizationStartIndex, selectableKeys],
+        [pageSize, reportedVirtualizationStartIndex, rowKeys],
     );
 
     let listRenders = 0;
@@ -181,8 +195,9 @@ export function BodyComp<TRow>(
             {...baseProps}
             ref={innerRef}
             className="focus:outline-none"
-            tabIndex={selectable ? 0 : undefined}
+            tabIndex={isSelectable ? 0 : undefined}
             onKeyDown={handleKeyDown}
+            onClick={() => setFocusVisible(false)}
             onFocus={() => setFocusVisible(true)}
             onBlur={() => setFocusVisible(false)}
         >
@@ -234,7 +249,7 @@ function getByFunctionOrKey<TRow, V>(keyOrFunction: string | ((row: TRow) => V),
 
 function getRowProps(
     row: any,
-    getRowKey: string | ((row: any) => string),
+    getRowKey: string | ((row: any) => unknown),
     getRowDisabled: string | ((row: any) => boolean),
 ) {
     return {

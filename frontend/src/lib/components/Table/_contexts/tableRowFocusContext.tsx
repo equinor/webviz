@@ -2,7 +2,7 @@ import React from "react";
 
 export type TableRowFocusContextType = {
     focusVisible: boolean;
-    currentFocus: string;
+    currentFocus: unknown;
     focusRow: (rowKey: any) => void;
 };
 

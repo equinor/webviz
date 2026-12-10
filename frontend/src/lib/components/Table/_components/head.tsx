@@ -27,34 +27,36 @@ export const Head = React.forwardRef<HTMLTableSectionElement, TableHeadProps>(
         );
 
         return (
-            <TableSectionContext.Provider value="head">
-                <thead
-                    ref={ref}
-                    className={resolveClassNames("bg-neutral-canvas text-neutral-strong border-neutral-subtle", {
-                        "z-sticky sticky top-0": props.sticky,
-                    })}
-                >
-                    {headerRows.map((row, rowIndex) => (
-                        // eslint-disable-next-line @eslint-react/no-array-index-key -- Once built, we assume this as stable
-                        <Row key={rowIndex} _columns={row.cols}>
-                            {row.cells.map((cell, cellIndex) => (
-                                <Cell
-                                    // eslint-disable-next-line @eslint-react/no-array-index-key -- Once built, we assume this as stable
-                                    key={`${rowIndex}-${cellIndex}`}
-                                    {...cell.cellProps}
-                                    rowSpan={cell.rowSpan}
-                                    colSpan={cell.colSpan}
-                                    // Explicitly avoid sortable group headers
-                                    sortable={cell.isLeaf ? cell.cellProps.sortable : false}
-                                >
-                                    {cell.content}
-                                </Cell>
-                            ))}
-                        </Row>
-                    ))}
-                    {columnContext.content}
-                </thead>
-            </TableSectionContext.Provider>
+            <>
+                <TableSectionContext.Provider value="head-auto">
+                    <thead
+                        ref={ref}
+                        className={resolveClassNames("bg-neutral-canvas text-neutral-strong border-neutral-subtle", {
+                            "z-sticky sticky top-0": props.sticky,
+                        })}
+                    >
+                        {headerRows.map((row, rowIndex) => (
+                            // eslint-disable-next-line @eslint-react/no-array-index-key -- Once built, we assume this as stable
+                            <Row key={rowIndex} _columns={row.cols}>
+                                {row.cells.map((cell, cellIndex) => (
+                                    <Cell
+                                        // eslint-disable-next-line @eslint-react/no-array-index-key -- Once built, we assume this as stable
+                                        key={`${rowIndex}-${cellIndex}`}
+                                        {...cell.cellProps}
+                                        rowSpan={cell.rowSpan}
+                                        colSpan={cell.colSpan}
+                                        // Explicitly avoid sortable group headers
+                                        sortable={cell.isLeaf ? cell.cellProps.sortable : false}
+                                    >
+                                        {cell.content}
+                                    </Cell>
+                                ))}
+                            </Row>
+                        ))}
+                    </thead>
+                </TableSectionContext.Provider>
+                <TableSectionContext.Provider value="head-custom">{columnContext.content}</TableSectionContext.Provider>
+            </>
         );
     },
 );

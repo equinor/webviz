@@ -2,19 +2,18 @@ import React from "react";
 
 import { DragIndicator } from "@mui/icons-material";
 import type { Meta, StoryContext, StoryObj } from "@storybook/react";
-import { flatMap, orderBy, range } from "lodash";
+import { orderBy, range } from "lodash";
 
 import { SortableList } from "@lib/components/SortableList";
 import { arrayMove } from "@lib/utils/arrays";
 
 import { Banner } from "../Banner";
 import { Typography } from "../Typography";
-import { Virtualization } from "../Virtualization";
 
 import type { TableSortState } from "./typesAndEnums";
 import { SortDirection } from "./typesAndEnums";
 
-import type { TableRootProps } from ".";
+import type { TableRootProps, TableRowProps } from ".";
 import { Table } from ".";
 
 type TExampleData = { id: number; email: string; name: string };
@@ -33,6 +32,16 @@ const EXAMPLE_DATA: TExampleData[] = [
     { id: 11, name: "David Brown", email: "a.brown@example.com" },
     { id: 12, name: "Alice Johnson", email: "johnson.a@example.com" },
 ];
+
+const EXAMPLE_DATA_LARGE = range(0, 100).map((i) => {
+    const d = EXAMPLE_DATA[i % EXAMPLE_DATA.length];
+    return { ...d, id: i };
+});
+
+const EXAMPLE_DATA_EXTRA_LARGE = range(0, 5000).map((i) => {
+    const d = EXAMPLE_DATA[i % EXAMPLE_DATA.length];
+    return { ...d, id: i };
+});
 
 const meta: Meta<typeof Table.Root> = {
     title: "Components/Table",
@@ -110,26 +119,24 @@ export const Default: Story = {
                 <Table.Column colKey="name">Name</Table.Column>
                 <Table.Column colKey="email">Email</Table.Column>
             </Table.Head>
-            <Table.Body>
-                <Table.Row rowKey="0">
-                    <Table.Cell>0</Table.Cell>
-                    <Table.Cell>Grace Wilson</Table.Cell>
-                    <Table.Cell>wilson.g@example.com</Table.Cell>
-                </Table.Row>
-                <Table.Row rowKey="1">
-                    <Table.Cell>1</Table.Cell>
-                    <Table.Cell>David Brown</Table.Cell>
-                    <Table.Cell>d.brown@example.com</Table.Cell>
-                </Table.Row>
-                <Table.Row rowKey="2">
-                    <Table.Cell>2</Table.Cell>
-                    <Table.Cell>Jack Anderson</Table.Cell>
-                    <Table.Cell>andersoj@example.com</Table.Cell>
-                </Table.Row>
+            <Table.Body
+                rows={[
+                    { id: 0, name: "Grace Wilson", email: "wilson.g@example.com" },
+                    { id: 1, name: "David Brown", email: "d.brown@example.com" },
+                    { id: 2, name: "Jack Anderson", email: "andersoj@example.com" },
+                ]}
+            >
+                {(row, props) => (
+                    <Table.Row {...props}>
+                        <Table.Cell>{row.id}</Table.Cell>
+                        <Table.Cell>{row.name}</Table.Cell>
+                        <Table.Cell>{row.email}</Table.Cell>
+                    </Table.Row>
+                )}
             </Table.Body>
             <Table.Foot>
                 <Table.Row>
-                    <Table.Cell colSpan={3}>Total items: 3</Table.Cell>
+                    <Table.Cell colSpan={5}>Total items: 3</Table.Cell>
                 </Table.Row>
             </Table.Foot>
         </Table.Root>
@@ -182,9 +189,7 @@ export const Sorting: Story = {
                     <Table.Column colKey="name">Name</Table.Column>
                     <Table.Column colKey="email">Email</Table.Column>
                 </Table.Head>
-                <Table.Body>
-                    <ExampleTableDataRows data={sortedTableData} />
-                </Table.Body>
+                <Table.Body rows={sortedTableData}>{renderRow}</Table.Body>
             </Table.Root>
         );
     },
@@ -218,9 +223,7 @@ export const SortingMultiple: Story = {
                     <Table.Column colKey="name">Name</Table.Column>
                     <Table.Column colKey="email">Email</Table.Column>
                 </Table.Head>
-                <Table.Body>
-                    <ExampleTableDataRows data={sortedTableData} />
-                </Table.Body>
+                <Table.Body rows={sortedTableData}>{renderRow}</Table.Body>
             </Table.Root>
         );
     },
@@ -298,15 +301,23 @@ Table rows can be made selectable using the \`selectable\` prop. Set to \`true\`
     },
 
     render: (args) => (
-        <Table.Root layoutClassName="w-[80vw]" {...args}>
+        <Table.Root layoutClassName="w-[80vw]" fixed {...args}>
             <Table.Head>
                 <Table.Column colKey="id">ID</Table.Column>
                 <Table.Column colKey="name">Name</Table.Column>
                 <Table.Column colKey="email">Email</Table.Column>
             </Table.Head>
-            <Table.Body pageSize={10} selectableKeys={EXAMPLE_DATA.map((d) => String(d.id))}>
-                <ExampleTableDataRows data={EXAMPLE_DATA} />
-            </Table.Body>
+            <Table.Body rows={EXAMPLE_DATA}>{renderRow}</Table.Body>
+            <Table.Foot>
+                <Table.Row>
+                    <Table.Cell colSpan={3}>
+                        Selected:{" "}
+                        {Array.isArray(args.rowSelection)
+                            ? `${args.rowSelection.length} item(s)`
+                            : String(args.rowSelection)}
+                    </Table.Cell>
+                </Table.Row>
+            </Table.Foot>
         </Table.Root>
     ),
 };
@@ -320,8 +331,9 @@ export const Compact: Story = {
                 <Table.Column colKey="name">Name</Table.Column>
                 <Table.Column colKey="email">Email</Table.Column>
             </Table.Head>
-            <Table.Body>
-                <ExampleTableDataRows data={EXAMPLE_DATA} />
+            <Table.Body rows={EXAMPLE_DATA}>
+                {renderRow}
+                {renderRow}
             </Table.Body>
         </Table.Root>
     ),
@@ -336,20 +348,9 @@ export const Overflow: Story = {
                 <Table.Column colKey="name">Name</Table.Column>
                 <Table.Column colKey="email">Email</Table.Column>
             </Table.Head>
-            <Table.Body>
-                {/* {range(0, 100)} */}
-                {/* TODO: Virtualization */}
-                <ExampleTableDataRows data={EXAMPLE_DATA} />
-                <ExampleTableDataRows data={EXAMPLE_DATA.map((c) => ({ ...c, id: c.id + EXAMPLE_DATA.length * 1 }))} />
-                <ExampleTableDataRows data={EXAMPLE_DATA.map((c) => ({ ...c, id: c.id + EXAMPLE_DATA.length * 2 }))} />
-                <ExampleTableDataRows data={EXAMPLE_DATA.map((c) => ({ ...c, id: c.id + EXAMPLE_DATA.length * 3 }))} />
-                <ExampleTableDataRows data={EXAMPLE_DATA.map((c) => ({ ...c, id: c.id + EXAMPLE_DATA.length * 4 }))} />
-                <ExampleTableDataRows data={EXAMPLE_DATA.map((c) => ({ ...c, id: c.id + EXAMPLE_DATA.length * 5 }))} />
-                <ExampleTableDataRows data={EXAMPLE_DATA.map((c) => ({ ...c, id: c.id + EXAMPLE_DATA.length * 6 }))} />
-                <ExampleTableDataRows data={EXAMPLE_DATA.map((c) => ({ ...c, id: c.id + EXAMPLE_DATA.length * 7 }))} />
-                <ExampleTableDataRows data={EXAMPLE_DATA.map((c) => ({ ...c, id: c.id + EXAMPLE_DATA.length * 8 }))} />
-                <ExampleTableDataRows data={EXAMPLE_DATA.map((c) => ({ ...c, id: c.id + EXAMPLE_DATA.length * 9 }))} />
-            </Table.Body>
+
+            <Table.Body rows={EXAMPLE_DATA_LARGE}>{renderRow}</Table.Body>
+
             <Table.Foot sticky>
                 <Table.Row>
                     <Table.Cell colSpan={3}>Total items: 100</Table.Cell>
@@ -361,24 +362,17 @@ export const Overflow: Story = {
 
 export const WithVirtualization: Story = {
     args: { compact: true },
+    parameters: {
+        docs: {
+            description: {
+                story: "Table body can be virtualized for large datasets. **Note:** Virtualization is only supported for vertical scrolling, and requires a fixed row height to work correctly.",
+            },
+        },
+    },
 
     render: function WithVirtualizationComp(args) {
-        const tableWrapperRef = React.useRef(null);
-        const exampleData = React.useMemo(
-            () =>
-                flatMap<TExampleData>(
-                    range(0, 1000).map((i) => EXAMPLE_DATA.map((c) => ({ ...c, id: c.id + EXAMPLE_DATA.length * i }))),
-                ),
-            [],
-        );
-
         return (
-            <Table.Root
-                layoutClassName="w-full max-h-[50vh] overflow-auto"
-                {...args}
-                fixed
-                overflowWrapperRef={tableWrapperRef}
-            >
+            <Table.Root layoutClassName="w-full max-h-[50vh] overflow-auto" {...args}>
                 <Table.Head sticky>
                     <Table.Column width={20} colKey="id">
                         ID
@@ -390,25 +384,10 @@ export const WithVirtualization: Story = {
                         Email
                     </Table.Column>
                 </Table.Head>
-                <Table.Body>
-                    <Virtualization
-                        containerRef={tableWrapperRef}
-                        direction="vertical"
-                        items={exampleData}
-                        placeholderComponent="tr"
-                        itemSize={{ small: 29, default: 33, large: 37 }[args.size ?? "default"]}
-                        renderItem={(datum: TExampleData) => (
-                            <Table.Row key={datum.id} rowKey={String(datum.id)}>
-                                <Table.Cell>{datum.id}</Table.Cell>
-                                <Table.Cell>{datum.name}</Table.Cell>
-                                <Table.Cell>{datum.email}</Table.Cell>
-                            </Table.Row>
-                        )}
-                    />
-                </Table.Body>
+                <Table.Body rows={EXAMPLE_DATA_EXTRA_LARGE}>{renderRow}</Table.Body>
                 <Table.Foot sticky>
                     <Table.Row>
-                        <Table.Cell colSpan={3}>Total items: {exampleData.length}</Table.Cell>
+                        <Table.Cell colSpan={3}>Total items: {EXAMPLE_DATA_EXTRA_LARGE.length}</Table.Cell>
                     </Table.Row>
                 </Table.Foot>
             </Table.Root>
@@ -449,18 +428,20 @@ export const PinnedColumns: Story = {
                         ))}
                     </Table.Column>
                 </Table.Head>
-                <Table.Body>
-                    {range(0, 5)
-                        .flatMap((copy) => EXAMPLE_DATA.map((datum) => ({ datum, rowKey: `${copy}-${datum.id}` })))
-                        .map(({ datum, rowKey }) => (
-                            <Table.Row key={rowKey} rowKey={rowKey}>
-                                <Table.Cell>{datum.id}</Table.Cell>
-                                <Table.Cell>{datum.name}</Table.Cell>
-                                {extraColumns.map((key, i) => (
-                                    <Table.Cell key={key}>{(datum.id * 10 + i).toFixed(1)}</Table.Cell>
-                                ))}
-                            </Table.Row>
-                        ))}
+                <Table.Body
+                    rows={range(0, 5).flatMap((copy) =>
+                        EXAMPLE_DATA.map((datum) => ({ datum, id: `${copy}-${datum.id}` })),
+                    )}
+                >
+                    {({ datum }, props) => (
+                        <Table.Row {...props}>
+                            <Table.Cell>{datum.id}</Table.Cell>
+                            <Table.Cell>{datum.name}</Table.Cell>
+                            {extraColumns.map((key, i) => (
+                                <Table.Cell key={key}>{(datum.id * 10 + i).toFixed(1)}</Table.Cell>
+                            ))}
+                        </Table.Row>
+                    )}
                 </Table.Body>
             </Table.Root>
         );
@@ -495,10 +476,10 @@ export const WithSortableList: Story = {
                             </Table.Head>
                         </SortableList.NoDropZone>
                         <SortableList.Content>
-                            <Table.Body ref={tableBodyRef}>
-                                {orderedData.map((datum) => (
-                                    <SortableList.Item key={datum.id} id={String(datum.id)}>
-                                        <Table.Row rowKey={String(datum.id)}>
+                            <Table.Body ref={tableBodyRef} rows={orderedData}>
+                                {(datum, props) => (
+                                    <SortableList.Item id={String(datum.id)}>
+                                        <Table.Row {...props}>
                                             <Table.Cell>
                                                 <SortableList.DragHandle className="flex items-center justify-center">
                                                     <DragIndicator fontSize="inherit" className="pointer-events-none" />
@@ -509,7 +490,7 @@ export const WithSortableList: Story = {
                                             <Table.Cell>{datum.email}</Table.Cell>
                                         </Table.Row>
                                     </SortableList.Item>
-                                ))}
+                                )}
                             </Table.Body>
                         </SortableList.Content>
                     </Table.Root>
@@ -519,12 +500,12 @@ export const WithSortableList: Story = {
     },
 };
 
-function ExampleTableDataRows(props: { data: readonly TExampleData[] }): React.ReactNode {
-    return props.data.map((datum) => (
-        <Table.Row rowKey={String(datum.id)} key={datum.id}>
-            {Object.values(datum).map((v) => (
+function renderRow(row: TExampleData, props: TableRowProps) {
+    return (
+        <Table.Row key={row.id} {...props}>
+            {Object.values(row).map((v) => (
                 <Table.Cell key={v}>{v}</Table.Cell>
             ))}
         </Table.Row>
-    ));
+    );
 }
