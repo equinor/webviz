@@ -9,6 +9,7 @@ import {
     showIndividualRealizationValuesAtom,
     showPercentilesAndMeanLinesAtom,
 } from "./settings/atoms/baseAtoms";
+import { highlightedRealizationAtom } from "./settings/atoms/dashboardSettingAtoms";
 import {
     selectedEnsembleIdentsAtom,
     selectedParameterIdentsAtom,
@@ -31,6 +32,7 @@ type SettingsToViewInterface = {
     parameterSortingMethod: ParameterSortMethod | null;
     priorEnsembleIdent: RegularEnsembleIdent | null;
     posteriorEnsembleIdent: RegularEnsembleIdent | null;
+    highlightedRealization: number | null;
 };
 
 export type Interfaces = {
@@ -78,5 +80,8 @@ export const settingsToViewInterfaceInitialization: InterfaceInitialization<Sett
         // E.g. a prior/posterior method kept after switching to independent mode
         const selection = get(selectedParameterSortingMethodAtom);
         return selection.isValidInContext ? selection.value : null;
+    },
+    highlightedRealization: (get) => {
+        return get(highlightedRealizationAtom);
     },
 };
