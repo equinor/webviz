@@ -2,8 +2,6 @@ import { atom } from "jotai";
 
 import { ColorBy, CurveType, GroupBy, RelPermStatistic, YAxisScale } from "../../typesAndEnums";
 
-export const validRealizationNumbersAtom = atom<number[] | null>(null);
-
 export const selectedCurveTypeAtom = atom<CurveType>(CurveType.RELPERM);
 export const showIndividualRealizationsAtom = atom<boolean>(false);
 export const showStatisticalLinesAtom = atom<boolean>(true);

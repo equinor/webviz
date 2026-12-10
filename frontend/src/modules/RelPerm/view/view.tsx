@@ -1,5 +1,7 @@
 import React from "react";
 
+import { useAtomValue } from "jotai";
+
 import type { ModuleViewProps } from "@framework/Module";
 import { useViewStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
@@ -9,9 +11,12 @@ import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
 import { ContentMessage, ContentMessageType } from "@modules/_shared/components/ContentMessage/contentMessage";
 import { Plot } from "@modules/_shared/components/Plot";
 import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
 
+import { curveNamesAtom, satnumsAtom, saturationAxisNameAtom, tableNameAtom } from "./atoms/baseAtoms";
+import { relPermRealizationDataQueriesAtom } from "./atoms/queryAtoms";
 import { makeRelPermPlotTitle } from "./utils/createTitle";
 import { RelPermPlotBuilder } from "./utils/RelPermPlotBuilder";
 
@@ -22,15 +27,17 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
     const ensembleSet = useEnsembleSet(workbenchSession);
     const colorSet = useColorSet(workbenchSettings);
 
-    const tableName = viewContext.useSettingsToViewInterfaceValue("tableName");
-    const saturationAxisName = viewContext.useSettingsToViewInterfaceValue("saturationAxisName");
-    const curveNames = viewContext.useSettingsToViewInterfaceValue("curveNames");
-    const satnums = viewContext.useSettingsToViewInterfaceValue("satnums");
+    const { value: tableName } = useAtomValue(tableNameAtom);
+    const { value: saturationAxisName } = useAtomValue(saturationAxisNameAtom);
+    const { value: curveNames } = useAtomValue(curveNamesAtom);
+    const { value: satnums } = useAtomValue(satnumsAtom);
     const curveType = viewContext.useSettingsToViewInterfaceValue("curveType");
     const visualizationSettings = viewContext.useSettingsToViewInterfaceValue("visualizationSettings");
-    const relPermDataAccessorStatus = viewContext.useSettingsToViewInterfaceValue("relPermDataAccessorStatus");
+    const highlightedRealization = viewContext.useSettingsToViewInterfaceValue("highlightedRealization");
+    const relPermDataAccessorStatus = useAtomValue(relPermRealizationDataQueriesAtom);
     const propagatedErrorMessages = propagateAllApiErrorsToStatusWriter(relPermDataAccessorStatus.errors, statusWriter);
     const propagatedErrorMessage = propagatedErrorMessages[0] ?? null;
+    propagateWarningsToStatusWriter(relPermDataAccessorStatus.warnings, statusWriter);
 
     const instanceTitle = makeRelPermPlotTitle(curveType, curveNames, visualizationSettings.groupBy);
 
@@ -99,11 +106,17 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
                       shownLegendColorByValues,
                   )
                 : []),
-            ...(visualizationSettings.showIndividualRealizations
+            // A highlighted realization is shown even when the individual realizations are hidden
+            ...(visualizationSettings.showIndividualRealizations || highlightedRealization !== null
                 ? plotBuilder.makeIndividualRealizationTraces(
                       visualizationSettings.colorBy,
                       visualizationSettings.groupBy,
                       shownLegendColorByValues,
+                      highlightedRealization,
+                      !visualizationSettings.showIndividualRealizations,
+                      // Only while highlighting - otherwise the individual realizations keep their regular color
+                      highlightedRealization !== null &&
+                          (visualizationSettings.showStatisticalLines || visualizationSettings.showStatisticalFan),
                   )
                 : []),
         ];

@@ -82,3 +82,8 @@ export type VisualizationSettings = {
     groupBy: GroupBy;
     yAxisScale: YAxisScale;
 };
+
+export type SettingValueWithValidity<TValue> = {
+    value: TValue;
+    isValidInContext: boolean;
+};
