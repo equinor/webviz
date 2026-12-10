@@ -13,6 +13,8 @@ export const HIGHLIGHTED_SMALL_POINT_SIZE = 9;
 
 /** Fill opacity of histogram bins, and of the highlighted bin */
 export const HISTOGRAM_BIN_OPACITY = 0.7;
+/** Bar width when all values are equal and the bins have no size */
+const HISTOGRAM_ZERO_BIN_SIZE_WIDTH = 1;
 /** Fill opacity of the other bins while a realization is highlighted */
 export const HISTOGRAM_DIMMED_BIN_OPACITY = 0.4;
 
@@ -142,21 +144,32 @@ export function makeHistogramBarTraceWithHighlightedBin({
     highlightedRealization: number;
 }): Partial<BarData> {
     const getBinIndex = (value: number) => (bins.size === 0 ? 0 : Math.floor((value - bins.start) / bins.size));
-    const binIndices = values.map(getBinIndex);
+    const finiteValues = values.filter(Number.isFinite);
+    if (finiteValues.length === 0) {
+        return { type: "bar", name, showlegend: false, x: [], y: [] };
+    }
+    const binIndices = finiteValues.map(getBinIndex);
     const firstIndex = Math.min(...binIndices);
     const lastIndex = Math.max(...binIndices);
-    const counts = new Array<number>(lastIndex - firstIndex + 1).fill(0);
+
+    // Pad a lone bin with an empty one, as Plotly derives the bar width from the spacing of x
+    const hasBinSize = bins.size > 0;
+    const numBins = Math.max(lastIndex - firstIndex + 1, hasBinSize ? 2 : 1);
+    const counts = new Array<number>(numBins).fill(0);
     for (const index of binIndices) {
         counts[index - firstIndex]++;
     }
-    const percentages = counts.map((count) => (count / values.length) * 100);
-    const highlightedBin = highlightedValue === null ? null : getBinIndex(highlightedValue) - firstIndex;
+    const percentages = counts.map((count) => (count / finiteValues.length) * 100);
+    const hasHighlightedValue = highlightedValue !== null && Number.isFinite(highlightedValue);
+    const highlightedBin = hasHighlightedValue ? getBinIndex(highlightedValue) - firstIndex : null;
     const isHighlighted = (binIndex: number) => binIndex === highlightedBin;
 
     return {
         x: percentages.map((_, binIndex) => bins.start + (binIndex + firstIndex + 0.5) * bins.size),
         y: percentages,
         type: "bar",
+        // Without a bin size there is no spacing to derive the width from
+        width: hasBinSize ? undefined : HISTOGRAM_ZERO_BIN_SIZE_WIDTH,
         name,
         showlegend: false,
         // Opacity is applied to the fill color only, as marker opacity would also fade the border

@@ -49,4 +49,32 @@ describe("realizationHighlight", () => {
         expect((trace.hovertemplate as string[])[1]).toContain("Realization 7");
         expect((trace.hovertemplate as string[])[0]).not.toContain("Realization 7");
     });
+
+    test("histogram bars handle empty and non-finite values", () => {
+        const base = { bins: { start: 0, size: 1 }, color: "rgb(255, 0, 0)", highlightedRealization: 7 };
+        expect(makeHistogramBarTraceWithHighlightedBin({ ...base, values: [], highlightedValue: null }).y).toEqual([]);
+        expect(
+            makeHistogramBarTraceWithHighlightedBin({ ...base, values: [NaN, Infinity], highlightedValue: null }).x,
+        ).toEqual([]);
+
+        const trace = makeHistogramBarTraceWithHighlightedBin({
+            ...base,
+            values: [0.5, NaN, 1.5],
+            highlightedValue: NaN,
+        });
+        expect(trace.y).toEqual([50, 50]);
+        const colors = (trace.marker as { color: string[] }).color;
+        expect(colors[0]).toEqual(colors[1]);
+    });
+
+    test("histogram bars of a single bin get the bin size as width", () => {
+        const base = { color: "rgb(255, 0, 0)", values: [0.5, 0.6], highlightedValue: 0.5, highlightedRealization: 7 };
+        const trace = makeHistogramBarTraceWithHighlightedBin({ ...base, bins: { start: 0, size: 2 } });
+        expect(trace.x).toEqual([1, 3]);
+        expect(trace.y).toEqual([100, 0]);
+
+        const zeroSized = makeHistogramBarTraceWithHighlightedBin({ ...base, bins: { start: 0.5, size: 0 } });
+        expect(zeroSized.y).toEqual([100]);
+        expect(zeroSized.width).toBe(1);
+    });
 });
