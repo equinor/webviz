@@ -3,8 +3,11 @@ import type { BarData, Dash, HistogramData, ScatterData } from "plotly.js";
 import { makeHistogramBins, makeHistogramTrace, type HistogramBins } from "@modules/_shared/histogram";
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { computeStatistics } from "@modules/_shared/utils/math/statistics";
-
-import { DIMMED_OPACITY, getValuesOfHighlightedRealization } from "./highlightUtils";
+import {
+    DIMMED_OPACITY,
+    HIGHLIGHTED_BORDER_WIDTH,
+    getValuesOfHighlightedRealization,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 const HIGHLIGHTED_BIN_OPACITY = 1;
 const NON_HIGHLIGHTED_BIN_OPACITY = 0.7;
@@ -243,7 +246,7 @@ function makeHistogramBarTraceWithHighlightedBins(options: {
             }),
             line: {
                 color: "black",
-                width: percentages.map((_, binIndex) => (isHighlighted(binIndex) ? 3 : 1)),
+                width: percentages.map((_, binIndex) => (isHighlighted(binIndex) ? HIGHLIGHTED_BORDER_WIDTH : 1)),
             },
         },
         hovertemplate,

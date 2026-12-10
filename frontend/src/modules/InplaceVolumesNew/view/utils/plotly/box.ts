@@ -2,13 +2,13 @@ import type { BoxData, ScatterData } from "plotly.js";
 
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { computeStatistics } from "@modules/_shared/utils/math/statistics";
-
 import {
     DIMMED_OPACITY,
+    HIGHLIGHTED_SMALL_POINT_SIZE,
     getValuesOfHighlightedRealization,
     highlightPointsOfTrace,
     makeHighlightMarkerTrace,
-} from "./highlightUtils";
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 type BoxTrace = Partial<BoxData> & { type: "box" };
 type MarkerTrace = Partial<ScatterData> & { type: "scatter" };
@@ -56,7 +56,10 @@ export function makePlotlyBoxPlotTraces(options: PlotlyBoxPlotTracesOptions): (B
         hoverlabel: { namelength: -1 },
     };
     if (showRealizationPoints) {
-        highlightPointsOfTrace(boxTrace, realizations, highlightedRealization, color);
+        highlightPointsOfTrace(boxTrace, realizations, highlightedRealization, {
+            color,
+            size: HIGHLIGHTED_SMALL_POINT_SIZE,
+        });
     }
     data.push(boxTrace);
 

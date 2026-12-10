@@ -2,13 +2,13 @@ import type { ScatterData, ViolinData } from "plotly.js";
 
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { computeStatistics } from "@modules/_shared/utils/math/statistics";
-
 import {
     DIMMED_OPACITY,
+    HIGHLIGHTED_SMALL_POINT_SIZE,
     getValuesOfHighlightedRealization,
     highlightPointsOfTrace,
     makeHighlightMarkerTrace,
-} from "./highlightUtils";
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 export type PlotlyDensityTracesOptions = {
     title: string;
@@ -56,7 +56,10 @@ export function makePlotlyDensityTraces({
         jitter: 0.1,
     };
     if (showRealizationPoints) {
-        highlightPointsOfTrace(violinTrace, realizations, highlightedRealization, color);
+        highlightPointsOfTrace(violinTrace, realizations, highlightedRealization, {
+            color,
+            size: HIGHLIGHTED_SMALL_POINT_SIZE,
+        });
     }
     data.push(violinTrace);
 

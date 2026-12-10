@@ -3,8 +3,10 @@ import type { ScatterData } from "plotly.js";
 
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { computeReservesP10, computeReservesP90 } from "@modules/_shared/utils/math/statistics";
-
-import { HIGHLIGHTED_MARKER_SIZE } from "./highlightUtils";
+import {
+    HIGHLIGHTED_BORDER_WIDTH,
+    HIGHLIGHTED_CROSS_MARKER_SIZE,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 export type PlotlyConvergenceTracesOptions = {
     title: string;
@@ -91,7 +93,12 @@ export function makePlotlyConvergenceTraces({
             y: highlightedPoints.map((point) => point.mean),
             type: "scatter",
             mode: "markers",
-            marker: { color, size: HIGHLIGHTED_MARKER_SIZE, symbol: "x", line: { color, width: 3 } },
+            marker: {
+                color,
+                size: HIGHLIGHTED_CROSS_MARKER_SIZE,
+                symbol: "x",
+                line: { color, width: HIGHLIGHTED_BORDER_WIDTH },
+            },
             showlegend: false,
             name: `Realization ${highlightedRealization}`,
             hovertemplate: highlightedPoints.map(
