@@ -7,15 +7,15 @@ import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 
 import type { CombinedPvtDataResult } from "../../typesAndEnums";
 
-import { selectedEnsembleIdentsAtom, selectedRealizationNumbersAtom } from "./persistableFixableAtoms";
+import { effectiveRealizationNumbersAtom, selectedEnsembleIdentsAtom } from "./persistableFixableAtoms";
 
 export const pvtDataQueriesAtom = atomWithQueries((get) => {
     const { value: selectedEnsembleIdents, isValidInContext: ensembleIdentsValid } = get(selectedEnsembleIdentsAtom);
-    const { value: selectedRealizations, isValidInContext: realizationsValid } = get(selectedRealizationNumbersAtom);
+    const { value: effectiveRealizations, isValidInContext: realizationsValid } = get(effectiveRealizationNumbersAtom);
 
     const ensembleIdentsAndRealizations: { ensembleIdent: RegularEnsembleIdent; realization: number }[] = [];
     for (const ensembleIdent of selectedEnsembleIdents) {
-        for (const realization of selectedRealizations) {
+        for (const realization of effectiveRealizations) {
             ensembleIdentsAndRealizations.push({ ensembleIdent, realization });
         }
     }
