@@ -5,19 +5,17 @@ export enum HistogramType {
     Overlay = "overlay",
     Relative = "relative",
 }
-export function makeHistogramTrace({
-    xValues,
-    numBins,
-    color,
-    showPercentageInBar,
-    opacity = 0.8,
-}: {
-    xValues: number[];
-    numBins: number;
-    color: string;
-    showPercentageInBar?: boolean;
-    opacity?: number;
-}): Partial<HistogramData> & { type: "histogram" } {
+export type HistogramBins = {
+    start: number;
+    end: number;
+    size: number;
+};
+
+/**
+ * The bins of a histogram over the given values: `numBins` equally sized bins from the minimum to the
+ * maximum value.
+ */
+export function makeHistogramBins(xValues: number[], numBins: number): HistogramBins {
     const xMin = xValues.reduce((min, v) => Math.min(min, v), Infinity);
     const xMax = xValues.reduce((max, v) => Math.max(max, v), -Infinity);
     const range = xMax - xMin;
@@ -34,10 +32,25 @@ export function makeHistogramTrace({
     // which could occur if the bin size is extremely small. This helps maintain robustness for very small data ranges.
     const MIN_EPSILON = 1e-10;
     const epsilon = Math.max(binSize * EPSILON_MULTIPLIER, MIN_EPSILON);
-    const end = xMax + epsilon;
 
     // Adjust binSize to maintain exactly numBins
-    const adjustedBinSize = (range + epsilon) / numBins;
+    return { start: xMin, end: xMax + epsilon, size: (range + epsilon) / numBins };
+}
+
+export function makeHistogramTrace({
+    xValues,
+    numBins,
+    color,
+    showPercentageInBar,
+    opacity = 0.8,
+}: {
+    xValues: number[];
+    numBins: number;
+    color: string;
+    showPercentageInBar?: boolean;
+    opacity?: number;
+}): Partial<HistogramData> & { type: "histogram" } {
+    const bins = makeHistogramBins(xValues, numBins);
     const trace: Partial<HistogramData> & { type: "histogram" } = {
         x: xValues,
         type: "histogram",
@@ -54,11 +67,7 @@ export function makeHistogramTrace({
 
         histnorm: "percent",
 
-        xbins: {
-            start: xMin,
-            end: end,
-            size: adjustedBinSize,
-        },
+        xbins: bins,
 
         autobinx: false,
         hovertemplate: "Range: %{x}<br>Percentage: %{y:.2f}%<extra></extra>",

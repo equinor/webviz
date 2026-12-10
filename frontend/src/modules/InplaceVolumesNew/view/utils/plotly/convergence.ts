@@ -3,18 +3,24 @@ import type { ScatterData } from "plotly.js";
 
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { computeReservesP10, computeReservesP90 } from "@modules/_shared/utils/math/statistics";
+import {
+    HIGHLIGHTED_BORDER_WIDTH,
+    HIGHLIGHTED_CROSS_MARKER_SIZE,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 export type PlotlyConvergenceTracesOptions = {
     title: string;
     realValues: number[];
     resultValues: number[];
     color: string;
+    highlightedRealization: number | null;
 };
 export function makePlotlyConvergenceTraces({
     title,
     realValues,
     resultValues,
     color,
+    highlightedRealization,
 }: PlotlyConvergenceTracesOptions): Partial<ScatterData>[] {
     const data: Partial<ScatterData>[] = [];
 
@@ -79,6 +85,28 @@ export function makePlotlyConvergenceTraces({
             ),
         },
     );
+
+    const highlightedPoints = convergenceArr.filter((point) => point.realization === highlightedRealization);
+    if (highlightedRealization !== null && highlightedPoints.length > 0) {
+        data.push({
+            x: highlightedPoints.map((point) => point.realization),
+            y: highlightedPoints.map((point) => point.mean),
+            type: "scatter",
+            mode: "markers",
+            marker: {
+                color,
+                size: HIGHLIGHTED_CROSS_MARKER_SIZE,
+                symbol: "x",
+                line: { color, width: HIGHLIGHTED_BORDER_WIDTH },
+            },
+            showlegend: false,
+            name: `Realization ${highlightedRealization}`,
+            hovertemplate: highlightedPoints.map(
+                (p) =>
+                    `${title}</br>Realization: ${p.realization} (highlighted)<br>Mean: ${formatInplaceVolumesValue(p.mean)}<extra></extra>`,
+            ),
+        });
+    }
 
     return data;
 }
