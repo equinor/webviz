@@ -11,6 +11,7 @@ export type SensitivityChartOptions = {
     showSensitivityMeanPoints: boolean;
     showRealizationPoints: boolean;
     colorBy: ColorBy;
+    highlightedRealization: number | null;
 };
 
 export function buildSensitivityChartFigure(
@@ -21,7 +22,7 @@ export function buildSensitivityChartFigure(
     sensitivityDataScaler: SensitivityDataScaler,
     options: SensitivityChartOptions,
 ): SensitivityChartFigure {
-    const { showLabels, showSensitivityMeanPoints, showRealizationPoints, colorBy } = options;
+    const { showLabels, showSensitivityMeanPoints, showRealizationPoints, colorBy, highlightedRealization } = options;
 
     const chartFigure = new SensitivityChartFigure(
         width,
@@ -31,6 +32,7 @@ export function buildSensitivityChartFigure(
         sensitivityColorMap,
         {
             colorBy: colorBy,
+            highlightedRealization,
         },
     );
 
