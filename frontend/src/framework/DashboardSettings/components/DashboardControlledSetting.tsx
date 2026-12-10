@@ -41,7 +41,13 @@ export function DashboardControlledSetting<TValue>(props: DashboardControlledSet
     const annotations = React.useMemo<SettingAnnotation[] | null>(
         () =>
             shouldReportInvalidDashboardValue
-                ? [{ type: "error", message: `Dashboard setting value for "${props.label}" is not valid here` }]
+                ? [
+                      {
+                          type: "info",
+                          message: `Dashboard setting value for "${props.label}" is not valid here`,
+                          source: "dashboardSetting",
+                      },
+                  ]
                 : null,
         [shouldReportInvalidDashboardValue, props.label],
     );

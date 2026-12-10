@@ -8,8 +8,9 @@ import { DashboardControlledSetting } from "@framework/DashboardSettings/compone
 import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
 import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 import type { ModuleSettingsProps } from "@framework/Module";
+import { StatusCategory } from "@framework/ModuleInstanceStatus";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useSettingsStatusWriter, useStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { isoStringToTimestampUtcMs } from "@framework/utils/timestampUtils";
 import { useEnsembleRealizationFilterFunc, useEnsembleSet } from "@framework/WorkbenchSession";
 import { Combobox } from "@lib/components/Combobox";
@@ -18,9 +19,8 @@ import { Setting } from "@lib/components/Setting";
 import type { FieldAnnotations } from "@lib/components/Setting";
 import { Slider } from "@lib/components/Slider";
 import { TextInput } from "@lib/components/TextInput";
-import { useFlagActionRequiredToStatusWriter } from "@modules/_shared/hooks/useAddStatusWriterMessages";
 import { useMakePersistableFixableAtomAnnotations } from "@modules/_shared/hooks/useMakePersistableFixableAtomAnnotations";
-import { propagateQueryErrorToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import type { Interfaces } from "../interfaces";
 import { FrequencyEnumToStringMapping, NodeTypeEnumToStringMapping } from "../types";
@@ -50,9 +50,12 @@ import { realizationFlowNetworkQueryAtom } from "./atoms/queryAtoms";
 
 export function Settings({ workbenchSession, settingsContext }: ModuleSettingsProps<Interfaces>) {
     const ensembleSet = useEnsembleSet(workbenchSession);
-    const statusWriter = useSettingsStatusWriter(settingsContext);
+    const statusWriter = useStatusWriter(settingsContext, { groupKey: ["data"] });
+    const annotationsStatusWriter = useStatusWriter(settingsContext, {
+        groupKey: ["annotations"],
+        resetOnRender: false,
+    });
     const dashboardStatusWriter = useStatusWriter(settingsContext, { groupKey: ["dashboard-settings"] });
-    const flagActionRequiredToStatusWriter = useFlagActionRequiredToStatusWriter(statusWriter);
 
     const availableRealizations = useAtomValue(availableRealizationsAtom);
     const availableTreeTypes = useAtomValue(availableTreeTypesAtom);
@@ -100,7 +103,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
 
     // A disabled query keeps its cached error, which must not be reported for an invalid selection
     if (areQuerySelectionsValid) {
-        propagateQueryErrorToStatusWriter(flowNetworkQuery, statusWriter);
+        reportQueryErrors(statusWriter, [flowNetworkQuery]);
     }
 
     const ensembleRealizationFilterFunction = useEnsembleRealizationFilterFunc(workbenchSession);
@@ -168,13 +171,18 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
 
     const handleSettingsAnnotationsChange = React.useCallback(
         function handleSettingsAnnotationsChange(annotations: FieldAnnotations) {
-            const invalidFieldValueMessages = Object.values(annotations)
-                .flat()
-                .filter((a) => a.type === "error" && a.source !== "dashboardSetting")
-                .map((a) => a.message);
-            flagActionRequiredToStatusWriter(invalidFieldValueMessages);
+            annotationsStatusWriter.set(
+                Object.entries(annotations).flatMap(([fieldId, fieldAnnotations]) => {
+                    const error = fieldAnnotations.find(
+                        (annotation) => annotation.type === "error" && annotation.source !== "dashboardSetting",
+                    );
+                    return error
+                        ? [{ category: StatusCategory.ACTION_REQUIRED, key: fieldId, message: error.message }]
+                        : [];
+                }),
+            );
         },
-        [flagActionRequiredToStatusWriter],
+        [annotationsStatusWriter],
     );
 
     return (
