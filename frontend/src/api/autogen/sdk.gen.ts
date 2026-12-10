@@ -886,7 +886,7 @@ export const getParametersAndSensitivities = <ThrowOnError extends boolean = fal
         responseType: "json",
         url: "/parameters/parameters_and_sensitivities/",
         ...options,
-        query: { ...options.query, _rv: "c609c0" },
+        query: { ...options.query, _rv: "ca847d" },
     });
 
 /**
