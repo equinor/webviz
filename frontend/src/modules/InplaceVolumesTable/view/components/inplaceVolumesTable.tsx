@@ -30,6 +30,9 @@ export type InplaceVolumesTableProps = {
     columnsConfig: TableColumnsConfig;
     rows: TableRow<TableColumnsConfig>[];
 
+    /** Ids of rows highlighted by the dashboard. While set, it controls the row selection and clicks do nothing. */
+    highlightedRowIds?: string[] | null;
+
     /** When set, sorting by result columns is applied within each value of this column */
     sortScopeColumnKey?: string;
 
@@ -43,6 +46,7 @@ const FILTER_DEBOUNCE_TIME_MS = 250;
 
 export function InplaceVolumesTable(props: InplaceVolumesTableProps): React.ReactNode {
     const [tableSortState, setTableSortState] = React.useState<TableSortState[]>([]);
+    const [clickedRowId, setClickedRowId] = React.useState<string | null>(null);
     const [tableFilterState, setTableFilterState] = React.useState<FilterState>({});
 
     const tableWrapperRef = React.useRef<HTMLDivElement>(null);
@@ -167,6 +171,14 @@ export function InplaceVolumesTable(props: InplaceVolumesTableProps): React.Reac
         .map((column) => `${column.label}: ${column.displayValue}`)
         .join(" · ");
 
+    // The dashboard controls the selection (highlighted rows) while it has a realization, otherwise one row can be clicked
+    const selectionProps:
+        | { selectable: "multiple"; rowSelection: string[] }
+        | { selectable: true; rowSelection: string | null; onChangeRowSelection: (rowKey: string | null) => void } =
+        props.highlightedRowIds
+            ? { selectable: "multiple", rowSelection: props.highlightedRowIds }
+            : { selectable: true, rowSelection: clickedRowId, onChangeRowSelection: setClickedRowId };
+
     return (
         <div className="flex h-full min-h-0 flex-col">
             <div className="gap-x-3xs px-3xs py-3xs flex shrink-0 items-center justify-between">
@@ -208,6 +220,7 @@ export function InplaceVolumesTable(props: InplaceVolumesTableProps): React.Reac
                     columnSorting={tableSortState}
                     onChangeColumnSort={setTableSortState}
                     compact
+                    {...selectionProps}
                 >
                     <Table.Head sticky>
                         {tableColumns}
@@ -354,7 +367,7 @@ function TableRowComp(props: {
     onHover: (row: TableRow<TableColumnsConfig>) => void;
 }) {
     return (
-        // The row is "selectable" just so we get the hover effect. The root does never applies the selection
+        // The row is "selectable" to get the hover effect and the highlight, which is the root's controlled selection
         <Table.Row selectable rowKey={props.row.__id} onPointerOver={() => props.onHover(props.row)}>
             {props.layout.visibleLeaves.map(({ key, heading }) => {
                 const value = props.row[key] ?? null;

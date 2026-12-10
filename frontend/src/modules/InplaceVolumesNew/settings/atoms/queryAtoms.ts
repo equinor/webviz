@@ -55,7 +55,11 @@ export const tableDefinitionsQueryAtom = atomWithQueries((get) => {
                 data: tableDefinitionsPerEnsembleIdent,
                 isLoading: results.some((result) => result.isLoading),
                 errors: results.filter((result) => result.isError).map((result) => result.error!),
-                dependenciesState: computeQueriesDependenciesState(results),
+                // Without valid ensembles there are no queries, which would otherwise count as "loaded"
+                dependenciesState:
+                    ensembleIdentsValid && regularEnsembleIdents.length > 0
+                        ? computeQueriesDependenciesState(results)
+                        : "blocked",
             };
         },
     };

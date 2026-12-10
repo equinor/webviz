@@ -9,10 +9,12 @@ import { useViewStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { StatusWrapper } from "@lib/components/StatusWrapper";
 import { SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
+import { ColumnType } from "@modules/_shared/InplaceVolumes/Table";
 
 import type { Interfaces } from "../interfaces";
 
 import { isSensitivityEnsembleSelectionBlockedAtom } from "./atoms/baseAtoms";
+import { highlightedRealizationAtom } from "./atoms/dashboardSettingAtoms";
 import { areSelectedTablesComparableAtom, haveAllQueriesFailedAtom, isQueryFetchingAtom } from "./atoms/derivedAtoms";
 import { InplaceVolumesTable } from "./components/inplaceVolumesTable";
 import { useDownloadCsv } from "./hooks/useDownloadCsv";
@@ -34,6 +36,22 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
 
     // Build table headings and rows
     const { headings: tableColumnConfig, tableRows, sortScopeColumnKey } = useTableBuilder();
+
+    const highlightedRealization = useAtomValue(highlightedRealizationAtom);
+    const highlightedRowIds = React.useMemo(() => {
+        const realizationColumnKey = Object.keys(tableColumnConfig).find(
+            (key) => tableColumnConfig[key].columnType === ColumnType.REAL,
+        );
+        if (highlightedRealization === null) {
+            return null;
+        }
+        if (!realizationColumnKey) {
+            return [];
+        }
+        return tableRows
+            .filter((row) => Number(row[realizationColumnKey]) === highlightedRealization)
+            .map((row) => row.__id);
+    }, [highlightedRealization, tableColumnConfig, tableRows]);
 
     const handleDownloadCsv = useDownloadCsv(tableColumnConfig, ensembleSet);
     const publishHoverValues = usePublishHoverValues(props.hoverService, props.viewContext.getInstanceIdString());
@@ -98,6 +116,7 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
             <InplaceVolumesTable
                 columnsConfig={tableColumnConfig}
                 rows={tableRows}
+                highlightedRowIds={highlightedRowIds}
                 sortScopeColumnKey={sortScopeColumnKey}
                 onHover={handleTableHover}
                 onDownload={handleDownloadCsv}

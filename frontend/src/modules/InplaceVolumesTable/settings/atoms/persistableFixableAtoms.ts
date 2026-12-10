@@ -42,7 +42,11 @@ export const selectedEnsembleIdentsAtom = persistableFixableAtom<(RegularEnsembl
 
 export const selectedTableNamesAtom = persistableFixableAtom<string[], string[]>({
     initialValue: [],
-    computeDependenciesState: ({ get }) => get(tableDefinitionsQueryAtom).dependenciesState,
+    computeDependenciesState: ({ get, precomputedValue: uniqueTableNames }) => {
+        const dependenciesState = get(tableDefinitionsQueryAtom).dependenciesState;
+        // No table names to choose from means the selected ensembles must be changed first
+        return dependenciesState === "loaded" && uniqueTableNames.length === 0 ? "blocked" : dependenciesState;
+    },
     precomputeFunction: ({ get }) => {
         const tableDefinitionsQueryResult = get(tableDefinitionsQueryAtom);
         const uniqueTableNames = makeUniqueTableNamesIntersection(tableDefinitionsQueryResult.data);
