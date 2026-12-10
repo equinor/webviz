@@ -4,8 +4,7 @@ import type { BarData, Dash, ScatterData } from "plotly.js";
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { BarSortBy } from "@modules/_shared/InplaceVolumes/plotOptions";
 import { computeStatistics } from "@modules/_shared/utils/math/statistics";
-
-import { DIMMED_OPACITY } from "./highlightUtils";
+import { DIMMED_OPACITY } from "@modules/_shared/utils/plotly/realizationHighlight";
 
 export { BarSortBy };
 export const MAX_LABELS_FOR_BARS = 20;
