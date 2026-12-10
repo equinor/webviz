@@ -2,7 +2,7 @@ import React from "react";
 
 import { useAtom, useAtomValue } from "jotai";
 
-import { HoverTopic, useHoverValue, usePublishHoverValue } from "@framework/HoverService";
+import { HoverTopic, usePublishHoverValue } from "@framework/HoverService";
 import type { ModuleViewProps } from "@framework/Module";
 import { useViewStatusWriter } from "@framework/StatusWriter";
 import { useColorSet } from "@framework/WorkbenchSettings";
@@ -34,7 +34,6 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
         ? simulationVectorDescription(vectorSpecification?.vectorName)
         : "";
     const moduleInstanceId = viewContext.getInstanceIdString();
-    const subscribedHoverTimestampUtcMs = useHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
     const setHoveredTimestamp = usePublishHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
     const setHoveredRealization = usePublishHoverValue(HoverTopic.REALIZATION, hoverService, moduleInstanceId);
 
@@ -76,8 +75,8 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
                 title={descriptiveVectorName}
                 uirevision={vectorSpecification?.vectorName}
                 activeTimestampUtcMs={showTimestampMarker ? (activeTimestampUtcMs.value ?? undefined) : undefined}
-                hoveredTimestampUtcMs={subscribedHoverTimestampUtcMs ?? undefined}
-                isHoverExternal={hoverService.getLastHoveredModule() !== moduleInstanceId}
+                hoverService={hoverService}
+                moduleInstanceId={moduleInstanceId}
                 onClick={handleClickInChart}
                 onHover={handleHoverInChart}
                 height={wrapperDivSize.height}
