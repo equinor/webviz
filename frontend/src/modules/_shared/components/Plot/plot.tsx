@@ -1,11 +1,15 @@
 import React from "react";
 
 import { cloneDeep, isEqual, merge } from "lodash-es";
+import type { PlotlyHTMLElement } from "plotly.js";
 import type { PlotParams } from "react-plotly.js";
 import BasePlot from "react-plotly.js";
 
 import { GpuResourceBoundary } from "@framework/components/GpuResourceBoundary";
 import { createManualContextLossAdapter } from "@framework/components/GpuResourceBoundary/adapters/manualContextLossAdapter";
+
+import type { TimeMarkersConfig } from "./timeMarkersOverlay";
+import { TimeMarkersOverlay } from "./timeMarkersOverlay";
 
 export type PlotProps = {
     /**
@@ -17,6 +21,11 @@ export type PlotProps = {
      * When provided, a download icon is added to the Plotly modebar.
      */
     onDownloadClick?: () => void;
+    /**
+     * Hover/active timestamp markers drawn as an overlay on top of the plot. Unlike shapes and annotations in
+     * the layout, updating them does not make Plotly recalculate all traces.
+     */
+    timeMarkers?: TimeMarkersConfig;
 
     layout?: Partial<Plotly.Layout>;
     data?: Partial<Plotly.Data>[];
@@ -69,7 +78,7 @@ const DEFAULT_LAYOUT: Partial<Plotly.Layout> = {
  * ! times in succession. Try to keep property references as stable as possible
  */
 export function Plot(props: PlotProps): React.ReactNode {
-    const { plotUpdateReady, onDownloadClick, layout, data, config, ...otherProps } = props;
+    const { plotUpdateReady, onDownloadClick, timeMarkers, layout, data, config, ...otherProps } = props;
 
     // Default to true if not defined
     const shouldApplyPlotUpdate = plotUpdateReady ?? true;
@@ -90,6 +99,19 @@ export function Plot(props: PlotProps): React.ReactNode {
     // Use ref for download click handler so Plotly's cached modebar always calls the latest callback
     const onDownloadClickRef = React.useRef(onDownloadClick);
     onDownloadClickRef.current = onDownloadClick;
+
+    // The graph div is only needed by the time markers overlay. It is replaced whenever the plot is
+    // re-created (e.g. GPU resource recovery), and react-plotly calls onInitialized for each new one.
+    const [graphDiv, setGraphDiv] = React.useState<PlotlyHTMLElement | null>(null);
+    const userOnInitialized = stableOtherProps.onInitialized;
+    const handleInitialized = React.useCallback(
+        function handleInitialized(figure: Parameters<NonNullable<typeof userOnInitialized>>[0], div: HTMLElement) {
+            setGraphDiv(div as PlotlyHTMLElement);
+            userOnInitialized?.(figure, div);
+        },
+        [userOnInitialized],
+    );
+    const hasTimeMarkers = timeMarkers != null;
 
     // Plotly's regl-backed WebGL traces (scattergl, heatmapgl, etc.) do not reliably rebuild their
     // GPU resources after a context loss, and Plotly only exposes a "context lost" signal
@@ -159,14 +181,35 @@ export function Plot(props: PlotProps): React.ReactNode {
                 data={stableData}
                 layout={layoutWithDefaults}
                 config={configWithDefaults}
+                onInitialized={hasTimeMarkers ? handleInitialized : userOnInitialized}
                 onWebGlContextLost={handleWebGlContextLost}
             />
         );
-    }, [configWithDefaults, stableData, stableLayout, stableOtherProps, handleWebGlContextLost]);
+    }, [
+        configWithDefaults,
+        stableData,
+        stableLayout,
+        stableOtherProps,
+        handleWebGlContextLost,
+        hasTimeMarkers,
+        handleInitialized,
+        userOnInitialized,
+    ]);
 
-    return (
+    const plot = (
         <GpuResourceBoundary adapter={adapter} recoveryStrategy="remount">
             {plotElement}
         </GpuResourceBoundary>
+    );
+
+    if (!timeMarkers) {
+        return plot;
+    }
+
+    return (
+        <div className="relative h-full w-full">
+            {plot}
+            <TimeMarkersOverlay graphDiv={graphDiv} {...timeMarkers} />
+        </div>
     );
 }

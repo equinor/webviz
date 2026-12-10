@@ -2,10 +2,9 @@ import type React from "react";
 
 import type { Layout, PlotDatum, PlotHoverEvent, PlotMouseEvent } from "plotly.js";
 
-import { timestampUtcMsToCompactIsoString } from "@framework/utils/timestampUtils";
+import type { HoverService } from "@framework/HoverService";
 import { Plot } from "@modules/_shared/components/Plot";
-import { getNumericXExtent, makeRoundedBadge } from "@modules/_shared/utils/plotlyBadge";
-import { getNumericPlotlyPointX } from "@modules/_shared/utils/plotlyPoint";
+import { getHoverTimestampUtcMs, getNumericPlotlyPointX } from "@modules/_shared/utils/plotlyPoint";
 
 import type { TimeSeriesPlotlyTrace } from "../utils/createTracesUtils";
 
@@ -19,8 +18,8 @@ export type TimeSeriesChartProps = {
     traceDataArr: TimeSeriesPlotlyTrace[];
     title: string;
     activeTimestampUtcMs?: number;
-    hoveredTimestampUtcMs?: number;
-    isHoverExternal?: boolean;
+    hoverService: HoverService;
+    moduleInstanceId: string;
     uirevision?: string;
     onHover?: (hoverData: TimeSeriesChartHoverInfo | null) => void;
     onClick?: (timestampUtcMs: number) => void;
@@ -42,26 +41,32 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = (props) => {
     }
 
     function handleHover(e: PlotHoverEvent) {
-        const hoveredPoint: PlotDatum = e.points[0];
-        if (!hoveredPoint || !props.onHover) {
+        if (!props.onHover) {
             return;
         }
 
-        const timestampUtcMs = getNumericPlotlyPointX(hoveredPoint);
-        if (timestampUtcMs !== undefined) {
-            let maybeRealizationNumber: number | undefined;
+        const timestampUtcMs = getHoverTimestampUtcMs(e);
+        if (timestampUtcMs === undefined) {
+            return;
+        }
+
+        // Without a hovered point (cursor over empty chart area) there is no realization, and the
+        // cursor time is arbitrary, so it must not be used for shift-selecting the timestamp marker
+        const hoveredPoint: PlotDatum | undefined = e.points[0];
+        let maybeRealizationNumber: number | undefined;
+        if (hoveredPoint) {
             const traceData = hoveredPoint.data as TimeSeriesPlotlyTrace;
             if (typeof traceData.realizationNumber === "number") {
                 maybeRealizationNumber = traceData.realizationNumber;
             }
-
-            const hoverInfo: TimeSeriesChartHoverInfo = {
-                timestampUtcMs: timestampUtcMs,
-                realization: maybeRealizationNumber,
-                shiftKeyIsDown: e.event.shiftKey,
-            };
-            props.onHover(hoverInfo);
         }
+
+        const hoverInfo: TimeSeriesChartHoverInfo = {
+            timestampUtcMs: timestampUtcMs,
+            realization: maybeRealizationNumber,
+            shiftKeyIsDown: hoveredPoint ? e.event.shiftKey : false,
+        };
+        props.onHover(hoverInfo);
     }
 
     function handleUnHover() {
@@ -92,74 +97,19 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = (props) => {
             r: 30,
         },
 
-        shapes: [],
-        annotations: [],
         uirevision: props.uirevision,
+        hoveranywhere: true,
     };
-
-    const xExtent = getNumericXExtent(props.traceDataArr);
-
-    const hoverColor = props.isHoverExternal ? "rgba(220, 38, 38, 0.9)" : "rgba(107, 114, 128, 0.8)";
-
-    // Lines are added before badges, so the badges are drawn on top of the lines
-    if (props.activeTimestampUtcMs !== undefined) {
-        layout.shapes?.push({
-            type: "line",
-            xref: "x",
-            yref: "paper",
-            x0: props.activeTimestampUtcMs,
-            y0: 0,
-            x1: props.activeTimestampUtcMs,
-            y1: 0.99,
-            line: { color: "black", width: 2, dash: "dot" },
-        });
-    }
-    if (props.hoveredTimestampUtcMs !== undefined) {
-        layout.shapes?.push({
-            type: "line",
-            xref: "x",
-            yref: "paper",
-            x0: props.hoveredTimestampUtcMs,
-            y0: 0,
-            x1: props.hoveredTimestampUtcMs,
-            y1: 0.99,
-            line: {
-                color: hoverColor,
-                width: 1,
-                dash: "dot",
-            },
-        });
-    }
-
-    if (props.activeTimestampUtcMs !== undefined) {
-        const badge = makeRoundedBadge(
-            timestampUtcMsToCompactIsoString(props.activeTimestampUtcMs),
-            props.activeTimestampUtcMs,
-            -0.02,
-            { bgColor: "black", textColor: "white", borderColor: "black" },
-            xExtent,
-        );
-        layout.shapes?.push({ ...badge.shape, xref: "x", yref: "y domain" });
-        layout.annotations?.push({ ...badge.annotation, xref: "x", yref: "y domain" });
-    }
-    if (props.hoveredTimestampUtcMs !== undefined && props.hoveredTimestampUtcMs !== props.activeTimestampUtcMs) {
-        const hoverBadge = makeRoundedBadge(
-            timestampUtcMsToCompactIsoString(props.hoveredTimestampUtcMs),
-            props.hoveredTimestampUtcMs,
-            -0.02,
-            props.isHoverExternal
-                ? { bgColor: "white", textColor: hoverColor, borderColor: hoverColor }
-                : { bgColor: hoverColor, textColor: "white", borderColor: hoverColor },
-            xExtent,
-        );
-        layout.shapes?.push({ ...hoverBadge.shape, xref: "x", yref: "y domain" });
-        layout.annotations?.push({ ...hoverBadge.annotation, xref: "x", yref: "y domain" });
-    }
 
     return (
         <Plot
             data={props.traceDataArr}
             layout={layout}
+            timeMarkers={{
+                activeTimestampUtcMs: props.activeTimestampUtcMs,
+                hoverService: props.hoverService,
+                moduleInstanceId: props.moduleInstanceId,
+            }}
             onClick={handleClick}
             onHover={handleHover}
             onUnhover={handleUnHover}

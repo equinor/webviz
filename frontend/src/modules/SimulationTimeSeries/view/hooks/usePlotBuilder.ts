@@ -14,7 +14,6 @@ import {
     loadedVectorSpecificationsAndRealizationDataAtom,
     loadedVectorSpecificationsAndStatisticsDataAtom,
 } from "../atoms/derivedAtoms";
-import { activeTimestampUtcMsAtom } from "../atoms/persistableFixableAtoms";
 import type { EnsemblesParameterColoring } from "../utils/ensemblesContinuousParameterColoring";
 import { PlotBuilder } from "../utils/PlotBuilder";
 import type { SubplotOwner } from "../utils/PlotBuilder";
@@ -32,8 +31,6 @@ export function usePlotBuilder(
     vectorHexColorMap: VectorHexColorMap,
     subplotOwner: SubplotOwner,
     ensemblesParameterColoring: EnsemblesParameterColoring | null,
-    hoveredTimestampUtcMs: number | null = null,
-    isHoverExternal = false,
 ): PlotBuilder | null {
     const visualizationMode = viewContext.useSettingsToViewInterfaceValue("visualizationMode");
     const showObservations = viewContext.useSettingsToViewInterfaceValue("showObservations");
@@ -52,8 +49,6 @@ export function usePlotBuilder(
     const makeEnsembleDisplayName = useMakeEnsembleDisplayNameFunc();
 
     const colorByParameter = viewContext.useSettingsToViewInterfaceValue("colorByParameter");
-    const showTimestampMarker = viewContext.useSettingsToViewInterfaceValue("showTimestampMarker");
-    const activeTimestampUtcMs = useAtomValue(activeTimestampUtcMsAtom).value;
 
 
     // Do not assemble plot for invalid statistical resampling frequency
@@ -127,15 +122,7 @@ export function usePlotBuilder(
         plotBuilder.addObservationsTraces(loadedVectorSpecificationsAndObservationData);
     }
 
-    // Add time annotation if active timestamp is set
-    if (showTimestampMarker && activeTimestampUtcMs) {
-        plotBuilder.addTimeAnnotation(activeTimestampUtcMs);
-    }
-
-    plotBuilder.setHoveredTimestamp(hoveredTimestampUtcMs, isHoverExternal);
-
     plotBuilder.prepareLegendsAndTitles();
-    plotBuilder.prepareAnnotations();
 
     return plotBuilder;
 }
