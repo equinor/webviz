@@ -21,17 +21,18 @@ import type { Figure } from "@modules/_shared/Figure";
 import { makeSubplots } from "@modules/_shared/Figure";
 import { makeHistogramTrace } from "@modules/_shared/histogram";
 import { formatNumber } from "@modules/_shared/utils/numberFormatting";
+import {
+    DIMMED_OPACITY,
+    HIGHLIGHTED_BORDER_WIDTH,
+    HISTOGRAM_BIN_OPACITY,
+    type HistogramBins,
+    makeHistogramBarTraceWithHighlightedBin,
+    moveIndexLast,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 import { highlightedRealizationAtom } from "./atoms/dashboardSettingAtoms";
 import type { Interfaces } from "./interfaces";
 import { BarSortBy, PlotType } from "./typesAndEnums";
-import {
-    DIMMED_OPACITY,
-    HIGHLIGHTED_BORDER_WIDTH,
-    type HistogramBins,
-    makeHistogramBarTraceWithHighlightedBin,
-    moveIndexLast,
-} from "./utils/highlight";
 import { makeHoverText, makeHoverTextWithColor, makeTitleFromChannelContent } from "./utils/stringUtils";
 import { calcTextSize } from "./utils/textSize";
 
@@ -246,7 +247,12 @@ function renderHistogramPlot(options: HistogramPlotOptions): React.ReactElement 
         const colIndex = cellIndex % numCols;
         const xValues = data.dataArray.map((el) => el.value);
 
-        const histogramTrace = makeHistogramTrace({ xValues, numBins, color: colorSet.getFirstColor() });
+        const histogramTrace = makeHistogramTrace({
+            xValues,
+            numBins,
+            color: colorSet.getFirstColor(),
+            opacity: HISTOGRAM_BIN_OPACITY,
+        });
         const highlightedElement =
             highlightedRealization === null
                 ? undefined
