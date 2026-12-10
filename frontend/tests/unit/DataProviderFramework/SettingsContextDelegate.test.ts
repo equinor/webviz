@@ -14,6 +14,7 @@ import type {
     DataProviderManagerTopicPayload,
 } from "@modules/_shared/DataProviderFramework/framework/DataProviderManager/DataProviderManager";
 import { DataProviderManagerTopic } from "@modules/_shared/DataProviderFramework/framework/DataProviderManager/DataProviderManager";
+import type { ExternalSettingController } from "@modules/_shared/DataProviderFramework/framework/ExternalSettingController/ExternalSettingController";
 import { SettingManager } from "@modules/_shared/DataProviderFramework/framework/SettingManager/SettingManager";
 import type { CustomSettingsHandler } from "@modules/_shared/DataProviderFramework/interfacesAndTypes/customSettingsHandler";
 import { DropdownNumberSetting } from "@modules/_shared/DataProviderFramework/settings/implementations/DropdownNumberSetting";
@@ -161,6 +162,35 @@ describe("SettingsContextDelegate status with persisted values", () => {
         realization.setValue(1);
         expect(context.getUnavailableDashboardSettings()).toEqual([]);
         expect(context.getStatus()).toBe(SettingsContextStatus.VALID_SETTINGS);
+    });
+
+    test("reports an unavailable dashboard value of the setting's external controller, not a local error", () => {
+        const dashboardSettingsService = new DashboardSettingsService();
+        const realization = dashboardSettingsService.addSetting(REALIZATION_DASHBOARD_SETTING);
+        realization.registerConstraintSource("other").updateConstraints([3]);
+
+        // E.g. the setting of a shared setting or group, which is connected to the dashboard setting
+        const controllingSetting = new SettingManager({
+            type: Setting.REALIZATION,
+            label: "Realization",
+            defaultValue: null,
+            customSettingImplementation: new DropdownNumberSetting(),
+            dashboardSettingAdapter: makeIdentityDpfDashboardSettingAdapter(REALIZATION_DASHBOARD_SETTING),
+        });
+        controllingSetting.connectDashboardSettingsService(dashboardSettingsService);
+        const { context, setting } = makeRealizationContext(dashboardSettingsService);
+        setting.registerExternalSettingController({
+            getSetting: () => controllingSetting,
+        } as unknown as ExternalSettingController<any, any, any, any>);
+
+        controllingSetting.setValueConstraints([1, 2]);
+        realization.setValue(3);
+
+        expect(setting.isDashboardControlled()).toBe(true);
+        expect(context.getStatus()).toBe(SettingsContextStatus.DASHBOARD_SETTING_UNAVAILABLE);
+        expect(context.getUnavailableDashboardSettings()).toEqual(["Realization"]);
+        expect(context.getInvalidSettings({ excludeDashboardControlled: true })).toEqual([]);
+        context.beforeDestroy();
     });
 
     test("is LOADING while a persisted value waits for value constraints", () => {
