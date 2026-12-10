@@ -4,6 +4,7 @@ import type { Size2D } from "@lib/utils/geometry";
 import type { Figure } from "@modules/_shared/Figure";
 import { makeSubplots } from "@modules/_shared/Figure";
 import { linearRegression } from "@modules/_shared/utils/math/linearRegression";
+import { highlightPointsOfTrace } from "@modules/_shared/utils/plotly/realizationHighlight";
 
 export class ScatterPlotParameterResponseFigure {
     private _figure: Figure;
@@ -81,9 +82,6 @@ export type scatterPlotParameterResponseData = {
     color: string;
 };
 
-const DIMMED_MARKER_OPACITY = 0.4;
-const HIGHLIGHTED_MARKER_SIZE = 14;
-
 function createPlotlyParameterResponseScatterTrace(
     data: scatterPlotParameterResponseData,
     highlightedRealization: number | null,
@@ -116,14 +114,7 @@ function createPlotlyParameterResponseScatterTrace(
         text: realizationValues.map((realization) => realization.toString()),
     };
 
-    const highlightedIndex = highlightedRealization === null ? -1 : realizationValues.indexOf(highlightedRealization);
-    if (highlightedIndex >= 0) {
-        Object.assign(scatterTrace, {
-            selectedpoints: [highlightedIndex],
-            selected: { marker: { color: lineColor, size: HIGHLIGHTED_MARKER_SIZE, opacity: 1 } },
-            unselected: { marker: { opacity: DIMMED_MARKER_OPACITY } },
-        });
-    }
+    highlightPointsOfTrace(scatterTrace, realizationValues, highlightedRealization, { color: lineColor });
     return scatterTrace;
 }
 function createPlotlyTrendLineTrace(xValues: number[], yValues: number[]): Partial<ScatterData> {
