@@ -314,6 +314,7 @@ export function generateLayoutForParameter({
     xAxisIsLogarithmic,
     showZeroLine,
     barmode,
+    numEnsembles,
 }: {
     width: number;
     height: number;
@@ -321,6 +322,7 @@ export function generateLayoutForParameter({
     xAxisIsLogarithmic: boolean;
     showZeroLine: boolean;
     barmode: HistogramMode;
+    numEnsembles: number;
 }): Partial<Layout> {
     return {
         width: width,
@@ -336,7 +338,7 @@ export function generateLayoutForParameter({
             yanchor: "top",
         },
         barmode: barmode as any,
-        bargap: 0,
+        bargap: barmode === HistogramMode.GROUPED && numEnsembles > 1 ? 0.2 : 0,
         xaxis: {
             title: { text: title },
             mirror: true,
