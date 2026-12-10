@@ -1,8 +1,17 @@
-import { formatRgb, parse } from "culori";
 import type { BarData, BoxData, Data, HistogramData, Layout, ScatterData, ViolinData } from "plotly.js";
 
 import { makeHistogramTrace } from "@modules/_shared/histogram";
 import { computeQuantile } from "@modules/_shared/utils/math/statistics";
+import {
+    DIMMED_OPACITY,
+    HIGHLIGHTED_BORDER_WIDTH,
+    HIGHLIGHTED_CROSS_MARKER_SIZE,
+    HIGHLIGHTED_SMALL_POINT_SIZE,
+    HISTOGRAM_BIN_OPACITY,
+    type HistogramBins,
+    highlightPointsOfTrace,
+    makeHistogramBarTraceWithHighlightedBin,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 import { HistogramMode, ParameterDistributionPlotType } from "../../typesAndEnums";
 
@@ -112,11 +121,13 @@ export function createRugTrace(
         marker: {
             color: ensembleData.ensembleColor,
             symbol: "line-ns-open",
-            size: ensembleData.values.map((_, i) => (isHighlighted(i) ? HIGHLIGHTED_RUG_MARKER_SIZE : RUG_MARKER_SIZE)),
+            size: ensembleData.values.map((_, i) =>
+                isHighlighted(i) ? HIGHLIGHTED_SMALL_POINT_SIZE : RUG_MARKER_SIZE,
+            ),
             opacity: ensembleData.values.map((_, i) => (hasHighlighted && !isHighlighted(i) ? DIMMED_OPACITY : 1)),
             line: {
                 color: ensembleData.ensembleColor,
-                width: ensembleData.values.map((_, i) => (isHighlighted(i) ? HIGHLIGHTED_LINE_WIDTH : 1)),
+                width: ensembleData.values.map((_, i) => (isHighlighted(i) ? HIGHLIGHTED_BORDER_WIDTH : 1)),
             },
         },
         showlegend: false,
@@ -160,23 +171,22 @@ export function createHistogramTrace(
     const histogramTrace = makeEnsembleHistogramTrace(ensembleData);
 
     if (highlightedRealization !== null && histogramTrace.xbins) {
-        return createHistogramBarTraceWithHighlightedBin(
-            ensembleData,
-            sharedBins ?? (histogramTrace.xbins as HistogramBins),
-            findHighlightedValue(ensembleData, highlightedRealization),
+        return makeHistogramBarTraceWithHighlightedBin({
+            values: ensembleData.values,
+            bins: sharedBins ?? (histogramTrace.xbins as HistogramBins),
+            color: ensembleData.ensembleColor,
+            name: ensembleData.ensembleDisplayName,
+            highlightedValue: findHighlightedValue(ensembleData, highlightedRealization),
             highlightedRealization,
-        );
+        });
     }
 
     return {
         ...histogramTrace,
         name: ensembleData.ensembleDisplayName,
         showlegend: false,
-        opacity: 0.7,
     };
 }
-
-type HistogramBins = { start: number; size: number };
 
 function makeEnsembleHistogramTrace(ensembleData: EnsembleParameterRealizationsAndValues) {
     const numBins = Math.min(20, Math.max(5, Math.floor(Math.sqrt(ensembleData.values.length))));
@@ -185,77 +195,11 @@ function makeEnsembleHistogramTrace(ensembleData: EnsembleParameterRealizationsA
         numBins: numBins,
         color: ensembleData.ensembleColor,
         showPercentageInBar: false,
+        opacity: HISTOGRAM_BIN_OPACITY,
     });
 }
 
-const HIGHLIGHTED_MARKER_SIZE = 10;
-const HIGHLIGHTED_LINE_WIDTH = 3;
 const RUG_MARKER_SIZE = 6;
-const HIGHLIGHTED_BOX_POINT_SIZE = 9;
-const HIGHLIGHTED_RUG_MARKER_SIZE = 9;
-const DIMMED_OPACITY = 0.6;
-// Native histogram traces are drawn with marker opacity 0.8 and trace opacity 0.7
-const HISTOGRAM_BIN_OPACITY = 0.8 * 0.7;
-
-function applyOpacityToColor(color: string, opacity: number): string {
-    const parsed = parse(color);
-    if (!parsed) return color;
-    parsed.alpha = opacity;
-    return formatRgb(parsed);
-}
-
-/**
- * A histogram drawn as bars, to style the bin holding the highlighted realization: full opacity and a thick
- * border in the solid ensemble color, while the other bins are dimmed. Mixing bar and native histogram traces breaks stacking, so the
- * traces of all ensembles are bars while a realization is highlighted, also those not holding it. Like Plotly's
- * histograms, ensembles share the bins of the first one when stacked or grouped, so that they line up. When
- * overlaid, each keeps its own.
- */
-function createHistogramBarTraceWithHighlightedBin(
-    ensembleData: EnsembleParameterRealizationsAndValues,
-    bins: HistogramBins,
-    highlightedValue: number | null,
-    highlightedRealization: number,
-): Partial<BarData> {
-    const getBinIndex = (value: number) => (bins.size === 0 ? 0 : Math.floor((value - bins.start) / bins.size));
-    const binIndices = ensembleData.values.map(getBinIndex);
-    const firstIndex = Math.min(...binIndices);
-    const lastIndex = Math.max(...binIndices);
-    const counts = new Array<number>(lastIndex - firstIndex + 1).fill(0);
-    for (const index of binIndices) counts[index - firstIndex]++;
-    const percentages = counts.map((count) => (count / ensembleData.values.length) * 100);
-    const highlightedBin = highlightedValue === null ? null : getBinIndex(highlightedValue) - firstIndex;
-    const isHighlighted = (binIndex: number) => binIndex === highlightedBin;
-
-    return {
-        x: percentages.map((_, binIndex) => bins.start + (binIndex + firstIndex + 0.5) * bins.size),
-        y: percentages,
-        type: "bar",
-        name: ensembleData.ensembleDisplayName,
-        showlegend: false,
-        // Opacity is applied to the fill color only, as marker opacity would also fade the border
-        marker: {
-            color: percentages.map((_, binIndex) => {
-                const isFullOpacity = highlightedBin === null || isHighlighted(binIndex);
-                return applyOpacityToColor(
-                    ensembleData.ensembleColor,
-                    isFullOpacity ? HISTOGRAM_BIN_OPACITY : HISTOGRAM_BIN_OPACITY * DIMMED_OPACITY,
-                );
-            }),
-            line: {
-                color: "black",
-                width: percentages.map((_, binIndex) => (isHighlighted(binIndex) ? 3 : 1)),
-            },
-        },
-        hovertemplate: percentages.map((percentage, binIndex) => {
-            const left = bins.start + (binIndex + firstIndex) * bins.size;
-            const highlightLine = isHighlighted(binIndex)
-                ? `<br><b>Realization ${highlightedRealization}</b> is in this bin`
-                : "";
-            return `Range: ${left.toPrecision(4)} - ${(left + bins.size).toPrecision(4)}<br>Percentage: ${percentage.toFixed(2)}%${highlightLine}<extra></extra>`;
-        }),
-    };
-}
 
 function findHighlightedValue(
     ensembleData: EnsembleParameterRealizationsAndValues,
@@ -264,21 +208,6 @@ function findHighlightedValue(
     if (highlightedRealization === null) return null;
     const index = ensembleData.realizations.indexOf(highlightedRealization);
     return index === -1 ? null : ensembleData.values[index];
-}
-
-function dimUnhighlightedPointsOfBoxTrace(
-    trace: Partial<BoxData>,
-    ensembleData: EnsembleParameterRealizationsAndValues,
-    highlightedRealization: number | null,
-): void {
-    const pointIndex = highlightedRealization === null ? -1 : ensembleData.realizations.indexOf(highlightedRealization);
-    if (pointIndex === -1) return;
-
-    Object.assign(trace, {
-        selectedpoints: [pointIndex],
-        selected: { marker: { size: HIGHLIGHTED_BOX_POINT_SIZE, opacity: 1 } },
-        unselected: { marker: { opacity: DIMMED_OPACITY } },
-    });
 }
 
 /** Cross marking the highlighted realization, in the style of the statistical markers */
@@ -301,8 +230,8 @@ function createHighlightMarkerTrace(
         marker: {
             color: ensembleData.ensembleColor,
             symbol: "x",
-            size: HIGHLIGHTED_MARKER_SIZE,
-            line: { color: ensembleData.ensembleColor, width: HIGHLIGHTED_LINE_WIDTH },
+            size: HIGHLIGHTED_CROSS_MARKER_SIZE,
+            line: { color: ensembleData.ensembleColor, width: HIGHLIGHTED_BORDER_WIDTH },
         },
     };
 }
@@ -338,6 +267,7 @@ export function generateLayoutForParameter({
             yanchor: "top",
         },
         barmode: barmode as any,
+        // Like Plotly's default for native histograms: grouped ensembles get a gap between the groups, otherwise none
         bargap: barmode === HistogramMode.GROUPED && numEnsembles > 1 ? 0.2 : 0,
         xaxis: {
             title: { text: title },
@@ -429,7 +359,9 @@ function generateBoxPlotTraces(
     // Add main box trace
     const boxTrace = createBoxTrace(ensembleData, verticalPosition, showIndividualRealizationValues);
     if (showIndividualRealizationValues) {
-        dimUnhighlightedPointsOfBoxTrace(boxTrace, ensembleData, options.highlightedRealization);
+        highlightPointsOfTrace(boxTrace, ensembleData.realizations, options.highlightedRealization, {
+            size: HIGHLIGHTED_SMALL_POINT_SIZE,
+        });
     }
     traces.push(boxTrace);
     const highlightedValue = findHighlightedValue(ensembleData, options.highlightedRealization);
