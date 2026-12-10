@@ -62,6 +62,7 @@ function SingleParameterPlot({
         xAxisIsLogarithmic: parameterData.isLogarithmic === true,
         showZeroLine: showRugTraces,
         barmode: histogramMode,
+        numEnsembles: parameterData.ensembleParameterRealizationAndValues.length,
     });
     return (
         <div>
