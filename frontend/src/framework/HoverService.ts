@@ -1,7 +1,5 @@
 import React from "react";
 
-import { throttle } from "lodash-es";
-
 import { PublishSubscribeDelegate } from "@lib/utils/PublishSubscribeDelegate";
 
 const HOVER_UPDATE_THROTTLE_MS = 100;
@@ -30,8 +28,6 @@ export type HoverData = {
     [HoverTopic.FENCE]: { fenceId: string; lengthAlong: number; depth: number | null } | null;
 };
 
-type ThrottledPublishFunc = _.DebouncedFunc<<T extends keyof HoverData>(topic: T, newValue: HoverData[T]) => void>;
-
 /**
  * Service to manage hover data across the application. Contains two different data sets, one that is updated immediately, and one that is updated at a throttled interval.
  */
@@ -42,30 +38,29 @@ export class HoverService {
     private _throttledHoverData: Partial<HoverData> = {};
     private _lastHoveredModule: string | null = null;
 
-    // Throttling. Each topic is updated with its own throttle method.
-    private _topicThrottleMap = new Map<keyof HoverData, ThrottledPublishFunc>();
+    // Throttling. Each topic has its own pending timer, which publishes the latest value when it elapses.
+    // The value is read when the timer fires, rather than taken from the update that started it, so values
+    // that are replaced right away (e.g. Plotly's unhover immediately followed by hover) are never published.
+    private _topicThrottleTimeoutMap = new Map<keyof HoverData, ReturnType<typeof setTimeout>>();
     private _dataUpdateThrottleMs = HOVER_UPDATE_THROTTLE_MS;
 
     // Delegate to handle update notifications
     private _publishSubscribeDelegate = new PublishSubscribeDelegate<HoverData>();
 
-    private getEnsuredThrottledNotifierFunc(topic: keyof HoverData): ThrottledPublishFunc {
-        if (!this._topicThrottleMap.has(topic)) {
-            const throttledMethod = throttle(this.doThrottledHoverDataUpdate.bind(this), this._dataUpdateThrottleMs, {
-                // These settings make it so notifications are only pushed *after* the throttle timer elapses
-                leading: false,
-                trailing: true,
-            });
-
-            this._topicThrottleMap.set(topic, throttledMethod);
+    private scheduleThrottledHoverDataUpdate(topic: keyof HoverData): void {
+        if (this._topicThrottleTimeoutMap.has(topic)) {
+            return;
         }
 
-        // If-block above guarantees this is non-null
-        return this._topicThrottleMap.get(topic)!;
+        const timeout = setTimeout(() => this.doThrottledHoverDataUpdate(topic), this._dataUpdateThrottleMs);
+        this._topicThrottleTimeoutMap.set(topic, timeout);
     }
 
-    private doThrottledHoverDataUpdate<T extends keyof HoverData>(topic: T, value: HoverData[T]): void {
-        this._throttledHoverData[topic] = value;
+    private doThrottledHoverDataUpdate<T extends keyof HoverData>(topic: T): void {
+        clearTimeout(this._topicThrottleTimeoutMap.get(topic));
+        this._topicThrottleTimeoutMap.delete(topic);
+
+        this._throttledHoverData[topic] = this._hoverData[topic];
         this.getPublishSubscribeDelegate().notifySubscribers(topic);
     }
 
@@ -107,12 +102,10 @@ export class HoverService {
      * @param newValue The new value for the topic
      */
     updateHoverValue<T extends keyof HoverData>(topic: T, newValue: HoverData[T], moduleInstanceId: string): void {
-        const throttledNotifierFunc = this.getEnsuredThrottledNotifierFunc(topic);
-
         this._lastHoveredModule = moduleInstanceId;
         this._hoverData[topic] = newValue;
 
-        throttledNotifierFunc(topic, newValue);
+        this.scheduleThrottledHoverDataUpdate(topic);
         // Notify changes (do note that only the hovering module will see any changes at this point)
         this.getPublishSubscribeDelegate().notifySubscribers(topic);
     }
@@ -133,7 +126,9 @@ export class HoverService {
         if (!topics.length) topics = Object.values(HoverTopic);
 
         for (const topic of topics) {
-            this._topicThrottleMap.get(topic)?.flush();
+            if (this._topicThrottleTimeoutMap.has(topic)) {
+                this.doThrottledHoverDataUpdate(topic);
+            }
         }
     }
 }

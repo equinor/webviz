@@ -12,7 +12,7 @@ import { useColorSet, useContinuousColorScale } from "@framework/WorkbenchSettin
 import { useElementSize } from "@lib/hooks/useElementSize";
 import { ColorScaleGradientType } from "@lib/utils/ColorScale";
 import { ContentError, ContentWarning } from "@modules/_shared/components/ContentMessage";
-import { Plot } from "@modules/_shared/components/Plot";
+import { TimeSeriesPlotWithMarker } from "@modules/_shared/components/TimeSeriesPlotWithMarker";
 import { getHoverTimestampUtcMs, getNumericPlotlyPointX } from "@modules/_shared/utils/plotlyPoint";
 
 import type { Interfaces } from "../interfaces";
@@ -56,16 +56,7 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
     const moduleInstanceId = viewContext.getInstanceIdString();
     const setHoveredTimestamp = usePublishHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
 
-    const timeMarkers = React.useMemo(
-        function makeTimeMarkers() {
-            return {
-                activeTimestampUtcMs: showTimestampMarker ? activeTimestampUtcMs : null,
-                hoverService,
-                moduleInstanceId,
-            };
-        },
-        [showTimestampMarker, activeTimestampUtcMs, hoverService, moduleInstanceId],
-    );
+    const markedTimestampUtcMs = showTimestampMarker ? activeTimestampUtcMs : null;
 
     // Color palettes
     const colorSet = useColorSet(workbenchSettings);
@@ -168,13 +159,15 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
             }
 
             return (
-                <Plot
+                <TimeSeriesPlotWithMarker
                     plotUpdateReady={!isAnyQueryLoading}
                     onClick={handleClickInChart}
                     onHover={handleHoverInChart}
                     onUnhover={handleUnhoverInChart}
                     onDownloadClick={assembleCsvAndDownload}
-                    timeMarkers={timeMarkers}
+                    activeTimestampUtcMs={markedTimestampUtcMs}
+                    hoverService={hoverService}
+                    moduleInstanceId={moduleInstanceId}
                     data={plotBuilder.makePlotData()}
                     layout={plotBuilder.makePlotLayout()}
                 />
@@ -186,7 +179,9 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
             isAnyQueryLoading,
             resampleFrequencyWarningMessage,
             assembleCsvAndDownload,
-            timeMarkers,
+            markedTimestampUtcMs,
+            hoverService,
+            moduleInstanceId,
             handleClickInChart,
             handleHoverInChart,
             handleUnhoverInChart,
