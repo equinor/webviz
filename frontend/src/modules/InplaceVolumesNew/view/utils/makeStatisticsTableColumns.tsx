@@ -27,12 +27,12 @@ export function makeStatisticsTableColumns(
 
     const statisticColumns: Pick<TableColumn, "columnId" | "label">[] = [
         { columnId: "mean", label: "Mean" },
-        { columnId: "p10", label: "P10" },
         { columnId: "p90", label: "P90" },
         { columnId: "p50", label: "P50" },
-        { columnId: "stdDev", label: "Std Dev" },
+        { columnId: "p10", label: "P10" },
         { columnId: "min", label: "Min" },
         { columnId: "max", label: "Max" },
+        { columnId: "stdDev", label: "Stddev" },
     ];
 
     return [

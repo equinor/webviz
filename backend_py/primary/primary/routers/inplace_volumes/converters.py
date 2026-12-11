@@ -149,21 +149,22 @@ def _convert_statistic_values_dict_to_schema(
     }
 
 
+_STATISTIC_TO_API_ENUM: dict[Statistic, schemas.InplaceVolumesStatistic] = {
+    Statistic.MEAN: schemas.InplaceVolumesStatistic.MEAN,
+    Statistic.P90: schemas.InplaceVolumesStatistic.P90,
+    Statistic.P50: schemas.InplaceVolumesStatistic.P50,
+    Statistic.P10: schemas.InplaceVolumesStatistic.P10,
+    Statistic.MIN: schemas.InplaceVolumesStatistic.MIN,
+    Statistic.MAX: schemas.InplaceVolumesStatistic.MAX,
+    Statistic.STD_DEV: schemas.InplaceVolumesStatistic.STD_DEV,
+}
+
+
 def _convert_statistic_enum_to_inplace_volumetric_statistic_enum(
     statistic: Statistic,
 ) -> schemas.InplaceVolumesStatistic:
     """Converts the statistic enum from the service layer format to API enum"""
-    if statistic == Statistic.MEAN:
-        return schemas.InplaceVolumesStatistic.MEAN
-    if statistic == Statistic.STD_DEV:
-        return schemas.InplaceVolumesStatistic.STD_DEV
-    if statistic == Statistic.MIN:
-        return schemas.InplaceVolumesStatistic.MIN
-    if statistic == Statistic.MAX:
-        return schemas.InplaceVolumesStatistic.MAX
-    if statistic == Statistic.P10:
-        return schemas.InplaceVolumesStatistic.P10
-    if statistic == Statistic.P90:
-        return schemas.InplaceVolumesStatistic.P90
-
-    raise ValueError(f"Unhandled statistic value: {statistic.value}")
+    api_statistic = _STATISTIC_TO_API_ENUM.get(statistic)
+    if api_statistic is None:
+        raise ValueError(f"Unhandled statistic value: {statistic.value}")
+    return api_statistic

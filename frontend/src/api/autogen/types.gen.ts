@@ -927,11 +927,12 @@ export type InplaceVolumesIndexWithValues_api = {
  */
 export enum InplaceVolumesStatistic_api {
     MEAN = "mean",
-    STDDEV = "stddev",
-    MAX = "max",
-    MIN = "min",
-    P10 = "p10",
     P90 = "p90",
+    P50 = "p50",
+    P10 = "p10",
+    MIN = "min",
+    MAX = "max",
+    STDDEV = "stddev",
 }
 
 /**

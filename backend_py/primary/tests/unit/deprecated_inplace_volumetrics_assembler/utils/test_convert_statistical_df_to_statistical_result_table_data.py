@@ -17,6 +17,7 @@ def test_convert_statistical_df_to_statistical_result_table_data() -> None:
         "result1_min": [5.0, 15.0, 25.0, 35.0],
         "result1_max": [15.0, 25.0, 35.0, 45.0],
         "result1_p10": [8.0, 18.0, 28.0, 38.0],
+        "result1_p50": [10.0, 20.0, 30.0, 40.0],
         "result1_p90": [12.0, 22.0, 32.0, 42.0],
     }
     statistical_df = pl.DataFrame(data)
@@ -24,11 +25,12 @@ def test_convert_statistical_df_to_statistical_result_table_data() -> None:
     valid_result_names = ["result1"]
     requested_statistics = [
         Statistic.MEAN,
-        Statistic.STD_DEV,
+        Statistic.P90,
+        Statistic.P50,
+        Statistic.P10,
         Statistic.MIN,
         Statistic.MAX,
-        Statistic.P10,
-        Statistic.P90,
+        Statistic.STD_DEV,
     ]
 
     selector_column_data_list, results_statistical_data_list = _convert_statistical_df_to_statistical_result_table_data(
@@ -53,6 +55,7 @@ def test_convert_statistical_df_to_statistical_result_table_data() -> None:
     assert result_statistical_data.statistic_values[Statistic.MIN] == [5.0, 15.0, 25.0, 35.0]
     assert result_statistical_data.statistic_values[Statistic.MAX] == [15.0, 25.0, 35.0, 45.0]
     assert result_statistical_data.statistic_values[Statistic.P10] == [8.0, 18.0, 28.0, 38.0]
+    assert result_statistical_data.statistic_values[Statistic.P50] == [10.0, 20.0, 30.0, 40.0]
     assert result_statistical_data.statistic_values[Statistic.P90] == [12.0, 22.0, 32.0, 42.0]
 
 

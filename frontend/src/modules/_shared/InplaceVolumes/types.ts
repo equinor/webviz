@@ -97,11 +97,22 @@ export type StatisticalTableColumnData = {
     resultStatisticalColumns: Map<string, StatisticalColumns>;
 };
 
-export const InplaceVolumesStatisticEnumToStringMapping = {
+export const INPLACE_VOLUMES_STATISTICS_DISPLAY_ORDER: readonly InplaceVolumesStatistic_api[] = [
+    InplaceVolumesStatistic_api.MEAN,
+    InplaceVolumesStatistic_api.P90,
+    InplaceVolumesStatistic_api.P50,
+    InplaceVolumesStatistic_api.P10,
+    InplaceVolumesStatistic_api.MIN,
+    InplaceVolumesStatistic_api.MAX,
+    InplaceVolumesStatistic_api.STDDEV,
+];
+
+export const InplaceVolumesStatisticEnumToStringMapping: Record<InplaceVolumesStatistic_api, string> = {
     [InplaceVolumesStatistic_api.MEAN]: "Mean",
+    [InplaceVolumesStatistic_api.P90]: "P90",
+    [InplaceVolumesStatistic_api.P50]: "P50",
+    [InplaceVolumesStatistic_api.P10]: "P10",
     [InplaceVolumesStatistic_api.MIN]: "Min",
     [InplaceVolumesStatistic_api.MAX]: "Max",
     [InplaceVolumesStatistic_api.STDDEV]: "Stddev",
-    [InplaceVolumesStatistic_api.P10]: "P10",
-    [InplaceVolumesStatistic_api.P90]: "P90",
 };
