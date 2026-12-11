@@ -457,12 +457,14 @@ async def test_assembler_child_with_real_only_table_inherits_from_parent_async()
     assert not result.warnings
 
 
-async def test_assembler_non_restart_with_real_only_table_returns_empty_parameters_async() -> None:
+async def test_assembler_non_restart_with_real_only_table_raises_no_parameters_error_async() -> None:
     real_only_table = _param_table({}, [0, 1, 2])
     harness = _AssemblerHarness({("case-a", "pred"): [real_only_table]}, _NO_RESTART)
 
-    result = await harness.run_async()
+    with pytest.raises(NoDataError) as exc_info:
+        await harness.run_async()
 
-    assert result.parameters == []
-    assert result.sensitivities == []
-    assert not result.warnings
+    message = str(exc_info.value)
+    assert "does not have any parameters stored in Sumo" in message
+    assert "RESTART_FROM_PATH" in message
+    assert "DESIGN_MATRIX" in message

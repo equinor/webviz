@@ -156,16 +156,7 @@ class ParameterAccess:
 
         realization_count = await parameter_realization_context.length_async()
         if realization_count == 0:
-            raise NoDataError(
-                f"Ensemble {self._ensemble_name} (case {self._case_uuid}) does not have any parameters stored in Sumo.\n\n"
-                "If this is a sensitivity (design matrix) ensemble, the likely cause is that the deprecated "
-                "DESIGN2PARAMS and DESIGN_KW are still used in the ERT configuration file, instead of "
-                "DESIGN_MATRIX and RUN_TEMPLATE.\n\n"
-                "See the ERT documentation on how to migrate:\n"
-                f"{ERT_DESIGN_MATRIX_DOCS_URL}\n"
-                f"{ERT_RUN_TEMPLATE_DOCS_URL}",
-                Service.SUMO,
-            )
+            raise make_no_parameters_error(self._case_uuid, self._ensemble_name)
 
         # Aggregate all parameters or use existing aggregation (handled by fmu-sumo)
         parameter_table_context = self._ensemble_context.parameters
@@ -193,6 +184,22 @@ class ParameterAccess:
         )
 
         return ensemble_parameters
+
+
+def make_no_parameters_error(case_uuid: str, ensemble_name: str) -> NoDataError:
+    """Create a user-facing NoDataError when an ensemble has no parameters stored in Sumo."""
+    return NoDataError(
+        f"Ensemble {ensemble_name} (case {case_uuid}) does not have any parameters stored in Sumo.\n\n"
+        "Common causes:\n"
+        "- If this is a prediction/restart ensemble that inherits all parameters from a parent ensemble, "
+        "check that restart metadata is configured in ERT (e.g. `SETENV RESTART_FROM_PATH`) so "
+        "`fmu.ensemble.restart_from` is exported to Sumo.\n"
+        "- If this is a sensitivity (design matrix) ensemble, the deprecated DESIGN2PARAMS and DESIGN_KW "
+        "may still be used in the ERT configuration file instead of DESIGN_MATRIX and RUN_TEMPLATE:\n"
+        f"  {ERT_DESIGN_MATRIX_DOCS_URL}\n"
+        f"  {ERT_RUN_TEMPLATE_DOCS_URL}",
+        Service.SUMO,
+    )
 
 
 def build_missing_standard_result_parameters_warning(

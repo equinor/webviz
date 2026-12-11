@@ -16,6 +16,7 @@ from webviz_services.sumo_access.parameter_access import (
     ParameterAccess,
     build_missing_standard_result_parameters_warning,
     create_ensemble_sensitivities,
+    make_no_parameters_error,
 )
 from webviz_services.sumo_access.parameter_types import (
     EnsembleParameter,
@@ -127,13 +128,15 @@ class EnsembleParametersAssembler:
                 if missing_warning is not None:
                     warnings.append(missing_warning)
 
-            if not parameters and (own_standard_parameters is None or _has_restart_lineage(restart_chain)):
-                raise NoDataError(
-                    f"Ensemble {self._ensemble_name} (case {self._case_uuid}) has no parameters of its own, and "
-                    "no parameters could be combined from the ensembles it was restarted from.\n\n"
-                    + "\n".join(warnings),
-                    Service.SUMO,
-                )
+            if not parameters:
+                if _has_restart_lineage(restart_chain):
+                    warning_details = f"\n\n{'\n'.join(warnings)}" if warnings else ""
+                    raise NoDataError(
+                        f"Ensemble {self._ensemble_name} (case {self._case_uuid}) has no parameters of its own, and "
+                        f"no parameters could be combined from the ensembles it was restarted from.{warning_details}",
+                        Service.SUMO,
+                    )
+                raise make_no_parameters_error(self._case_uuid, self._ensemble_name)
 
         # Sensitivities describe the ensemble's own realizations; any combined ancestors are verified to match there.
         # An ensemble without parameters of its own uses those inherited from its nearest combined ancestor.
