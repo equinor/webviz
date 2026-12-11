@@ -62,7 +62,7 @@ export function makePlotlyDensityTraces({
         y0: 0,
         orientation: "h",
         spanmode: "hard",
-        meanline: { visible: activeStatistics.length === 0 },
+        meanline: { visible: !showStatisticalMarkers },
         customdata: realizations,
         hovertemplate: `<b>${title}</b><br>Value: %{x}<br>Realization: %{customdata}<extra></extra>`,
         // KDE hovers ignore the template; they name the trace via hoverinfo, uncut for long case names.

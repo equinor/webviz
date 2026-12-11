@@ -231,7 +231,7 @@ describe("InplaceVolumesNew plot statistics selection and P50", () => {
         ]);
     });
 
-    test("distribution plot places P50 label below when close to Mean and restores meanline on empty selection", () => {
+    test("distribution plot places P50 label below when close to Mean and keeps meanline hidden on empty selection", () => {
         const symmetric = makePlotlyDensityTraces({
             title: TITLE,
             values: [10, 20, 30],
@@ -261,7 +261,7 @@ describe("InplaceVolumesNew plot statistics selection and P50", () => {
         });
         expect(emptySelection).toHaveLength(1);
         expect(emptySelection[0].type).toBe("violin");
-        expect((emptySelection[0] as { meanline?: { visible?: boolean } }).meanline?.visible).toBe(true);
+        expect((emptySelection[0] as { meanline?: { visible?: boolean } }).meanline?.visible).toBe(false);
     });
 
     test("convergence computes P90/P50/P10 identically to quantile helpers and keeps P90-P10 fill intact", () => {
