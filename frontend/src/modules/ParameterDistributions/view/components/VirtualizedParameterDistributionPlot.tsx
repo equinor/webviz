@@ -46,6 +46,7 @@ function SingleParameterPlot({
         plotType,
         showIndividualRealizationValues,
         showPercentilesAndMeanLines,
+        histogramMode,
     };
 
     const traces = generateTracesForParameter(parameterData, traceOptions);

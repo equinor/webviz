@@ -1,9 +1,15 @@
-import type { BoxData, Data, HistogramData, Layout, ScatterData, ViolinData } from "plotly.js";
+import { formatRgb, parse } from "culori";
+import type { BarData, BoxData, Data, HistogramData, Layout, ScatterData, ViolinData } from "plotly.js";
 
 import { makeHistogramTrace } from "@modules/_shared/histogram";
+import {
+    computeLogSpaceKernelDensity,
+    countValuesInLog10Bins,
+    makeLog10BinEdges,
+} from "@modules/_shared/utils/math/logSpaceDistributions";
 import { computeQuantile } from "@modules/_shared/utils/math/statistics";
 
-import { ParameterDistributionPlotType, type HistogramMode } from "../../typesAndEnums";
+import { HistogramMode, ParameterDistributionPlotType } from "../../typesAndEnums";
 
 import type { EnsembleParameterRealizationsAndValues, EnsembleSetParameterArray } from "./ensembleSetParameterArray";
 
@@ -11,6 +17,19 @@ export interface TraceGenerationOptions {
     plotType: ParameterDistributionPlotType;
     showIndividualRealizationValues: boolean;
     showPercentilesAndMeanLines: boolean;
+    histogramMode: HistogramMode;
+}
+
+function makeTransparentColor(color: string, opacity: number): string {
+    const parsed = parse(color);
+    if (!parsed) {
+        return color;
+    }
+    return formatRgb({ ...parsed, alpha: opacity });
+}
+
+function computeNumHistogramBins(numValues: number): number {
+    return Math.min(20, Math.max(5, Math.floor(Math.sqrt(numValues))));
 }
 
 /**
@@ -81,6 +100,51 @@ export function createDistributionTrace(ensembleData: EnsembleParameterRealizati
 }
 
 /**
+ * Creates distribution plot traces for a logarithmic parameter. Plotly's violin trace estimates the density in
+ * linear space even on a logarithmic axis, so the density is estimated in log10 space here and drawn as a filled
+ * curve shaped like the positive half of the violin, with a line at the geometric mean.
+ */
+export function createLogSpaceDistributionTraces(
+    ensembleData: EnsembleParameterRealizationsAndValues,
+): Partial<ScatterData>[] {
+    const kde = computeLogSpaceKernelDensity(ensembleData.values);
+    if (!kde) {
+        return [];
+    }
+
+    const maxDensity = Math.max(...kde.density);
+    const scale = maxDensity > 0 ? 1 / maxDensity : 1;
+    const common: Partial<ScatterData> = {
+        type: "scatter",
+        mode: "lines",
+        name: ensembleData.ensembleDisplayName,
+        legendgroup: ensembleData.ensembleDisplayName,
+        showlegend: false,
+        hoverinfo: "none",
+        line: { color: ensembleData.ensembleColor, width: 2 },
+    };
+
+    const densityTrace: Partial<ScatterData> = {
+        ...common,
+        x: kde.gridLog10.map((t) => Math.pow(10, t)),
+        y: kde.density.map((d) => d * scale),
+        fill: "tozeroy",
+        fillcolor: makeTransparentColor(ensembleData.ensembleColor, 0.5),
+    };
+
+    const geometricMean = Math.pow(10, kde.meanLog10);
+    const meanLineTrace: Partial<ScatterData> = {
+        ...common,
+        x: [geometricMean, geometricMean],
+        y: [0, kde.densityAtMean * scale],
+        hoverinfo: "x+text",
+        hovertext: "Geometric mean",
+    };
+
+    return [densityTrace, meanLineTrace];
+}
+
+/**
  * Creates a rug plot trace for individual realization values
  */
 export function createRugTrace(
@@ -134,7 +198,7 @@ export function createBoxTrace(
  * Creates a histogram trace for an ensemble
  */
 export function createHistogramTrace(ensembleData: EnsembleParameterRealizationsAndValues): Partial<HistogramData> {
-    const numBins = Math.min(20, Math.max(5, Math.floor(Math.sqrt(ensembleData.values.length))));
+    const numBins = computeNumHistogramBins(ensembleData.values.length);
     const histogramTrace = makeHistogramTrace({
         xValues: ensembleData.values,
         numBins: numBins,
@@ -148,6 +212,69 @@ export function createHistogramTrace(ensembleData: EnsembleParameterRealizations
         showlegend: false,
         opacity: 0.7,
     };
+}
+
+/**
+ * Creates histogram traces for a logarithmic parameter. Plotly bins histograms in linear space even on a
+ * logarithmic axis, so the values are binned in log10 space here and drawn as bar traces whose edges are given in
+ * linear units. All ensembles share the same bin edges so that stacked and grouped modes line up; in grouped mode
+ * each bin is split evenly (in log10 space) between the ensembles.
+ */
+export function createLogSpaceHistogramTraces(
+    ensembleDataArr: EnsembleParameterRealizationsAndValues[],
+    histogramMode: HistogramMode,
+): Partial<BarData>[] {
+    const allValues = ensembleDataArr.flatMap((ensembleData) => ensembleData.values);
+    const maxNumValues = Math.max(0, ...ensembleDataArr.map((ensembleData) => ensembleData.values.length));
+    const edgesLog10 = makeLog10BinEdges(allValues, computeNumHistogramBins(maxNumValues));
+    if (!edgesLog10) {
+        return [];
+    }
+
+    const numSlots = histogramMode === HistogramMode.GROUPED ? ensembleDataArr.length : 1;
+
+    return ensembleDataArr.map((ensembleData, ensembleIndex) => {
+        const slot = numSlots > 1 ? ensembleIndex : 0;
+        const counts = countValuesInLog10Bins(ensembleData.values, edgesLog10);
+        const total = counts.reduce((sum, count) => sum + count, 0);
+
+        const x: number[] = [];
+        const width: number[] = [];
+        const y: number[] = [];
+        const customdata: [number, number][] = [];
+        for (let i = 0; i < counts.length; i++) {
+            const binLo = edgesLog10[i];
+            const binHi = edgesLog10[i + 1];
+            const slotSize = (binHi - binLo) / numSlots;
+            const slotLo = Math.pow(10, binLo + slot * slotSize);
+            const slotHi = Math.pow(10, binLo + (slot + 1) * slotSize);
+            x.push(slotLo);
+            width.push(slotHi - slotLo);
+            y.push(total > 0 ? (counts[i] / total) * 100 : 0);
+            customdata.push([Math.pow(10, binLo), Math.pow(10, binHi)]);
+        }
+
+        return {
+            type: "bar",
+            x,
+            y,
+            width,
+            // Bars start at x and extend by width, so the bar covers exactly its (sub-)bin on the log axis.
+            // Setting offset also keeps Plotly from re-positioning the bars in grouped barmode.
+            offset: 0,
+            customdata,
+            name: ensembleData.ensembleDisplayName,
+            showlegend: false,
+            opacity: 0.7,
+            marker: {
+                color: ensembleData.ensembleColor,
+                opacity: 0.8,
+                line: { color: "black", width: 1 },
+            },
+            hovertemplate:
+                "Range: %{customdata[0]:.3~g} – %{customdata[1]:.3~g}<br>Percentage: %{y:.2f}%<extra></extra>",
+        };
+    });
 }
 
 export function generateLayoutForParameter({
@@ -204,15 +331,21 @@ export function generateTracesForParameter(
     parameterData: EnsembleSetParameterArray,
     options: TraceGenerationOptions,
 ): Data[] {
-    const { plotType } = options;
+    const { plotType, histogramMode } = options;
+    const isLogarithmic = parameterData.isLogarithmic === true;
     const traces: Data[] = [];
+
+    if (plotType === ParameterDistributionPlotType.HISTOGRAM && isLogarithmic) {
+        traces.push(...createLogSpaceHistogramTraces(parameterData.ensembleParameterRealizationAndValues, histogramMode));
+    }
+
     parameterData.ensembleParameterRealizationAndValues.forEach((ensembleData, index) => {
         if (plotType === ParameterDistributionPlotType.DISTRIBUTION_PLOT) {
-            traces.push(...generateDistributionPlotTraces(ensembleData, index, options));
+            traces.push(...generateDistributionPlotTraces(ensembleData, index, options, isLogarithmic));
         } else if (plotType === ParameterDistributionPlotType.BOX_PLOT) {
             traces.push(...generateBoxPlotTraces(ensembleData, index, options));
         } else if (plotType === ParameterDistributionPlotType.HISTOGRAM) {
-            traces.push(...generateHistogramTraces(ensembleData, options));
+            traces.push(...generateHistogramTraces(ensembleData, options, isLogarithmic));
         }
     });
     return traces;
@@ -221,12 +354,16 @@ function generateDistributionPlotTraces(
     ensembleData: EnsembleParameterRealizationsAndValues,
     index: number,
     options: TraceGenerationOptions,
+    isLogarithmic: boolean,
 ): Data[] {
     const { showIndividualRealizationValues, showPercentilesAndMeanLines } = options;
     const traces: Data[] = [];
     // Add main distribution trace
-    const distributionTrace = createDistributionTrace(ensembleData);
-    traces.push(distributionTrace);
+    if (isLogarithmic) {
+        traces.push(...createLogSpaceDistributionTraces(ensembleData));
+    } else {
+        traces.push(createDistributionTrace(ensembleData));
+    }
     const yPosition = 0;
     // Add percentile and mean markers if enabled
     if (showPercentilesAndMeanLines) {
@@ -262,12 +399,14 @@ function generateBoxPlotTraces(
 function generateHistogramTraces(
     ensembleData: EnsembleParameterRealizationsAndValues,
     options: TraceGenerationOptions,
+    isLogarithmic: boolean,
 ): Data[] {
     const { showPercentilesAndMeanLines } = options;
     const traces: Data[] = [];
-    // Add main histogram trace
-    const histogramTrace = createHistogramTrace(ensembleData);
-    traces.push(histogramTrace);
+    // Add main histogram trace (log-space histograms are created for all ensembles at once by the caller)
+    if (!isLogarithmic) {
+        traces.push(createHistogramTrace(ensembleData));
+    }
     // Add percentile and mean markers if enabled
     if (showPercentilesAndMeanLines) {
         const yPosition = 1;
