@@ -40,7 +40,7 @@ export class HoverService {
 
     // Throttling. Each topic has its own pending timer, which publishes the latest value when it elapses.
     // The value is read when the timer fires, rather than taken from the update that started it, so values
-    // that are replaced right away (e.g. Plotly's unhover immediately followed by hover) are never published.
+    // that are replaced right away are never published.
     private _topicThrottleTimeoutMap = new Map<keyof HoverData, ReturnType<typeof setTimeout>>();
     private _dataUpdateThrottleMs = HOVER_UPDATE_THROTTLE_MS;
 
