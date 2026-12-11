@@ -254,7 +254,6 @@ async def test_assembler_legacy_child_returns_own_parameters_without_restart_mer
 
     assert [p.name for p in result.parameters] == ["LEGACY"]
     assert not result.warnings
-    assert result.has_unresolved_restart_ensemble is False
 
 
 async def test_assembler_non_standard_parameters_warning_is_kept_in_warnings_async() -> None:
@@ -277,15 +276,6 @@ async def test_assembler_does_not_warn_when_realization_parameter_is_inherited_f
     result = await harness.run_async()
 
     assert not result.warnings
-
-
-async def test_assembler_flags_unresolved_restart_ensemble_for_caching_async() -> None:
-    chain = RestartChain(ensemble=CHILD, ancestors=[], unresolved_ensemble_uuid="uuid-deleted", truncated=False)
-    harness = _AssemblerHarness({("case-a", "pred"): [CHILD_TABLE]}, chain)
-
-    assert (await harness.run_async()).has_unresolved_restart_ensemble is True
-    harness.chain = _NO_RESTART
-    assert (await harness.run_async()).has_unresolved_restart_ensemble is False
 
 
 async def test_assembler_sensitivities_use_child_only_when_child_has_own_parameters_async() -> None:

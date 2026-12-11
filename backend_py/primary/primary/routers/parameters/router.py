@@ -6,7 +6,7 @@ from webviz_services.ensemble_parameters_assembler.ensemble_parameters_assembler
 from webviz_services.utils.authenticated_user import AuthenticatedUser
 
 from primary.auth.auth_helper import AuthHelper
-from primary.middleware.cache_control_middleware import cache_time, set_cache_time, CacheTime
+from primary.middleware.cache_control_middleware import cache_time, CacheTime
 
 from . import schemas, converters
 
@@ -25,16 +25,13 @@ async def get_parameters_and_sensitivities(
     """Get parameters and sensitivities for an ensemble, combined with the parameters of the ensembles it was
     restarted from.
 
-    The browser cache is keyed on this ensemble's fingerprint only. This is sufficient since the ensembles it was
-    restarted from are expected not to change once restarted from. An ensemble in the restart chain that could not
-    be found may become accessible later, so such responses are cached for a shorter time.
+    The browser cache is keyed on this ensemble's fingerprint only, assuming the ensembles it was restarted
+    from are immutable once restarted from.
     """
     assembler = EnsembleParametersAssembler.from_ensemble_name(
         authenticated_user.get_sumo_access_token(), case_uuid, ensemble_name
     )
     parameters_and_sensitivities = await assembler.get_parameters_and_sensitivities_async()
-    if parameters_and_sensitivities.has_unresolved_restart_ensemble:
-        set_cache_time(CacheTime.NORMAL)
 
     return schemas.EnsembleParametersAndSensitivities(
         parameters=converters.to_api_parameters(parameters_and_sensitivities.parameters),

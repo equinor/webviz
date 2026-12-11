@@ -128,7 +128,6 @@ class EnsembleParametersAssembler:
             parameters=parameters,
             sensitivities=sensitivities,
             warnings=warnings,
-            has_unresolved_restart_ensemble=restart_chain.unresolved_ensemble_uuid is not None,
         )
 
     async def _try_get_legacy_parameters_and_sensitivities_async(self) -> ParametersAndSensitivities | None:

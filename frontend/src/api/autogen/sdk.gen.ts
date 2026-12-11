@@ -899,9 +899,8 @@ export const getMisfitSurfaceData = <ThrowOnError extends boolean = false>(
  * Get parameters and sensitivities for an ensemble, combined with the parameters of the ensembles it was
  * restarted from.
  *
- * The browser cache is keyed on this ensemble's fingerprint only. This is sufficient since the ensembles it was
- * restarted from are expected not to change once restarted from. An ensemble in the restart chain that could not
- * be found may become accessible later, so such responses are cached for a shorter time.
+ * The browser cache is keyed on this ensemble's fingerprint only, assuming the ensembles it was restarted
+ * from are immutable once restarted from.
  */
 export const getParametersAndSensitivities = <ThrowOnError extends boolean = false>(
     options: Options<GetParametersAndSensitivitiesData_api, ThrowOnError>,

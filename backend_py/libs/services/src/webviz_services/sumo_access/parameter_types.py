@@ -57,5 +57,3 @@ class ParametersAndSensitivities:
     parameters: list[EnsembleParameter]
     sensitivities: list[EnsembleSensitivity]
     warnings: list[str] = field(default_factory=list)
-    # True if the restart chain broke on an ensemble that could not be found (deleted or no access)
-    has_unresolved_restart_ensemble: bool = False
