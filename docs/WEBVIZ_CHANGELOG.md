@@ -7,6 +7,10 @@
 
 ## December 2026
 
+### Added
+
+- **Inplace Volumes Table**: Added P50 as a statistic (included by default in new tables). Statistics in Inplace Volumes tables and selectors are now ordered Mean, P90, P50, P10, Min, Max, Stddev.
+
 ### Changed
 
 - **Design matrix parameters**: Numeric design matrix parameters are now treated as continuous instead of discrete, and are shown on a logarithmic axis when their values resemble a log distribution.
