@@ -51,13 +51,17 @@ export function makeStatusItems(entries: readonly StatusEntry[]): StatusItem[] {
 
 /**
  * Returns the status entries to display, most severe first. Equal statuses from several contributors are shown
- * once - preferring one that can be retried. While loading, only statuses that require action are shown, since
- * the final status can't be determined yet.
+ * once - preferring one that can be retried. While loading, only statuses about the settings are shown (invalid
+ * settings and unavailable dashboard values), since the final status of the data can't be determined yet.
  */
 export function makeDisplayedStatusEntries(statusEntries: readonly StatusEntry[], isLoading: boolean): StatusEntry[] {
     const entriesByIdentity = new Map<string, StatusEntry>();
     for (const entry of statusEntries) {
-        if (isLoading && entry.category !== StatusCategory.ACTION_REQUIRED) {
+        if (
+            isLoading &&
+            entry.category !== StatusCategory.ACTION_REQUIRED &&
+            entry.category !== StatusCategory.DASHBOARD_SETTING_UNAVAILABLE
+        ) {
             continue;
         }
 
@@ -74,6 +78,17 @@ export function makeDisplayedStatusEntries(statusEntries: readonly StatusEntry[]
 
 export function makeActionRequiredText(count: number): string {
     return `${count} ${count === 1 ? "setting has" : "settings have"} invalid values`;
+}
+
+/** The status detail holding the label of an unavailable dashboard setting, set by `flagDashboardSettingUnavailable` */
+export const DASHBOARD_SETTING_DETAIL_KEY = "dashboardSetting";
+
+/** Lists the distinct dashboard settings that are unavailable, e.g. "Unavailable dashboard settings: Realization, Time" */
+export function makeUnavailableDashboardSettingsText(entries: readonly StatusEntry[]): string {
+    const labels = Array.from(
+        new Set(entries.map((entry) => String(entry.additionalInfo?.[DASHBOARD_SETTING_DETAIL_KEY] ?? entry.message))),
+    );
+    return `Unavailable dashboard ${labels.length === 1 ? "setting" : "settings"}: ${labels.join(", ")}`;
 }
 
 export function countStatusEntries(

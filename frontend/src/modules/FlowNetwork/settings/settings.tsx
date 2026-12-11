@@ -82,7 +82,10 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
         !effectiveRealization.isBlocked &&
         !effectiveRealization.depsHaveError
     ) {
-        dashboardStatusWriter.flagDashboardSettingUnavailable("The dashboard realization is not available here.");
+        dashboardStatusWriter.flagDashboardSettingUnavailable(
+            REALIZATION_DASHBOARD_SETTING.label,
+            "The dashboard realization is not available here.",
+        );
     }
     if (
         isDateTimeDashboardControlled &&
@@ -92,7 +95,10 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
         !effectiveDateTime.isBlocked &&
         !effectiveDateTime.depsHaveError
     ) {
-        dashboardStatusWriter.flagDashboardSettingUnavailable("The dashboard time is not available here.");
+        dashboardStatusWriter.flagDashboardSettingUnavailable(
+            TIME_DASHBOARD_SETTING.label,
+            "The dashboard time is not available here.",
+        );
     }
 
     const flowNetworkQuery = useAtomValue(realizationFlowNetworkQueryAtom);

@@ -7,7 +7,7 @@ import { AxesLayer, Grid3DLayer, MapLayer } from "@webviz/subsurface-viewer/dist
 
 import type { HoverService } from "@framework/HoverService";
 import type { ViewContext } from "@framework/ModuleContext";
-import { useStatusWriter, useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import type { WorkbenchSession } from "@framework/WorkbenchSession";
 import type { WorkbenchSettings } from "@framework/WorkbenchSettings";
 import { ContentActionRequired, ContentInfo } from "@modules/_shared/components/ContentMessage";
@@ -18,6 +18,7 @@ import {
     DataProviderManagerTopic,
 } from "@modules/_shared/DataProviderFramework/framework/DataProviderManager/DataProviderManager";
 import { GroupType } from "@modules/_shared/DataProviderFramework/groups/groupTypes";
+import { reportVisualizationStatuses } from "@modules/_shared/DataProviderFramework/visualization/utils/reportVisualizationStatuses";
 import type {
     AssemblerProduct,
     VisualizationTarget,
@@ -121,8 +122,7 @@ export function DpfSubsurfaceViewerWrapper(props: DpfSubsurfaceViewerWrapperProp
         return new Map([...HOVER_TRANSFORMATIONS, ...customTransforms]);
     }, [props.customHoverDataTransformations]);
 
-    const statusWriter = useViewStatusWriter(props.viewContext);
-    const dashboardStatusWriter = useStatusWriter(props.viewContext);
+    const statusWriter = useStatusWriter(props.viewContext);
 
     const usedPolylineIds = props.visualizationAssemblerProduct.accumulatedData.polylineIds;
 
@@ -186,22 +186,7 @@ export function DpfSubsurfaceViewerWrapper(props: DpfSubsurfaceViewerWrapperProp
         }
     }
 
-    statusWriter.setLoading(isVisualizationLoading(props.visualizationAssemblerProduct));
-
-    for (const message of props.visualizationAssemblerProduct.aggregatedErrorMessages) {
-        statusWriter.addError(message);
-    }
-
-    for (const message of props.visualizationAssemblerProduct.aggregatedWarningMessages) {
-        statusWriter.addWarning(message);
-    }
-
-    for (const message of props.visualizationAssemblerProduct.aggregatedActionRequiredMessages) {
-        statusWriter.flagActionRequired(message);
-    }
-    for (const message of props.visualizationAssemblerProduct.aggregatedDashboardSettingMessages) {
-        dashboardStatusWriter.flagDashboardSettingUnavailable(message);
-    }
+    reportVisualizationStatuses(statusWriter, props.visualizationAssemblerProduct);
 
     const hasRenderableLayers = deckGlLayers.length > 0;
     const showActionRequiredFallback =

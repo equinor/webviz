@@ -1,6 +1,6 @@
 import React from "react";
 
-import { Close, Replay } from "@mui/icons-material";
+import { Close, Replay, Settings, Tune } from "@mui/icons-material";
 
 import {
     ModuleInstanceStatusManagerTopic,
@@ -11,6 +11,7 @@ import {
     makeActionRequiredText,
     makeDisplayedStatusEntries,
     makeStatusItems,
+    makeUnavailableDashboardSettingsText,
 } from "@framework/internal/statusEntryUtils";
 import { ModuleInstanceTopic, useModuleInstanceTopicValue, type ModuleInstance } from "@framework/ModuleInstance";
 import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
@@ -41,10 +42,8 @@ const DATA_STATUS_BANNER_MIN_TIMEOUT_MS = 5000;
 const REQUEST_FAILURE_BANNER_MIN_TIMEOUT_MS = 10000;
 
 export function StatusBanners(props: StatusBannersProps): React.ReactNode {
-    const { areSettingsVisible, openSettings } = useModuleSettingsNavigation(
-        props.workbench,
-        props.moduleInstance.getId(),
-    );
+    const { areSettingsVisible, areDashboardSettingsVisible, openSettings, openDashboardSettings } =
+        useModuleSettingsNavigation(props.workbench, props.moduleInstance.getId());
     const statusManager = props.moduleInstance.getStatusManager();
     const statusEntries = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.STATUSES);
     const isLoading = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.LOADING);
@@ -121,7 +120,7 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
         {
             key: "dashboardSettings",
             entries: props.isVisible ? unavailableDashboardSettings : [],
-            makeText: makeDataStatusText,
+            makeText: makeUnavailableDashboardSettingsText,
             isUrgent: false,
         },
     ]);
@@ -218,7 +217,20 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
                     >
                         {!areSettingsVisible && (
                             <Button size="small" variant="outlined" tone="danger" onClick={openSettings}>
-                                Open settings
+                                <Settings /> Settings
+                            </Button>
+                        )}
+                    </Banner>
+                )}
+                {unavailableDashboardSettings.length > 0 && (
+                    <Banner
+                        category={StatusCategory.DASHBOARD_SETTING_UNAVAILABLE}
+                        text={makeUnavailableDashboardSettingsText(unavailableDashboardSettings)}
+                        details={makeStatusDetailsText(unavailableDashboardSettings, statusManager)}
+                    >
+                        {!areDashboardSettingsVisible && (
+                            <Button size="small" variant="outlined" tone="accent" onClick={openDashboardSettings}>
+                                <Tune /> Settings
                             </Button>
                         )}
                     </Banner>
@@ -256,13 +268,6 @@ export function StatusBanners(props: StatusBannersProps): React.ReactNode {
                         text={makeNewDataStatusSummary(warningBanner.entries, statusManager)}
                         details={makeStatusDetailsText(warningBanner.entries, statusManager)}
                         transientBanner={warningBanner}
-                    />
-                )}
-                {unavailableDashboardSettings.length > 0 && (
-                    <Banner
-                        category={StatusCategory.DASHBOARD_SETTING_UNAVAILABLE}
-                        text={makeNewDataStatusSummary(unavailableDashboardSettings, statusManager)}
-                        details={makeStatusDetailsText(unavailableDashboardSettings, statusManager)}
                     />
                 )}
             </div>

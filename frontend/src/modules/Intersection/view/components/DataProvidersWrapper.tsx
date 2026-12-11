@@ -4,7 +4,7 @@ import { useAtom, useSetAtom } from "jotai";
 
 import type { HoverService } from "@framework/HoverService";
 import type { ViewContext } from "@framework/ModuleContext";
-import { useStatusWriter, useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import type { SyncSettingsService } from "@framework/SyncSettingsService";
 import type { WorkbenchSession } from "@framework/WorkbenchSession";
 import type { WorkbenchSettings } from "@framework/WorkbenchSettings";
@@ -17,6 +17,7 @@ import { GroupType } from "@modules/_shared/DataProviderFramework/groups/groupTy
 import { IntersectionView } from "@modules/_shared/DataProviderFramework/groups/implementations/IntersectionView";
 import { useVisualizationAssemblerProduct } from "@modules/_shared/DataProviderFramework/hooks/useVisualizationProduct";
 import type { IntersectionSettingValue } from "@modules/_shared/DataProviderFramework/settings/implementations/IntersectionSetting";
+import { reportVisualizationStatuses } from "@modules/_shared/DataProviderFramework/visualization/utils/reportVisualizationStatuses";
 import {
     isVisualizationLoading,
     VisualizationAssembler,
@@ -154,42 +155,23 @@ VISUALIZATION_ASSEMBLER.registerDataProviderTransformers(
 );
 
 export function DataProvidersWrapper(props: DataProvidersWrapperProps): React.ReactNode {
-    const statusWriter = useViewStatusWriter(props.viewContext);
-    const dashboardStatusWriter = useStatusWriter(props.viewContext);
+    const statusWriter = useStatusWriter(props.viewContext);
 
     const fieldIdentifier = props.dataProviderManager.getGlobalSetting("fieldId");
 
     const [persistedViewLinks, setPersistedViewLinks] = useAtom(viewLinksAtom);
     const setViewStateMap = useSetAtom(viewStateMapAtom);
 
-    // Assemble visualization of providers
+    // Assemble visualization of providers, and report their loading, errors, warnings, invalid settings and
+    // unavailable dashboard values
     const assemblerProduct = useVisualizationAssemblerProduct(props.dataProviderManager, VISUALIZATION_ASSEMBLER);
-    for (const message of assemblerProduct.aggregatedDashboardSettingMessages) {
-        dashboardStatusWriter.flagDashboardSettingUnavailable(message);
-    }
+    reportVisualizationStatuses(statusWriter, assemblerProduct);
 
     if (assemblerProduct.children.length === 0) {
         statusWriter.addWarning("Create intersection view to visualize");
     }
 
-    // Retrieve error messages from assembler
-    for (const error of assemblerProduct.aggregatedErrorMessages) {
-        statusWriter.addError(error);
-    }
-
-    // Retrieve warnings reported by the providers, e.g. warnings sent by the back-end together with the data
-    for (const warning of assemblerProduct.aggregatedWarningMessages) {
-        statusWriter.addWarning(warning);
-    }
-
-    // Retrieve action-required messages from assembler (e.g. invalid layer settings)
-    for (const message of assemblerProduct.aggregatedActionRequiredMessages) {
-        statusWriter.flagActionRequired(message);
-    }
-
-    // Set loading status
     const isLoading = isVisualizationLoading(assemblerProduct);
-    statusWriter.setLoading(isLoading);
 
     // Shared field-level query (same result for all views)
     const wellboreHeadersQuery = useDrilledWellboreHeadersQuery(fieldIdentifier ?? undefined);

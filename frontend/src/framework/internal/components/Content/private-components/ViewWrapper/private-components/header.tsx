@@ -13,6 +13,7 @@ import { ModuleInstanceStatusManagerTopic } from "@framework/internal/PrivateMod
 import {
     countStatusEntries,
     makeDisplayedStatusEntries,
+    makeUnavailableDashboardSettingsText,
     type StatusCounts,
 } from "@framework/internal/statusEntryUtils";
 import { PrivateWorkbenchSessionTopic } from "@framework/internal/WorkbenchSession/PrivateWorkbenchSession";
@@ -133,6 +134,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
     const statusCounts = countStatusEntries(displayedStatusEntries);
     const hasErrors = statusCounts.numActionRequired + statusCounts.numErrors + statusCounts.numRequestFailures > 0;
     const hasWarnings = displayedStatusEntries.some((entry) => entry.category === StatusCategory.WARNING);
+    const hasUnavailableDashboardSettings = statusCounts.numDashboardSettingsUnavailable > 0;
 
     const sharedActionProps: HeaderActionsProps = {
         workbench: props.workbench,
@@ -161,7 +163,13 @@ export const Header: React.FC<HeaderProps> = (props) => {
                 {
                     "bg-danger!": hasErrors || invalidPersistedState,
                     "bg-warning!": !hasErrors && !invalidPersistedState && hasWarnings,
-                    "bg-neutral-subtle!": !hasErrors && !invalidPersistedState && !hasWarnings && props.isMinimized,
+                    "bg-info!": !hasErrors && !invalidPersistedState && !hasWarnings && hasUnavailableDashboardSettings,
+                    "bg-neutral-subtle!":
+                        !hasErrors &&
+                        !invalidPersistedState &&
+                        !hasWarnings &&
+                        !hasUnavailableDashboardSettings &&
+                        props.isMinimized,
                 },
             )}
             onDoubleClick={handleDoubleClick}
@@ -342,9 +350,6 @@ function makeStatusIcon(statusCounts: StatusCounts): React.ReactNode {
     if (statusCounts.numWarnings > 0) {
         categories.push(StatusCategory.WARNING);
     }
-    if (statusCounts.numDashboardSettingsUnavailable > 0) {
-        categories.push(StatusCategory.DASHBOARD_SETTING_UNAVAILABLE);
-    }
 
     return (
         <span className="relative flex items-center justify-center">
@@ -362,7 +367,7 @@ function makeStatusIcon(statusCounts: StatusCounts): React.ReactNode {
 }
 
 function makeStatusText(statusCounts: StatusCounts): string {
-    const { numRequestFailures, numErrors, numWarnings, numDashboardSettingsUnavailable } = statusCounts;
+    const { numRequestFailures, numErrors, numWarnings } = statusCounts;
     const parts: string[] = [];
 
     if (numRequestFailures > 0) {
@@ -373,11 +378,6 @@ function makeStatusText(statusCounts: StatusCounts): string {
     }
     if (numWarnings > 0) {
         parts.push(`${numWarnings} warning${numWarnings > 1 ? "s" : ""}`);
-    }
-    if (numDashboardSettingsUnavailable > 0) {
-        parts.push(
-            `${numDashboardSettingsUnavailable} unavailable dashboard setting${numDashboardSettingsUnavailable > 1 ? "s" : ""}`,
-        );
     }
 
     return parts.join(", ");
@@ -688,11 +688,8 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
 
     const displayedEntries = makeDisplayedStatusEntries(statusEntries, isLoading);
     const statusCounts = countStatusEntries(displayedEntries);
-    const numStatuses =
-        statusCounts.numRequestFailures +
-        statusCounts.numErrors +
-        statusCounts.numWarnings +
-        statusCounts.numDashboardSettingsUnavailable;
+    // Statuses about the settings are shown by the header colour and the banners, not in the status overview
+    const numStatuses = statusCounts.numRequestFailures + statusCounts.numErrors + statusCounts.numWarnings;
 
     const stateIndicators: React.ReactNode[] = [];
 
@@ -702,6 +699,19 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
             <Tooltip key="header-invalid-settings" content={label}>
                 <span role="img" aria-label={label} className="px-3xs inline-flex items-center">
                     <StatusCategoryIcon category={StatusCategory.ACTION_REQUIRED} size="md" />
+                </span>
+            </Tooltip>,
+        );
+    }
+
+    if (props.isMinimized && statusCounts.numDashboardSettingsUnavailable > 0) {
+        const label = makeUnavailableDashboardSettingsText(
+            displayedEntries.filter((entry) => entry.category === StatusCategory.DASHBOARD_SETTING_UNAVAILABLE),
+        );
+        stateIndicators.push(
+            <Tooltip key="header-unavailable-dashboard-settings" content={label}>
+                <span role="img" aria-label={label} className="px-3xs inline-flex items-center">
+                    <StatusCategoryIcon category={StatusCategory.DASHBOARD_SETTING_UNAVAILABLE} size="md" />
                 </span>
             </Tooltip>,
         );
@@ -735,7 +745,11 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
                     <Popover.Title fontSize="sm">Module status</Popover.Title>
                     <StatusOverview
                         statusManager={statusManager}
-                        entries={displayedEntries.filter((entry) => entry.category !== StatusCategory.ACTION_REQUIRED)}
+                        entries={displayedEntries.filter(
+                            (entry) =>
+                                entry.category !== StatusCategory.ACTION_REQUIRED &&
+                                entry.category !== StatusCategory.DASHBOARD_SETTING_UNAVAILABLE,
+                        )}
                     />
                 </Popover.Popup>
             </Popover.Root>,

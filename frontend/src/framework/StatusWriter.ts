@@ -36,7 +36,11 @@ export interface StatusWriter {
     addError(message: string, options?: AddStatusOptions): void;
     addWarning(message: string, options?: AddStatusOptions): void;
     flagActionRequired(message: string, options?: AddStatusOptions): void;
-    flagDashboardSettingUnavailable(message: string, options?: AddStatusOptions): void;
+    /**
+     * The value of the dashboard setting with the given label isn't available here. The label is listed in the banner
+     * and kept in the status details; the message describes where, e.g. which provider.
+     */
+    flagDashboardSettingUnavailable(dashboardSettingLabel: string, message: string, options?: AddStatusOptions): void;
     /** Without `retry`, the error has no retry action */
     addRetryableError(message: string, retry?: () => void, options?: AddStatusOptions): void;
     /** Replaces all statuses of this writer */

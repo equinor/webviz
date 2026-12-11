@@ -364,6 +364,9 @@ export class SettingManager<
     }
 
     getDashboardSettingLabel(): string | null {
+        if (this._externalController) {
+            return this._externalController.getSetting().getDashboardSettingLabel();
+        }
         return this._dashboardSettingConnection?.instance.getDefinition().label ?? null;
     }
 

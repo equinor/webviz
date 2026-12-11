@@ -97,6 +97,9 @@ export type VisualizationGroupMetadata<TGroupType extends GroupType> = {
     name: string;
 };
 
+/** A dashboard value that isn't available for a data provider, with the label of the dashboard setting */
+export type DashboardSettingMessage = { dashboardSettingLabel: string; message: string };
+
 export type VisualizationGroup<
     TTarget extends VisualizationTarget,
     TCustomGroupProps extends CustomGroupPropsMap = Record<GroupType, never>,
@@ -108,7 +111,7 @@ export type VisualizationGroup<
     aggregatedErrorMessages: (StatusMessage | string)[];
     aggregatedWarningMessages: (StatusMessage | string)[];
     aggregatedActionRequiredMessages: (StatusMessage | string)[];
-    aggregatedDashboardSettingMessages: string[];
+    aggregatedDashboardSettingMessages: DashboardSettingMessage[];
     allItemIds: Set<string>;
     combinedBoundingBox: bbox.BBox | null;
     numLoadingDataProviders: number;
@@ -296,7 +299,7 @@ export class VisualizationAssembler<
         const aggregatedErrorMessages: (StatusMessage | string)[] = [];
         const aggregatedWarningMessages: (StatusMessage | string)[] = [];
         const aggregatedActionRequiredMessages: (StatusMessage | string)[] = [];
-        const aggregatedDashboardSettingMessages: string[] = [];
+        const aggregatedDashboardSettingMessages: DashboardSettingMessage[] = [];
         const allItemIds = new Set<string>();
         let hoverVisualizationFunctions: HoverVisualizationFunctions<TTarget> = {};
         let numLoadingDataProviders = 0;
@@ -367,16 +370,17 @@ export class VisualizationAssembler<
                     excludeDashboardControlled: true,
                     excludeBlocked: true,
                 });
-                const unavailableDashboardSettings = settings.getUnavailableDashboardSettings();
+                const unavailableDashboardSettings = settings.getUnavailableDashboardSettingDetails();
                 const name = child.getItemDelegate().getName();
                 if (invalidSettings.length > 0 || allInvalidSettings.length === 0) {
                     const details = invalidSettings.length > 0 ? `: invalid ${invalidSettings.join(", ")}` : "";
                     aggregatedActionRequiredMessages.push(`${name}${details}`);
                 }
-                if (unavailableDashboardSettings.length > 0) {
-                    aggregatedDashboardSettingMessages.push(
-                        `${name}: dashboard setting unavailable: ${unavailableDashboardSettings.join(", ")}`,
-                    );
+                for (const { settingLabel, dashboardSettingLabel } of unavailableDashboardSettings) {
+                    aggregatedDashboardSettingMessages.push({
+                        dashboardSettingLabel,
+                        message: `${name}: dashboard setting unavailable: ${settingLabel}`,
+                    });
                 }
                 continue;
             }

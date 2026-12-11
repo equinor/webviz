@@ -45,7 +45,7 @@ export function ProviderDashboardStatusHarness(): React.ReactNode {
             <button onClick={() => state.realization.setValue(3)}>Unavailable</button>
             <button onClick={() => state.realization.setValue(1)}>Available</button>
             <output data-testid="provider-status">{status}</output>
-            <output data-testid="dashboard-messages">{messages.join(", ")}</output>
+            <output data-testid="dashboard-messages">{messages.map((entry) => entry.message).join(", ")}</output>
             <DataProviderComponent dataProvider={state.provider} />
         </div>
     );

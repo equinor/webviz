@@ -26,9 +26,6 @@ export function StatusOverview(props: StatusOverviewProps): React.ReactNode {
     const requestFailures = props.entries.filter((entry) => entry.category === StatusCategory.RETRYABLE_ERROR);
     const dataErrors = props.entries.filter((entry) => entry.category === StatusCategory.DATA_ERROR);
     const warnings = props.entries.filter((entry) => entry.category === StatusCategory.WARNING);
-    const unavailableDashboardSettings = props.entries.filter(
-        (entry) => entry.category === StatusCategory.DASHBOARD_SETTING_UNAVAILABLE,
-    );
 
     function handleRetry(id: string) {
         statusManager.retry(id);
@@ -72,19 +69,6 @@ export function StatusOverview(props: StatusOverviewProps): React.ReactNode {
                     <StatusSection
                         title="Warnings"
                         entries={warnings}
-                        onRetry={handleRetry}
-                        summarizeStack={summarizeStack}
-                    />
-                </>
-            )}
-            {unavailableDashboardSettings.length > 0 && (
-                <>
-                    {(requestFailures.length > 0 || dataErrors.length > 0 || warnings.length > 0) && (
-                        <div role="separator" className="menu__separator" />
-                    )}
-                    <StatusSection
-                        title="Unavailable dashboard settings"
-                        entries={unavailableDashboardSettings}
                         onRetry={handleRetry}
                         summarizeStack={summarizeStack}
                     />

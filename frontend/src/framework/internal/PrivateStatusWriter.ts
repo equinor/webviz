@@ -4,6 +4,7 @@ import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import type { AddStatusOptions, StatusToWrite, StatusWriter } from "@framework/StatusWriter";
 
 import { makeStatusIdentity } from "./PrivateModuleInstanceStatusManager";
+import { DASHBOARD_SETTING_DETAIL_KEY } from "./statusEntryUtils";
 
 /**
  * Collects the statuses of one contributor and publishes them as its group in the status manager.
@@ -59,8 +60,13 @@ export class PrivateStatusWriter implements StatusWriter {
         this.add({ category: StatusCategory.ACTION_REQUIRED, message, ...options });
     }
 
-    flagDashboardSettingUnavailable(message: string, options?: AddStatusOptions): void {
-        this.add({ category: StatusCategory.DASHBOARD_SETTING_UNAVAILABLE, message, ...options });
+    flagDashboardSettingUnavailable(dashboardSettingLabel: string, message: string, options?: AddStatusOptions): void {
+        this.add({
+            category: StatusCategory.DASHBOARD_SETTING_UNAVAILABLE,
+            message,
+            ...options,
+            additionalInfo: { ...options?.additionalInfo, [DASHBOARD_SETTING_DETAIL_KEY]: dashboardSettingLabel },
+        });
     }
 
     addRetryableError(message: string, retry?: () => void, options?: AddStatusOptions): void {

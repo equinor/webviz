@@ -13,7 +13,7 @@ function makeStatusWriter(): { statusWriter: StatusWriter; keys: (string | undef
         addError: (_message, options) => recordKey(options),
         addWarning: (_message, options) => recordKey(options),
         flagActionRequired: (_message, options) => recordKey(options),
-        flagDashboardSettingUnavailable: (_message, options) => recordKey(options),
+        flagDashboardSettingUnavailable: (_label, _message, options) => recordKey(options),
         addRetryableError: (_message, _retry, options) => recordKey(options),
         set: () => {},
         clear: () => {},

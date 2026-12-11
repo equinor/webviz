@@ -128,12 +128,13 @@ describe("dashboard-setting status", () => {
         const { logger, entries } = makeLogger();
         const writer = new PrivateStatusWriter(manager, ["settings"], true, logger);
 
-        writer.flagDashboardSettingUnavailable("Unavailable", { log: true });
+        writer.flagDashboardSettingUnavailable("Realization", "Unavailable", { log: true });
         writer.publish();
 
         expect(published[0][0]).toMatchObject({
             category: StatusCategory.DASHBOARD_SETTING_UNAVAILABLE,
             message: "Unavailable",
+            additionalInfo: { dashboardSetting: "Realization" },
         });
         expect(entries).toEqual([]);
     });

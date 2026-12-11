@@ -273,7 +273,12 @@ export class SettingsContextDelegate<
     }
 
     getUnavailableDashboardSettings(): string[] {
-        const unavailableSettings: string[] = [];
+        return this.getUnavailableDashboardSettingDetails().map((details) => details.settingLabel);
+    }
+
+    // The settings following a dashboard value that isn't available for them, with the dashboard setting they follow
+    getUnavailableDashboardSettingDetails(): { settingLabel: string; dashboardSettingLabel: string }[] {
+        const unavailableSettings: { settingLabel: string; dashboardSettingLabel: string }[] = [];
         for (const key in this._settings) {
             const setting = this._settings[key];
             if (
@@ -283,7 +288,10 @@ export class SettingsContextDelegate<
                 !setting.isLoading() &&
                 !setting.isBlocked()
             ) {
-                unavailableSettings.push(setting.getLabel());
+                unavailableSettings.push({
+                    settingLabel: setting.getLabel(),
+                    dashboardSettingLabel: setting.getDashboardSettingLabel() ?? setting.getLabel(),
+                });
             }
         }
         return unavailableSettings;

@@ -167,7 +167,9 @@ describe("Visualization assembly", () => {
         const provider = findProvider(manager, "Surface");
         const settings = provider.getSettingsContextDelegate();
         vi.spyOn(provider, "getStatus").mockReturnValue(DataProviderStatus.INVALID_SETTINGS);
-        vi.spyOn(settings, "getUnavailableDashboardSettings").mockReturnValue(["Realization"]);
+        vi.spyOn(settings, "getUnavailableDashboardSettingDetails").mockReturnValue([
+            { settingLabel: "Realization", dashboardSettingLabel: "Realization" },
+        ]);
         const invalidSettings = vi
             .spyOn(settings, "getInvalidSettings")
             .mockImplementation((options) =>
@@ -177,14 +179,14 @@ describe("Visualization assembly", () => {
         const mixed = assemble(makeAssembler(), manager);
         expect(mixed.aggregatedActionRequiredMessages).toEqual(["Surface: invalid Surface Name"]);
         expect(mixed.aggregatedDashboardSettingMessages).toEqual([
-            "Surface: dashboard setting unavailable: Realization",
+            { dashboardSettingLabel: "Realization", message: "Surface: dashboard setting unavailable: Realization" },
         ]);
 
         invalidSettings.mockImplementation((options) => (options?.excludeDashboardControlled ? [] : ["Realization"]));
         const dashboardOnly = assemble(makeAssembler(), manager);
         expect(dashboardOnly.aggregatedActionRequiredMessages).toEqual([]);
         expect(dashboardOnly.aggregatedDashboardSettingMessages).toEqual([
-            "Surface: dashboard setting unavailable: Realization",
+            { dashboardSettingLabel: "Realization", message: "Surface: dashboard setting unavailable: Realization" },
         ]);
     });
 
