@@ -5,6 +5,12 @@
 
 # Changelog
 
+## December 2026
+
+### Changed
+
+- **Design matrix parameters**: Numeric design matrix parameters are now treated as continuous instead of discrete, and are shown on a logarithmic axis when their values resemble a log distribution.
+
 ## November 2026
 
 ### Added
