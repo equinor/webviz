@@ -3,7 +3,7 @@ import type React from "react";
 import type { Layout, PlotDatum, PlotHoverEvent, PlotMouseEvent } from "plotly.js";
 
 import type { HoverService } from "@framework/HoverService";
-import { Plot } from "@modules/_shared/components/Plot";
+import { TimeSeriesPlotWithMarker } from "@modules/_shared/components/TimeSeriesPlotWithMarker";
 import { getHoverTimestampUtcMs, getNumericPlotlyPointX } from "@modules/_shared/utils/plotlyPoint";
 
 import type { TimeSeriesPlotlyTrace } from "../utils/createTracesUtils";
@@ -102,14 +102,12 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = (props) => {
     };
 
     return (
-        <Plot
+        <TimeSeriesPlotWithMarker
             data={props.traceDataArr}
             layout={layout}
-            timeMarkers={{
-                activeTimestampUtcMs: props.activeTimestampUtcMs,
-                hoverService: props.hoverService,
-                moduleInstanceId: props.moduleInstanceId,
-            }}
+            activeTimestampUtcMs={props.activeTimestampUtcMs}
+            hoverService={props.hoverService}
+            moduleInstanceId={props.moduleInstanceId}
             onClick={handleClick}
             onHover={handleHover}
             onUnhover={handleUnHover}

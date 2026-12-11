@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clampBadgeCenterPx } from "@modules/_shared/components/Plot/timeMarkersOverlay";
+import { clampBadgeCenterPx } from "@modules/_shared/components/TimeSeriesPlotWithMarker/_components/timeMarkersOverlay";
 
 describe("clampBadgeCenterPx", () => {
     it("keeps the center when the badge fits inside the area", () => {

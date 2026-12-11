@@ -6,21 +6,25 @@ import type { HoverService } from "@framework/HoverService";
 import { HoverTopic, useHoverValue } from "@framework/HoverService";
 import { timestampUtcMsToCompactIsoString } from "@framework/utils/timestampUtils";
 
-export type TimeMarkersConfig = {
+export type TimeMarkersOverlayProps = {
     activeTimestampUtcMs?: number | null;
     hoverService: HoverService;
     moduleInstanceId: string;
 };
 
-type TimeMarkersOverlayProps = TimeMarkersConfig & {
-    graphDiv: PlotlyHTMLElement | null;
+/**
+ * Imperative handle for feeding Plotly lifecycle events to the overlay, so that only the overlay
+ * re-renders when the plot geometry changes
+ */
+export type TimeMarkersOverlayHandle = {
+    setGraphDiv(graphDiv: PlotlyHTMLElement | null): void;
+    notifyGeometryChanged(): void;
 };
 
 // Private Plotly API: the fields below are not part of the public typings
 type PlotlyAxis = { _offset: number; _length: number; d2p: (value: number) => number };
 type PlotlyDivWithInternals = PlotlyHTMLElement & {
     _fullLayout?: { _plots?: Record<string, { xaxis: PlotlyAxis; yaxis: PlotlyAxis }> };
-    removeListener: (event: string, handler: () => void) => void;
 };
 
 type SubplotArea = {
@@ -140,89 +144,87 @@ function makeMarkerSpecs(
  * Markers in the Plotly layout (shapes/annotations) make Plotly recalculate all traces on every change,
  * which is very expensive for plots with many traces. This overlay is positioned from the axis scale
  * instead, and only re-renders itself when the hover value or the plot geometry changes.
+ *
+ * The graph div and geometry changes are fed in through the imperative handle, from react-plotly's
+ * event props. The overlay never subscribes to the graph div itself, as react-plotly owns its event
+ * emitter and `Plotly.purge` removes it on unmount.
  */
-export function TimeMarkersOverlay(props: TimeMarkersOverlayProps): React.ReactNode {
-    const { graphDiv, activeTimestampUtcMs, hoverService, moduleInstanceId } = props;
+export const TimeMarkersOverlay = React.forwardRef<TimeMarkersOverlayHandle, TimeMarkersOverlayProps>(
+    function TimeMarkersOverlay(props, ref): React.ReactNode {
+        const { activeTimestampUtcMs, hoverService, moduleInstanceId } = props;
 
-    const hoveredTimestampUtcMs = useHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
-    const isHoverExternal = hoverService.getLastHoveredModule() !== moduleInstanceId;
+        const hoveredTimestampUtcMs = useHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
+        const isHoverExternal = hoverService.getLastHoveredModule() !== moduleInstanceId;
 
-    // Only used to re-render, the geometry itself is read from the graph div during render
-    const [, rerenderOnGeometryChange] = React.useReducer((version: number) => version + 1, 0);
+        const [graphDiv, setGraphDiv] = React.useState<PlotlyHTMLElement | null>(null);
 
-    React.useEffect(
-        function subscribeToPlotGeometryChanges() {
-            if (!graphDiv) {
-                return;
-            }
+        // Only used to re-render, the geometry itself is read from the graph div during render
+        const [, rerenderOnGeometryChange] = React.useReducer((version: number) => version + 1, 0);
 
-            const div = graphDiv as PlotlyDivWithInternals;
-            div.on("plotly_afterplot", rerenderOnGeometryChange);
-            div.on("plotly_relayouting", rerenderOnGeometryChange);
+        React.useImperativeHandle(
+            ref,
+            function makeTimeMarkersOverlayHandle() {
+                return { setGraphDiv, notifyGeometryChanged: rerenderOnGeometryChange };
+            },
+            [],
+        );
 
-            return function unsubscribeFromPlotGeometryChanges() {
-                div.removeListener("plotly_afterplot", rerenderOnGeometryChange);
-                div.removeListener("plotly_relayouting", rerenderOnGeometryChange);
-            };
-        },
-        [graphDiv],
-    );
+        if (!graphDiv) {
+            return null;
+        }
 
-    if (!graphDiv) {
-        return null;
-    }
-
-    const markers = makeMarkerSpecs(activeTimestampUtcMs, hoveredTimestampUtcMs, isHoverExternal);
-    const visibleMarkers: { area: SubplotArea; marker: MarkerSpec; px: number }[] = [];
-    for (const area of getSubplotAreas(graphDiv)) {
-        for (const marker of markers) {
-            const px = area.timestampToPx(marker.timestampUtcMs);
-            if (Number.isFinite(px) && px >= area.left && px <= area.right) {
-                visibleMarkers.push({ area, marker, px });
+        const markers = makeMarkerSpecs(activeTimestampUtcMs, hoveredTimestampUtcMs, isHoverExternal);
+        const visibleMarkers: { area: SubplotArea; marker: MarkerSpec; px: number }[] = [];
+        for (const area of getSubplotAreas(graphDiv)) {
+            for (const marker of markers) {
+                const px = area.timestampToPx(marker.timestampUtcMs);
+                if (Number.isFinite(px) && px >= area.left && px <= area.right) {
+                    visibleMarkers.push({ area, marker, px });
+                }
             }
         }
-    }
 
-    // Lines are rendered before badges, so the badges are drawn on top of the lines
-    return (
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-            {visibleMarkers.map(({ area, marker, px }) => (
-                <div
-                    key={`line-${area.key}-${marker.key}`}
-                    className="absolute"
-                    style={{
-                        left: px - marker.lineWidthPx / 2,
-                        top: area.top,
-                        height: area.bottom - area.top,
-                        borderLeft: `${marker.lineWidthPx}px dotted ${marker.lineColor}`,
-                    }}
-                />
-            ))}
-            {visibleMarkers.map(({ area, marker, px }) => {
-                const text = timestampUtcMsToCompactIsoString(marker.timestampUtcMs);
-                const halfWidthPx = (text.length * APPROX_CHAR_WIDTH_PX) / 2 + BADGE_HORIZONTAL_PADDING_PX;
-                const centerPx = clampBadgeCenterPx(px, halfWidthPx, area.left, area.right);
-                const centerYPx = area.bottom + BADGE_CENTER_OFFSET_BELOW_PX;
-
-                return (
+        // Lines are rendered before badges, so the badges are drawn on top of the lines
+        return (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                {visibleMarkers.map(({ area, marker, px }) => (
                     <div
-                        key={`badge-${area.key}-${marker.key}`}
-                        className="absolute flex items-center justify-center whitespace-nowrap text-xs"
+                        key={`line-${area.key}-${marker.key}`}
+                        className="absolute"
                         style={{
-                            left: centerPx - halfWidthPx,
-                            top: centerYPx - BADGE_HEIGHT_PX / 2,
-                            width: halfWidthPx * 2,
-                            height: BADGE_HEIGHT_PX,
-                            borderRadius: BADGE_CORNER_RADIUS_PX,
-                            border: `1px solid ${marker.badgeBorderColor}`,
-                            backgroundColor: marker.badgeBgColor,
-                            color: marker.badgeTextColor,
+                            left: px - marker.lineWidthPx / 2,
+                            top: area.top,
+                            height: area.bottom - area.top,
+                            borderLeft: `${marker.lineWidthPx}px dotted ${marker.lineColor}`,
                         }}
-                    >
-                        {text}
-                    </div>
-                );
-            })}
-        </div>
-    );
-}
+                    />
+                ))}
+                {visibleMarkers.map(({ area, marker, px }) => {
+                    const text = timestampUtcMsToCompactIsoString(marker.timestampUtcMs);
+                    const halfWidthPx = (text.length * APPROX_CHAR_WIDTH_PX) / 2 + BADGE_HORIZONTAL_PADDING_PX;
+                    const centerPx = clampBadgeCenterPx(px, halfWidthPx, area.left, area.right);
+                    const centerYPx = area.bottom + BADGE_CENTER_OFFSET_BELOW_PX;
+
+                    return (
+                        <div
+                            key={`badge-${area.key}-${marker.key}`}
+                            className="absolute flex items-center justify-center whitespace-nowrap text-xs"
+                            style={{
+                                left: centerPx - halfWidthPx,
+                                top: centerYPx - BADGE_HEIGHT_PX / 2,
+                                width: halfWidthPx * 2,
+                                height: BADGE_HEIGHT_PX,
+                                borderRadius: BADGE_CORNER_RADIUS_PX,
+                                border: `1px solid ${marker.badgeBorderColor}`,
+                                backgroundColor: marker.badgeBgColor,
+                                color: marker.badgeTextColor,
+                            }}
+                        >
+                            {text}
+                        </div>
+                    );
+                })}
+            </div>
+        );
+    },
+);
