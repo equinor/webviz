@@ -16,6 +16,12 @@
 - **Design matrix parameters**: Numeric design matrix parameters are now treated as continuous instead of discrete, and are shown on a logarithmic axis when their values resemble a log distribution.
 - **Parameter/Response - Scatter plot**: Logarithmic parameters are now plotted on a logarithmic x-axis.
 - **Settings**: Out-of-range slider settings are now kept as-is and highlighted, instead of being automatically forced within range.
+- **Simulation time series modules**: The hover marker now also follows the mouse over empty parts of the plot, not only when the mouse is over a curve.
+
+### Fixed
+
+- **Simulation time series modules**: Hovering over plots with many curves no longer makes the app slow or unresponsive.
+- **Simulation time series modules**: A hover marker coming from another module no longer flickers while the mouse moves.
 
 ## November 2026
 
