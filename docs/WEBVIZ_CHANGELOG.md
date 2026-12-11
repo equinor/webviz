@@ -5,6 +5,17 @@
 
 # Changelog
 
+## December 2026
+
+### Changed
+
+- **Simulation time series modules**: The hover marker now also follows the mouse over empty parts of the plot, not only when the mouse is over a curve.
+
+### Fixed
+
+- **Simulation time series modules**: Hovering over plots with many curves no longer makes the app slow or unresponsive.
+- **Simulation time series modules**: A hover marker coming from another module no longer flickers while the mouse moves.
+
 ## November 2026
 
 ### Added
