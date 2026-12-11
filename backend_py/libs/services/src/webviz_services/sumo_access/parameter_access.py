@@ -1,5 +1,6 @@
 import logging
 from dataclasses import dataclass
+import numpy as np
 import polars as pl
 import pyarrow as pa
 from fmu.datamodels.standard_results.enums import StandardResultName
@@ -373,15 +374,28 @@ def create_ensemble_parameter_from_standard_result(
     field = parameter_table.schema.field(parameter_name)
     parameter_meta = get_parameter_metadata_from_field(field)
     column = parameter_table[parameter_name]
+    values = column.to_numpy()
+
+    if parameter_meta.distribution == ErtDistribution.raw:
+        # ERT registers both plain DESIGN_MATRIX parameters and parameters sampled by FMU_DESIGN
+        # (https://github.com/equinor/ert/issues/13957) as "raw", even when the design input sheet specified a
+        # distribution. Until that metadata is preserved (https://github.com/equinor/ert/issues/15219), discreteness
+        # is derived from the column type and log-scaling is inferred from the values.
+        is_discrete = _is_discrete_raw_column(field.type)
+        is_logarithmic = not is_discrete and _values_resemble_log_distribution(values)
+    else:
+        is_discrete = _is_discrete_distribution(parameter_meta.distribution)
+        is_logarithmic = _is_logarithmic_distribution(parameter_meta.distribution)
+
     return EnsembleParameter(
         name=parameter_name,
         group_name=parameter_meta.group_name,
-        is_logarithmic=_is_logarithmic_distribution(parameter_meta.distribution),
-        is_discrete=_is_discrete_distribution(parameter_meta.distribution),
+        is_logarithmic=is_logarithmic,
+        is_discrete=is_discrete,
         is_numerical=_is_numerical_column(field.type),
         is_constant=len(set(column)) == 1,
         descriptive_name=parameter_name,
-        values=column.to_numpy().tolist(),
+        values=values.tolist(),
         realizations=parameter_table["REAL"].to_numpy().tolist(),
     )
 
@@ -435,7 +449,8 @@ def _is_discrete_distribution(distribution: ErtDistribution) -> bool:
     """Check if a distribution is discrete.
 
     Discrete parameters are identified from non-continuous ERT distributions.
-    The current rule tags DERRF, DUNIF, and RAW distributions as discrete.
+    The current rule tags DERRF and DUNIF distributions as discrete. RAW (design matrix) parameters
+    are not handled here, see _is_discrete_raw_column().
 
     Args:
         distribution: ErtDistribution enum value
@@ -444,9 +459,60 @@ def _is_discrete_distribution(distribution: ErtDistribution) -> bool:
         True if the distribution is tagged as discrete
 
     """
-    if distribution in [ErtDistribution.derrf, ErtDistribution.dunif, ErtDistribution.raw]:
+    if distribution in [ErtDistribution.derrf, ErtDistribution.dunif]:
         return True
     return False
+
+
+def _is_discrete_raw_column(column_type: pa.DataType) -> bool:
+    """Check if a RAW (design matrix) parameter column should be treated as discrete.
+
+    Design matrix parameters carry no distribution information, so discreteness is derived from the column type:
+    only numerical (integer or float) columns are continuous, everything else (e.g. strings, booleans, ...) is discrete.
+
+    Args:
+        column_type: PyArrow data type of the column
+
+    Returns:
+        True if the column should be treated as discrete
+    """
+    return not _is_numerical_column(column_type)
+
+
+def _values_resemble_log_distribution(values: np.ndarray) -> bool:
+    """Heuristically check if values look like they are drawn from a logarithmic distribution.
+
+    Values must all be positive and span at least one decade. The median is then compared to the midpoint of the
+    value range, both in linear and in log10 space, normalized by the respective range. Samples from log-uniform or
+    log-normal distributions have their median close to the log-space midpoint but far below the linear midpoint,
+    whereas uniform/normal samples behave the opposite way.
+
+    Args:
+        values: Column values
+
+    Returns:
+        True if the values are closer to a logarithmic than to a linear distribution
+    """
+    # Below one decade of spread, log vs. linear scaling makes little visual difference
+    min_ratio_for_logarithmic = 10.0
+
+    finite_values = values[np.isfinite(values)]
+    if finite_values.size < 3 or np.any(finite_values <= 0):
+        return False
+
+    min_value = float(finite_values.min())
+    max_value = float(finite_values.max())
+    if max_value < min_value * min_ratio_for_logarithmic:
+        return False
+
+    linear_offset = abs(float(np.median(finite_values)) - (min_value + max_value) / 2) / (max_value - min_value)
+
+    log_values = np.log10(finite_values)
+    log_min = float(log_values.min())
+    log_max = float(log_values.max())
+    log_offset = abs(float(np.median(log_values)) - (log_min + log_max) / 2) / (log_max - log_min)
+
+    return log_offset < linear_offset
 
 
 def _is_numerical_column(column_type: pa.DataType) -> bool:
