@@ -222,6 +222,8 @@ export function makeStatisticalTableColumnDataFromApiData(
             const untouchedResultStatistics = Array.from(resultStatisticalColumns.keys()).filter(
                 (elm) => !resultStatisticsInTableData.includes(elm),
             );
+            const nullArray = Array(numRows).fill(null);
+
             for (const resultColumn of perFluidTableData.resultColumnStatistics) {
                 const statisticalColumns = resultStatisticalColumns.get(resultColumn.columnName);
 
@@ -229,16 +231,14 @@ export function makeStatisticalTableColumnDataFromApiData(
                     throw new Error(`Expected statistical columns for ${resultColumn.columnName} not found`);
                 }
 
-                statisticalColumns.mean?.addRowValues(resultColumn.statisticValues["mean"]!);
-                statisticalColumns.stddev?.addRowValues(resultColumn.statisticValues["stddev"]!);
-                statisticalColumns.p90?.addRowValues(resultColumn.statisticValues["p90"]!);
-                statisticalColumns.p10?.addRowValues(resultColumn.statisticValues["p10"]!);
-                statisticalColumns.min?.addRowValues(resultColumn.statisticValues["min"]!);
-                statisticalColumns.max?.addRowValues(resultColumn.statisticValues["max"]!);
+                for (const keyStr of Object.keys(statisticalColumns)) {
+                    const key = keyStr as InplaceVolumesStatistic_api;
+                    const values = resultColumn.statisticValues[key];
+                    statisticalColumns[key]?.addRowValues(values ?? nullArray);
+                }
             }
 
             // Fill in untouched results with null for statistics
-            const nullArray = Array(numRows).fill(null);
             for (const untouchedResult of untouchedResultStatistics) {
                 const statisticalColumns = resultStatisticalColumns.get(untouchedResult);
 

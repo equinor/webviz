@@ -307,7 +307,7 @@ test.describe("InplaceVolumesTable responses as rows", () => {
         await cmp.getByRole("button", { name: "Download CSV" }).click();
         const content = await readDownloadAsString(await downloadPromise);
 
-        expect(content.split("\n")[0]).toBe("ENSEMBLE,TABLE_NAME,FLUID,ZONE,RESPONSE,Mean,Stddev,P10,P90,Min,Max");
+        expect(content.split("\n")[0]).toBe("ENSEMBLE,TABLE_NAME,FLUID,ZONE,RESPONSE,Mean,P90,P50,P10,Min,Max,Stddev");
     });
 });
 

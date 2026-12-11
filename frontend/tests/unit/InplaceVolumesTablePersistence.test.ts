@@ -121,4 +121,31 @@ describe("InplaceVolumesTable settings persistence", () => {
             { sensitivityName: "faults", caseName: "high" },
         ]);
     });
+
+    test("schema accepts old settings without P50 and new settings including P50", () => {
+        expect(
+            validate({
+                ...OLD_SETTINGS,
+                selectedStatisticOptions: [
+                    InplaceVolumesStatistic_api.MEAN,
+                    InplaceVolumesStatistic_api.STDDEV,
+                    InplaceVolumesStatistic_api.MAX,
+                    InplaceVolumesStatistic_api.MIN,
+                    InplaceVolumesStatistic_api.P10,
+                    InplaceVolumesStatistic_api.P90,
+                ],
+            }),
+        ).toBe(true);
+        expect(
+            validate({
+                ...OLD_SETTINGS,
+                selectedStatisticOptions: [
+                    InplaceVolumesStatistic_api.MEAN,
+                    InplaceVolumesStatistic_api.P90,
+                    InplaceVolumesStatistic_api.P50,
+                    InplaceVolumesStatistic_api.P10,
+                ],
+            }),
+        ).toBe(true);
+    });
 });

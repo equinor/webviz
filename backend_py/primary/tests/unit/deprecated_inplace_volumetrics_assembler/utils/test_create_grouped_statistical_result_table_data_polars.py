@@ -44,16 +44,27 @@ def test_create_grouped_statistical_result_table_data_polars() -> None:
     min_values = [10.0, 20.0] if is_a_zone_first else [20.0, 10.0]
     max_values = [30.0, 40.0] if is_a_zone_first else [40.0, 30.0]
     p10_values = [28.0, 38.0] if is_a_zone_first else [38.0, 28.0]
+    p50_values = [20.0, 30.0] if is_a_zone_first else [30.0, 20.0]
     p90_values = [12.0, 22.0] if is_a_zone_first else [22.0, 12.0]
 
     assert len(results_statistical_data_list) == 1
     result_statistical_data = results_statistical_data_list[0]
     assert result_statistical_data.column_name == "result1"
+    assert list(result_statistical_data.statistic_values.keys()) == [
+        Statistic.MEAN,
+        Statistic.P90,
+        Statistic.P50,
+        Statistic.P10,
+        Statistic.MIN,
+        Statistic.MAX,
+        Statistic.STD_DEV,
+    ]
     assert result_statistical_data.statistic_values[Statistic.MEAN] == mean_values
     assert result_statistical_data.statistic_values[Statistic.STD_DEV] == std_dev_values
     assert result_statistical_data.statistic_values[Statistic.MIN] == min_values
     assert result_statistical_data.statistic_values[Statistic.MAX] == max_values
     assert result_statistical_data.statistic_values[Statistic.P10] == p10_values
+    assert result_statistical_data.statistic_values[Statistic.P50] == p50_values
     assert result_statistical_data.statistic_values[Statistic.P90] == p90_values
 
 
@@ -84,6 +95,7 @@ def test_create_grouped_statistical_result_table_data_polars_no_grouping() -> No
     assert result_statistical_data.statistic_values[Statistic.MIN] == [10.0]
     assert result_statistical_data.statistic_values[Statistic.MAX] == [40.0]
     assert result_statistical_data.statistic_values[Statistic.P10] == [37.0]
+    assert result_statistical_data.statistic_values[Statistic.P50] == [25.0]
     assert result_statistical_data.statistic_values[Statistic.P90] == [13.0]
 
 

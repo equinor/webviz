@@ -272,11 +272,12 @@ describe("computeColumnLayout", () => {
 describe("sortStatisticsForDisplay", () => {
     const CANONICAL = [
         InplaceVolumesStatistic_api.MEAN,
-        InplaceVolumesStatistic_api.STDDEV,
-        InplaceVolumesStatistic_api.P10,
         InplaceVolumesStatistic_api.P90,
+        InplaceVolumesStatistic_api.P50,
+        InplaceVolumesStatistic_api.P10,
         InplaceVolumesStatistic_api.MIN,
         InplaceVolumesStatistic_api.MAX,
+        InplaceVolumesStatistic_api.STDDEV,
     ];
 
     test("any permutation gives the canonical order", () => {
@@ -286,6 +287,7 @@ describe("sortStatisticsForDisplay", () => {
                 InplaceVolumesStatistic_api.MAX,
                 InplaceVolumesStatistic_api.P10,
                 InplaceVolumesStatistic_api.MIN,
+                InplaceVolumesStatistic_api.P50,
                 InplaceVolumesStatistic_api.MEAN,
                 InplaceVolumesStatistic_api.P90,
                 InplaceVolumesStatistic_api.STDDEV,
@@ -301,9 +303,17 @@ describe("sortStatisticsForDisplay", () => {
             sortStatisticsForDisplay([
                 InplaceVolumesStatistic_api.MAX,
                 InplaceVolumesStatistic_api.P10,
+                InplaceVolumesStatistic_api.P50,
+                InplaceVolumesStatistic_api.P90,
                 InplaceVolumesStatistic_api.MEAN,
             ]),
-        ).toEqual([InplaceVolumesStatistic_api.MEAN, InplaceVolumesStatistic_api.P10, InplaceVolumesStatistic_api.MAX]);
+        ).toEqual([
+            InplaceVolumesStatistic_api.MEAN,
+            InplaceVolumesStatistic_api.P90,
+            InplaceVolumesStatistic_api.P50,
+            InplaceVolumesStatistic_api.P10,
+            InplaceVolumesStatistic_api.MAX,
+        ]);
     });
 
     test("does not mutate the input", () => {

@@ -82,6 +82,39 @@ Stories live in `tests/e2e/stories/`. To create a new story using Playwright Cod
    npm run test:e2e:record --prefix ./frontend
    ```
 
+#### Selecting layers and settings in data provider framework modules
+
+Modules built on the data provider framework (2D Viewer, 3D Viewer, Intersection, Well log viewer)
+expose stable attributes for tests, so stories don't depend on display names that users can edit:
+
+- `data-dpf-manager` on the layer panel root.
+- `data-dpf-item` (`provider`, `group`, `shared-setting`, `context-boundary`, `delta-surface`) and
+  `data-dpf-type` (the data provider type, group type or wrapped setting type, e.g. `DEPTH_SURFACE`,
+  `VIEW`, `surfaceName`) on each item in the layer tree.
+- `data-dpf-header` on the panel's and each item's header row, and `data-dpf-name` on editable names.
+- `data-dpf-setting` (the `Setting` enum value, e.g. `representation`) on each setting's value cell,
+  and `data-dpf-setting-label` on its label cell.
+
+Use the generic helpers in `tests/e2e/support/dpfHelpers.ts` (add menus, settings, renaming,
+expand/collapse, color scales), and keep module specifics in a small per-module file such as
+`tests/e2e/support/twoDViewerHelpers.ts`.
+
+#### GPU rendering
+
+Stories run headless by default in the `authenticated-chromium` project (software WebGL). Stories
+with heavy WebGL rendering (2D/3D Viewer, Intersection) opt in to the `authenticated-chromium-gpu`
+project by tagging their `test.describe` or `test` with `{ tag: "@gpu" }`.
+
+- Under WSL2 (`/dev/dxg`), the GPU is only reachable through WSLg's display, so
+  `authenticated-chromium-gpu` runs headed with Mesa's D3D12 driver (NVIDIA adapter by default;
+  override with `MESA_D3D12_DEFAULT_ADAPTER_NAME`).
+- Under native Linux (including the `linux-gpu` GitHub Actions runner), `authenticated-chromium-gpu`
+  runs full Chromium (`channel: "chromium"`) headless with ANGLE/Vulkan flags (`--ignore-gpu-blocklist`,
+  `--use-gl=angle`, `--use-angle=vulkan`, `--enable-features=Vulkan`).
+- In GitHub Actions (`.github/workflows/e2e_recordings.yml`), recordings run on a weekly schedule
+  (and via `workflow_dispatch`), routing `authenticated-chromium` to `ubuntu-24.04` and
+  `authenticated-chromium-gpu` to `linux-gpu`.
+
 #### Running a single story
 
 While working on one story you usually don't want to run the whole suite. Pass a filter through to

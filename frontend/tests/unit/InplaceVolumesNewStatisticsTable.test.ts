@@ -63,4 +63,19 @@ describe("makeStatisticsTableColumns", () => {
             expect(columns.reduce((sum, column) => sum + column.sizeInPercent, 0)).toBe(100);
         }
     });
+
+    test("orders statistic columns in the canonical display order with Stddev label", () => {
+        const columns = makeStatisticsTableColumns("ENSEMBLE", "SENSITIVITY", null);
+        const statisticColumns = columns.slice(2);
+
+        expect(statisticColumns.map((column) => ({ id: column.columnId, label: column.label }))).toEqual([
+            { id: "mean", label: "Mean" },
+            { id: "p90", label: "P90" },
+            { id: "p50", label: "P50" },
+            { id: "p10", label: "P10" },
+            { id: "min", label: "Min" },
+            { id: "max", label: "Max" },
+            { id: "stdDev", label: "Stddev" },
+        ]);
+    });
 });

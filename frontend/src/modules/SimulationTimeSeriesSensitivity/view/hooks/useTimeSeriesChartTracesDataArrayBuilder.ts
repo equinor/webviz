@@ -7,8 +7,8 @@ import type { ColorSet } from "@lib/utils/ColorSet";
 import { createSensitivityColorMap } from "@modules/_shared/sensitivityColors";
 import type { TimeSeriesPlotlyTrace } from "@modules/SimulationTimeSeriesSensitivity/view/utils/createTracesUtils";
 import {
-    createLineTrace,
-    createLegendTrace,
+    createHistoryLineTrace,
+    createSensitivityLegendTrace,
     createRealizationLineTraces,
     createStatisticalLineTraces,
 } from "@modules/SimulationTimeSeriesSensitivity/view/utils/createTracesUtils";
@@ -59,8 +59,8 @@ export function useTimeSeriesChartTracesDataArrayBuilder(colorSet: ColorSet): Ti
             const color = sensitivitiesColorMap[sensitivityName];
 
             // Add statistics traces
-            if (showStatistics && statisticsQuery.data) {
-                const matchingCases: VectorStatisticSensitivityData_api[] = statisticsQuery.data.filter(
+            if (showStatistics && statisticsQuery.data?.value) {
+                const matchingCases: VectorStatisticSensitivityData_api[] = statisticsQuery.data.value.filter(
                     (stat) => stat.sensitivityName === sensitivityName,
                 );
                 const traces = createStatisticalLineTraces(matchingCases, StatisticFunction_api.MEAN, color);
@@ -72,10 +72,10 @@ export function useTimeSeriesChartTracesDataArrayBuilder(colorSet: ColorSet): Ti
 
             // Add realization traces
             const sensitivity = ensemble.getSensitivities()?.getSensitivityByName(sensitivityName);
-            if (showRealizations && vectorDataQuery.data && sensitivity) {
+            if (showRealizations && vectorDataQuery.data?.value && sensitivity) {
                 for (const sensCase of sensitivity.cases) {
                     const realsToInclude = sensCase.realizations;
-                    const realizationData: VectorRealizationData_api[] = vectorDataQuery.data.filter((vec) =>
+                    const realizationData: VectorRealizationData_api[] = vectorDataQuery.data.value.filter((vec) =>
                         realsToInclude.includes(vec.realization),
                     );
                     if (realizationData.length > 0) {
@@ -95,26 +95,15 @@ export function useTimeSeriesChartTracesDataArrayBuilder(colorSet: ColorSet): Ti
 
             // Use solid line as long as reals are shown, dashed only when just stats
             if (hasRealizationTraces) {
-                traceDataArr.push(createLegendTrace(sensitivityName, color, "solid"));
+                traceDataArr.push(createSensitivityLegendTrace(sensitivityName, color, "solid"));
             } else if (hasStatTraces) {
-                traceDataArr.push(createLegendTrace(sensitivityName, color, "dash"));
+                traceDataArr.push(createSensitivityLegendTrace(sensitivityName, color, "dash"));
             }
         });
 
         // Add history
         if (historicalQuery?.data && showHistorical) {
-            traceDataArr.push(
-                createLineTrace({
-                    timestampsMsUtc: historicalQuery.data.timestampsUtcMs,
-                    values: historicalQuery.data.values,
-                    name: "history",
-                    lineShape: "linear",
-                    lineDash: "solid",
-                    showLegend: true,
-                    lineColor: "black",
-                    lineWidth: 2,
-                }),
-            );
+            traceDataArr.push(createHistoryLineTrace(historicalQuery.data));
         }
     }
 

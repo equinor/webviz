@@ -2,7 +2,7 @@ import React from "react";
 
 import { useAtom, useAtomValue } from "jotai";
 
-import { InplaceVolumesStatistic_api } from "@api";
+import type { InplaceVolumesStatistic_api } from "@api";
 import { useApplyInitialSettingsToState } from "@framework/InitialSettings";
 import type { ModuleSettingsProps } from "@framework/Module";
 import { useSettingsStatusWriter } from "@framework/StatusWriter";
@@ -22,6 +22,7 @@ import {
 } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
 import { IndexValueCriteria } from "@modules/_shared/InplaceVolumes/TableDefinitionsAccessor";
 import {
+    INPLACE_VOLUMES_STATISTICS_DISPLAY_ORDER,
     InplaceVolumesStatisticEnumToStringMapping,
     isFluidSpecificResultName,
     TableOriginKey,
@@ -178,7 +179,7 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
     }
 
     const statisticOptions = React.useMemo<ComboboxItem<InplaceVolumesStatistic_api>[]>(() => {
-        return Object.values(InplaceVolumesStatistic_api).map((v) => {
+        return INPLACE_VOLUMES_STATISTICS_DISPLAY_ORDER.map((v) => {
             return { value: v, label: InplaceVolumesStatisticEnumToStringMapping[v] };
         });
     }, []);

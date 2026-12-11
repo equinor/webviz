@@ -5,19 +5,37 @@
 
 # Changelog
 
+## December 2026
+
+### Added
+
+- **Inplace Volumes Table**: Added P50 as a statistic (included by default in new tables). Statistics in Inplace Volumes tables and selectors are now ordered Mean, P90, P50, P10, Min, Max, Stddev.
+
+### Changed
+
+- **Design matrix parameters**: Numeric design matrix parameters are now treated as continuous instead of discrete, and are shown on a logarithmic axis when their values resemble a log distribution.
+- **Parameter/Response - Scatter plot**: Logarithmic parameters are now plotted on a logarithmic x-axis.
+
 ## November 2026
 
 ### Added
 
 - **Session and snapshot management**: You can now select several sessions or snapshots with checkboxes and delete them in one go. When deleting your own snapshots, you can choose to delete them for everyone or only remove them from your list.
+- **Simulation Time Series**: Delta ensemble realization curves can now be colored by parameter values from the comparison ensemble.
 
 ### Changed
 
 - **Session and snapshot management**: The open, edit and delete buttons are now on each row of the session and snapshot tables instead of in the toolbar, and the tables have a new look. The dashboard preview is no longer shown when you edit a session from the session list, only when you edit it from the top bar.
+- **Ensemble selection**: Standard Results, Model and Revision selections are kept when you switch asset. Unavailable selections are shown in red and ignored when filtering. Model and Revision availability reflects the selected Standard Results.
+- **Parameter Distributions**: Parameter sorting options are now less technical - "Uncertainty reduction" and "Information gain" instead of "Entropy Reduction" and "KL Divergence". Technical details moved to tooltip.
 
 ### Fixed
 
+- **PVT**: Plot axes now show the pressure title and units correctly.
 - **Intersection**: Large grids no longer appear cut off partway along the intersection when "Show grid lines" is turned off.
+- **3D Viewer**: Improved trajectory hovering in wellbore layers.
+- **Parameter Distributions**: Parameters with PERT distributions can now be loaded and plotted.
+- **Simulation Time Series**: For delta ensembles, individual realization curves could mix values from different realizations.
 
 ## October 2026
 
