@@ -49,7 +49,7 @@ class RestartChain:
 class EnsembleRestartInfo:
     ensemble_name: str
     restart_from: ResolvedEnsemble | None
-    restart_from_unresolved_uuid: str | None
+    restart_from_unresolved_ensemble_uuid: str | None
 
 
 def _to_resolved_ensemble(doc: EnsembleRestartDoc) -> ResolvedEnsemble:
@@ -150,7 +150,9 @@ async def get_case_ensemble_restart_infos_async(sumo_client: SumoClient, case_uu
             EnsembleRestartInfo(
                 ensemble_name=ensemble_name,
                 restart_from=parent,
-                restart_from_unresolved_uuid=parent_uuid if parent_uuid is not None and parent is None else None,
+                restart_from_unresolved_ensemble_uuid=(
+                    parent_uuid if parent_uuid is not None and parent is None else None
+                ),
             )
         )
 

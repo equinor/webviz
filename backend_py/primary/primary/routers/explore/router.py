@@ -157,7 +157,7 @@ async def get_ensemble_restart_infos(
         schemas.EnsembleRestartInfo(
             ensembleName=info.ensemble_name,
             restartFrom=_to_api_ensemble_reference(info.restart_from) if info.restart_from is not None else None,
-            restartFromUnresolvedUuid=info.restart_from_unresolved_uuid,
+            restartFromUnresolvedEnsembleUuid=info.restart_from_unresolved_ensemble_uuid,
         )
         for info in restart_infos
     ]

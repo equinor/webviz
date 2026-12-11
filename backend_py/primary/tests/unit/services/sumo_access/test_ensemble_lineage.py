@@ -208,7 +208,7 @@ async def test_case_restart_infos_give_direct_parent_sorted_and_resolve_shared_p
         infos = await get_case_ensemble_restart_infos_async(sumo, "case-a")  # type: ignore[arg-type]
 
     iter3 = ResolvedEnsemble("uuid-iter3", "case-a", "Case A", "iter-3")
-    assert [(info.ensemble_name, info.restart_from, info.restart_from_unresolved_uuid) for info in infos] == [
+    assert [(info.ensemble_name, info.restart_from, info.restart_from_unresolved_ensemble_uuid) for info in infos] == [
         ("iter-3", None, None),
         ("pred1", iter3, None),
         ("pred2", iter3, None),

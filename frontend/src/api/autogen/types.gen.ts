@@ -482,9 +482,9 @@ export type EnsembleRestartInfo_api = {
     ensembleName: string;
     restartFrom: EnsembleReference_api | null;
     /**
-     * Restartfromunresolveduuid
+     * Restartfromunresolvedensembleuuid
      */
-    restartFromUnresolvedUuid: string | null;
+    restartFromUnresolvedEnsembleUuid: string | null;
 };
 
 /**

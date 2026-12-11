@@ -73,4 +73,4 @@ class EnsembleDetails(BaseModel):
 class EnsembleRestartInfo(BaseModel):
     ensembleName: str
     restartFrom: EnsembleReference | None
-    restartFromUnresolvedUuid: str | None
+    restartFromUnresolvedEnsembleUuid: str | None
