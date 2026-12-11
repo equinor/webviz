@@ -3,14 +3,13 @@ import { useAtomValue } from "jotai";
 import type { DeltaEnsemble } from "@framework/DeltaEnsemble";
 import { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
 import { EnsembleSetAtom } from "@framework/GlobalAtoms";
+import type { ViewContext } from "@framework/ModuleContext";
 import type { RegularEnsemble } from "@framework/RegularEnsemble";
-import type { ViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { isEnsembleIdentOfType } from "@framework/utils/ensembleIdentUtils";
-import {
-    propagateAllApiErrorsToStatusWriter,
-    propagateQueryErrorsToStatusWriter,
-} from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
+import type { Interfaces } from "../../interfaces";
 import {
     resampleFrequencyAtom,
     showHistoricalAtom,
@@ -28,10 +27,11 @@ import {
 } from "../atoms/queryAtoms";
 
 export function useMakeViewStatusWriterMessages(
-    statusWriter: ViewStatusWriter,
+    viewContext: ViewContext<Interfaces>,
     parameterDisplayName: string | null,
     ensemblesWithoutParameter: (RegularEnsemble | DeltaEnsemble)[],
 ) {
+    const statusWriter = useStatusWriter(viewContext);
     const ensembleSet = useAtomValue(EnsembleSetAtom);
     const resampleFrequency = useAtomValue(resampleFrequencyAtom);
     const vectorSpecifications = useAtomValue(vectorSpecificationsAtom);
@@ -47,10 +47,10 @@ export function useMakeViewStatusWriterMessages(
     statusWriter.setLoading(isQueryFetching);
 
     // Query errors
-    propagateQueryErrorsToStatusWriter(vectorRealizationsQueries, statusWriter);
-    propagateQueryErrorsToStatusWriter(vectorStatisticsQueries, statusWriter);
-    propagateAllApiErrorsToStatusWriter(vectorHistoricalQueries?.errors ?? [], statusWriter);
-    propagateAllApiErrorsToStatusWriter(vectorObservationsQueries?.errors ?? [], statusWriter);
+    reportQueryErrors(statusWriter, vectorRealizationsQueries);
+    reportQueryErrors(statusWriter, vectorStatisticsQueries);
+    reportQueryErrors(statusWriter, vectorHistoricalQueries.queryResults);
+    reportQueryErrors(statusWriter, vectorObservationsQueries.queryResults);
 
     // Warnings reported by the back-end alongside the realization data
     // Realization and statistics queries can report the same warning, so de-duplicate the messages
@@ -72,6 +72,7 @@ export function useMakeViewStatusWriterMessages(
                     vectorSpec.ensembleIdent.toString();
                 statusWriter.addWarning(
                     `Vector ${vectorSpec.vectorName} for \`${ensembleName}\` has no historical data.`,
+                    { log: true },
                 );
             }
         }
@@ -80,10 +81,11 @@ export function useMakeViewStatusWriterMessages(
     // Warning for ensembles without observations
     if (showObservations) {
         for (const [ensembleIdent, observationData] of vectorObservationsQueries.ensembleVectorObservationDataMap) {
-            if (!observationData.hasSummaryObservations) {
+            // Unknown (null) until the ensemble's observations query has succeeded
+            if (observationData.hasSummaryObservations === false) {
                 const ensembleName =
                     ensembleSet.findEnsemble(ensembleIdent)?.getDisplayName() ?? ensembleIdent.toString();
-                statusWriter.addWarning(`\`${ensembleName}\` has no observations.`);
+                statusWriter.addWarning(`\`${ensembleName}\` has no observations.`, { log: true });
             }
         }
     }
@@ -93,6 +95,7 @@ export function useMakeViewStatusWriterMessages(
         for (const ensemble of ensemblesWithoutParameter) {
             statusWriter.addWarning(
                 `Ensemble ${ensemble.getDisplayName()} does not have parameter ${parameterDisplayName}.`,
+                { log: true },
             );
         }
     }
@@ -113,6 +116,7 @@ export function useMakeViewStatusWriterMessages(
                 vectorSpec.ensembleIdent.toString();
             statusWriter.addError(
                 `Delta ensembles cannot be used with RAW resampling frequency: Ensemble \`${ensembleName}\`.`,
+                { log: true },
             );
         }
     }

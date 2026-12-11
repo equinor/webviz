@@ -8,11 +8,14 @@ import { atomEffect } from "jotai-effect";
 import { UnsubscribeFunctionsManagerDelegate } from "@lib/utils/UnsubscribeFunctionsManagerDelegate";
 
 import type { AtomStore } from "./AtomStoreMaster";
+import { CurrentModuleLoggerAtom } from "./GlobalAtoms";
 import type { InitialSettings } from "./InitialSettings";
 import type { Dashboard } from "./internal/Dashboard";
 import { ChannelManager, ChannelManagerNotificationTopic } from "./internal/DataChannels/ChannelManager";
 import { ModuleInstanceSerializer } from "./internal/ModuleInstanceSerializer";
 import { ModuleInstanceStatusControllerInternal } from "./internal/ModuleInstanceStatusControllerInternal";
+import { PrivateModuleInstanceLog } from "./internal/PrivateModuleInstanceLog";
+import { PrivateModuleInstanceStatusManager } from "./internal/PrivateModuleInstanceStatusManager";
 import type {
     ImportStatus,
     Module,
@@ -22,7 +25,6 @@ import type {
     ModuleView,
     ModuleComponentSerializationFunctions,
 } from "./Module";
-import { ModuleContext } from "./ModuleContext";
 import type { SerializedModuleInstanceState } from "./ModuleInstance.schema";
 import type { SyncSettingKey } from "./SyncSettings";
 import type { ChannelDefinition, ChannelReceiverDefinition } from "./types/dataChannnel";
@@ -85,10 +87,11 @@ export class ModuleInstance<
     private _fatalError: { err: Error; errInfo: ErrorInfo } | null = null;
     private _syncedSettingKeys: SyncSettingKey[] = [];
     private _module: Module<TInterfaceTypes, TSerializedStateSchema>;
-    private _context: ModuleContext<TInterfaceTypes> | null = null;
     private _subscribers: Map<keyof ModuleInstanceTopicValueTypes, Set<() => void>> = new Map();
     private _initialSettings: InitialSettings | null = null;
     private _statusController: ModuleInstanceStatusControllerInternal = new ModuleInstanceStatusControllerInternal();
+    private _statusManager = new PrivateModuleInstanceStatusManager();
+    private _log = new PrivateModuleInstanceLog();
 
     // ChannelManager should be elevated to Dashboard level and shared among module instances in the dashboard
     private _channelManager: ChannelManager;
@@ -116,6 +119,7 @@ export class ModuleInstance<
         this._title = options.module.getDefaultTitle();
         this._module = options.module;
         this._atomStore = options.atomStore;
+        this._atomStore.set(CurrentModuleLoggerAtom, this._log);
 
         this._channelManager = new ChannelManager(this._id);
 
@@ -246,7 +250,6 @@ export class ModuleInstance<
     }
 
     initialize(): void {
-        this._context = new ModuleContext<TInterfaceTypes>(this);
         this._initialized = true;
         this.setModuleInstanceState(ModuleInstanceLifeCycleState.OK);
         this.deserializeState();
@@ -387,13 +390,6 @@ export class ModuleInstance<
         return this._module.getImportState();
     }
 
-    getContext(): ModuleContext<TInterfaceTypes> {
-        if (!this._context) {
-            throw `Module context is not available yet. Did you forget to init the module '${this._title}.'?`;
-        }
-        return this._context;
-    }
-
     getId(): string {
         return this._id;
     }
@@ -472,6 +468,14 @@ export class ModuleInstance<
         return this._statusController;
     }
 
+    getStatusManager(): PrivateModuleInstanceStatusManager {
+        return this._statusManager;
+    }
+
+    getLog(): PrivateModuleInstanceLog {
+        return this._log;
+    }
+
     private setModuleInstanceState(moduleInstanceState: ModuleInstanceLifeCycleState): void {
         this._moduleInstanceState = moduleInstanceState;
         this.notifySubscribers(ModuleInstanceTopic.LIFECYCLE_STATE);
@@ -520,7 +524,6 @@ export class ModuleInstance<
         this._channelManager.unregisterAllChannels();
         this._channelManager.unregisterAllReceivers();
         this._unsubscribeFunctionsManagerDelegate.unsubscribeAll();
-        this._context = null;
         this._settingsToViewInterface = null;
         this._viewToSettingsInterface = null;
         this._settingsToViewInterfaceEffectsAtom = null;

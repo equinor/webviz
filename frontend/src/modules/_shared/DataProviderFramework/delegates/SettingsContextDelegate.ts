@@ -29,6 +29,7 @@ export enum SettingsContextStatus {
     VALID_SETTINGS = "VALID_SETTINGS",
     LOADING = "LOADING",
     INVALID_SETTINGS = "INVALID_SETTINGS",
+    DASHBOARD_SETTING_UNAVAILABLE = "DASHBOARD_SETTING_UNAVAILABLE",
 }
 
 export enum SettingsContextDelegateTopic {
@@ -83,6 +84,7 @@ export class SettingsContextDelegate<
     private _unsubscribeFunctionsManagerDelegate: UnsubscribeFunctionsManagerDelegate =
         new UnsubscribeFunctionsManagerDelegate();
     private _status: SettingsContextStatus = SettingsContextStatus.LOADING;
+    private _invalidDetailsSignature: string | null = null;
     private _storedData: NullableStoredData<TStoredData> = {} as NullableStoredData<TStoredData>;
     private _storedDataLoadingStatus: { [K in TStoredDataKey]: boolean } = {} as {
         [K in TStoredDataKey]: boolean;
@@ -270,11 +272,43 @@ export class SettingsContextDelegate<
         return false;
     }
 
+    getUnavailableDashboardSettings(): string[] {
+        return this.getUnavailableDashboardSettingDetails().map((details) => details.settingLabel);
+    }
+
+    // The settings following a dashboard value that isn't available for them, with the dashboard setting they follow
+    getUnavailableDashboardSettingDetails(): { settingLabel: string; dashboardSettingLabel: string }[] {
+        const unavailableSettings: { settingLabel: string; dashboardSettingLabel: string }[] = [];
+        for (const key in this._settings) {
+            const setting = this._settings[key];
+            if (
+                this.isSettingInvalid(key) &&
+                setting.isDashboardControlled() &&
+                setting.isInitialized() &&
+                !setting.isLoading() &&
+                !setting.isBlocked()
+            ) {
+                unavailableSettings.push({
+                    settingLabel: setting.getLabel(),
+                    dashboardSettingLabel: setting.getDashboardSettingLabel() ?? setting.getLabel(),
+                });
+            }
+        }
+        return unavailableSettings;
+    }
+
     // The labels of the shown settings that make the settings invalid, including those still holding a rejected persisted value
-    getInvalidSettings(): string[] {
+    getInvalidSettings({
+        excludeDashboardControlled = false,
+        excludeBlocked = false,
+    }: { excludeDashboardControlled?: boolean; excludeBlocked?: boolean } = {}): string[] {
         const invalidSettings: string[] = [];
         for (const key in this._settings) {
-            if (this.isSettingInvalid(key)) {
+            if (
+                this.isSettingInvalid(key) &&
+                (!excludeDashboardControlled || !this._settings[key].isDashboardControlled()) &&
+                (!excludeBlocked || !this._settings[key].isBlocked())
+            ) {
                 invalidSettings.push(this._settings[key].getLabel());
             }
         }
@@ -694,7 +728,27 @@ export class SettingsContextDelegate<
         }
 
         if (!this.areCurrentSettingsValid() || this.isSomePersistedValueUnresolved()) {
-            this.setStatus(SettingsContextStatus.INVALID_SETTINGS);
+            const unavailableDashboardSettings = this.getUnavailableDashboardSettings();
+            const invalidLocalSettings = this.getInvalidSettings({
+                excludeDashboardControlled: true,
+                excludeBlocked: true,
+            });
+            const nextStatus =
+                unavailableDashboardSettings.length > 0 && invalidLocalSettings.length === 0
+                    ? SettingsContextStatus.DASHBOARD_SETTING_UNAVAILABLE
+                    : SettingsContextStatus.INVALID_SETTINGS;
+            const signature = JSON.stringify([
+                this.getInvalidSettings(),
+                invalidLocalSettings,
+                unavailableDashboardSettings,
+            ]);
+            const detailsChanged = signature !== this._invalidDetailsSignature;
+            const statusUnchanged = this._status === nextStatus;
+            this._invalidDetailsSignature = signature;
+            this.setStatus(nextStatus);
+            if (statusUnchanged && detailsChanged) {
+                this._publishSubscribeDelegate.notifySubscribers(SettingsContextDelegateTopic.STATUS);
+            }
             return;
         }
 

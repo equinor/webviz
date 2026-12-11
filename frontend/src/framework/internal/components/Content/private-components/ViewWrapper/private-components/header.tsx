@@ -1,19 +1,6 @@
 import React from "react";
 
-import type { BaseUIEvent, PopoverRootActions } from "@base-ui/react";
-import {
-    Block,
-    Close,
-    CloseFullscreen,
-    Error,
-    History,
-    Input,
-    Link,
-    MoreVert,
-    OpenInFull,
-    Output,
-    Warning,
-} from "@mui/icons-material";
+import { Close, CloseFullscreen, History, Input, Link, MoreVert, OpenInFull, Output } from "@mui/icons-material";
 
 import { GuiEvent, GuiState, RightDrawerContent, useGuiValue, useSetGuiState } from "@framework/GuiMessageBroker";
 import { useDashboard } from "@framework/internal/components/DashboardContext";
@@ -22,11 +9,17 @@ import {
     SETTINGS_PANEL_MIN_VISIBLE_WIDTH_PERCENT,
 } from "@framework/internal/components/SettingsContentPanels";
 import { ChannelManagerNotificationTopic } from "@framework/internal/DataChannels/ChannelManager";
-import { useStatusControllerStateValue } from "@framework/internal/ModuleInstanceStatusControllerInternal";
+import { ModuleInstanceStatusManagerTopic } from "@framework/internal/PrivateModuleInstanceStatusManager";
+import {
+    countStatusEntries,
+    makeDisplayedStatusEntries,
+    makeUnavailableDashboardSettingsText,
+    type StatusCounts,
+} from "@framework/internal/statusEntryUtils";
 import { PrivateWorkbenchSessionTopic } from "@framework/internal/WorkbenchSession/PrivateWorkbenchSession";
 import type { ModuleInstance } from "@framework/ModuleInstance";
 import { ModuleInstanceTopic, useModuleInstanceTopicValue } from "@framework/ModuleInstance";
-import { StatusMessageType } from "@framework/ModuleInstanceStatusController";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import { SyncSettingsMeta } from "@framework/SyncSettings";
 import type { Workbench } from "@framework/Workbench";
 import { Badge } from "@lib/components/Badge";
@@ -37,10 +30,12 @@ import { Menu } from "@lib/components/Menu";
 import { Popover } from "@lib/components/Popover";
 import { Separator } from "@lib/components/Separator";
 import { Tooltip } from "@lib/components/Tooltip";
-import { Typography } from "@lib/components/Typography";
 import { useElementSize } from "@lib/hooks/useElementSize";
 import { usePublishSubscribeTopicValue } from "@lib/utils/PublishSubscribeDelegate";
 import { resolveClassNames } from "@lib/utils/resolveClassNames";
+
+import { StatusCategoryIcon } from "./statusCategoryIcon";
+import { StatusOverview } from "./statusOverview";
 
 export type HeaderProps = {
     workbench: Workbench;
@@ -48,6 +43,7 @@ export type HeaderProps = {
     isMinimized?: boolean;
     moduleInstance: ModuleInstance<any, any>;
     isDragged: boolean;
+    statusIconRef?: React.RefObject<HTMLSpanElement>;
     onPointerDown?: (event: React.PointerEvent<HTMLDivElement>) => void;
 };
 
@@ -62,10 +58,9 @@ export const Header: React.FC<HeaderProps> = (props) => {
     const moduleInstanceId = props.moduleInstance.getId();
     const guiMessageBroker = props.workbench.getGuiMessageBroker();
 
-    const hotStatusMessages = useStatusControllerStateValue(
-        props.moduleInstance.getStatusController(),
-        "hotMessageCache",
-    );
+    const statusManager = props.moduleInstance.getStatusManager();
+    const statusEntries = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.STATUSES);
+    const isLoading = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.LOADING);
 
     const persistedSettingsInvalid = useModuleInstanceTopicValue(
         props.moduleInstance,
@@ -78,8 +73,6 @@ export const Header: React.FC<HeaderProps> = (props) => {
 
     const invalidPersistedState = persistedSettingsInvalid || persistedViewInvalid;
 
-    const isLoading = useStatusControllerStateValue(props.moduleInstance.getStatusController(), "loading");
-
     const channelManager = props.moduleInstance.getChannelManager();
     const receivers = usePublishSubscribeTopicValue(channelManager, ChannelManagerNotificationTopic.RECEIVERS_CHANGE);
 
@@ -91,23 +84,6 @@ export const Header: React.FC<HeaderProps> = (props) => {
             });
         },
         [guiMessageBroker, moduleInstanceId],
-    );
-
-    const setRightSettingsPanelWidth = useSetGuiState(guiMessageBroker, GuiState.RightSettingsPanelWidthInPercent);
-    const setRightDrawerContent = useSetGuiState(guiMessageBroker, GuiState.RightDrawerContent);
-
-    const showLog = React.useCallback(
-        function showLog() {
-            if (
-                guiMessageBroker.getState(GuiState.RightSettingsPanelWidthInPercent) <=
-                SETTINGS_PANEL_MIN_VISIBLE_WIDTH_PERCENT
-            ) {
-                setRightSettingsPanelWidth(SETTINGS_PANEL_DEFAULT_VISIBLE_WIDTH_PERCENT);
-            }
-            dashboard.setActiveModuleInstanceId(moduleInstanceId);
-            setRightDrawerContent(RightDrawerContent.ModuleInstanceLog);
-        },
-        [guiMessageBroker, setRightSettingsPanelWidth, dashboard, moduleInstanceId, setRightDrawerContent],
     );
 
     const headerRef = React.useRef<HTMLDivElement>(null);
@@ -154,10 +130,11 @@ export const Header: React.FC<HeaderProps> = (props) => {
         e.stopPropagation();
     }
 
-    const hasErrors = hotStatusMessages.some((entry) => entry.type === StatusMessageType.Error);
-    const numErrors = hotStatusMessages.filter((m) => m.type === StatusMessageType.Error).length;
-    const numWarnings = hotStatusMessages.filter((m) => m.type === StatusMessageType.Warning).length;
-    const numActionRequired = hotStatusMessages.filter((m) => m.type === StatusMessageType.ActionRequired).length;
+    const displayedStatusEntries = makeDisplayedStatusEntries(statusEntries, isLoading);
+    const statusCounts = countStatusEntries(displayedStatusEntries);
+    const hasErrors = statusCounts.numActionRequired + statusCounts.numErrors + statusCounts.numRequestFailures > 0;
+    const hasWarnings = displayedStatusEntries.some((entry) => entry.category === StatusCategory.WARNING);
+    const hasUnavailableDashboardSettings = statusCounts.numDashboardSettingsUnavailable > 0;
 
     const sharedActionProps: HeaderActionsProps = {
         workbench: props.workbench,
@@ -172,22 +149,27 @@ export const Header: React.FC<HeaderProps> = (props) => {
     const compactActionProps: CompactHeaderActionsProps = {
         ...sharedActionProps,
         isLoading,
-        numErrors,
-        numWarnings,
-        numActionRequired,
+        statusCounts,
         hasDataReceiver: receivers.length > 0,
-        onShowLog: showLog,
         onEditConnections: editConnections,
     };
 
     return (
         <div
             ref={headerRef}
+            data-status-layer
             className={resolveClassNames(
                 "px-xs gap-4xs bg-neutral shadow-elevation-raised py-4xs text-body-lg border-neutral-subtle relative flex touch-none items-center border select-none",
                 {
-                    "bg-danger-canvas!": hasErrors || invalidPersistedState,
-                    "bg-neutral-subtle!": !hasErrors && !invalidPersistedState && props.isMinimized,
+                    "bg-danger!": hasErrors || invalidPersistedState,
+                    "bg-warning!": !hasErrors && !invalidPersistedState && hasWarnings,
+                    "bg-info!": !hasErrors && !invalidPersistedState && !hasWarnings && hasUnavailableDashboardSettings,
+                    "bg-neutral-subtle!":
+                        !hasErrors &&
+                        !invalidPersistedState &&
+                        !hasWarnings &&
+                        !hasUnavailableDashboardSettings &&
+                        props.isMinimized,
                 },
             )}
             onDoubleClick={handleDoubleClick}
@@ -200,6 +182,14 @@ export const Header: React.FC<HeaderProps> = (props) => {
                 isDragged={props.isDragged}
                 isSnapshotMode={isSnapshot}
                 onPointerDown={props.onPointerDown}
+            />
+
+            <StatusIndicator
+                workbench={props.workbench}
+                moduleInstance={props.moduleInstance}
+                isMinimized={props.isMinimized}
+                isCompact={isCompact}
+                statusIconRef={props.statusIconRef}
             />
 
             {!isCompact ? (
@@ -262,12 +252,6 @@ function DefaultHeaderActions(props: HeaderActionsProps): React.ReactNode {
         <>
             <SyncedSettingsIndicator moduleInstance={props.moduleInstance} />
             <Separator orientation="vertical" />
-            <StatusIndicator
-                workbench={props.workbench}
-                moduleInstance={props.moduleInstance}
-                isMinimized={props.isMinimized}
-            />
-            <Separator orientation="vertical" />
             <DataChannelButtons
                 workbench={props.workbench}
                 moduleInstance={props.moduleInstance}
@@ -308,30 +292,36 @@ function DefaultHeaderActions(props: HeaderActionsProps): React.ReactNode {
 }
 
 type MenuBadgeProps = {
-    numErrors: number;
-    numWarnings: number;
-    numActionRequired: number;
+    statusCounts: StatusCounts;
     numSyncedSettings: number;
     children: React.ReactNode;
 };
 
 function MenuBadge(props: MenuBadgeProps): React.ReactNode {
-    const hasErrors = props.numErrors > 0;
-    const hasActionRequired = props.numActionRequired > 0;
-    const hasWarnings = props.numWarnings > 0;
+    const { numActionRequired, numRequestFailures, numErrors, numWarnings, numDashboardSettingsUnavailable } =
+        props.statusCounts;
+    const numErrorsAndActionRequired = numActionRequired + numRequestFailures + numErrors;
     const hasSyncedSettings = props.numSyncedSettings > 0;
 
-    if (hasErrors || hasActionRequired) {
+    if (numErrorsAndActionRequired > 0) {
         return (
-            <Badge badgeContent={props.numErrors + props.numActionRequired} tone="danger">
+            <Badge badgeContent={numErrorsAndActionRequired} tone="danger">
                 {props.children}
             </Badge>
         );
     }
 
-    if (hasWarnings) {
+    if (numWarnings > 0) {
         return (
-            <Badge badgeContent={props.numWarnings} tone="warning">
+            <Badge badgeContent={numWarnings} tone="warning">
+                {props.children}
+            </Badge>
+        );
+    }
+
+    if (numDashboardSettingsUnavailable > 0) {
+        return (
+            <Badge badgeContent={numDashboardSettingsUnavailable} tone="info">
                 {props.children}
             </Badge>
         );
@@ -348,42 +338,40 @@ function MenuBadge(props: MenuBadgeProps): React.ReactNode {
     return props.children;
 }
 
-function makeStatusIcon(numErrors: number, numWarnings: number, numActionRequired: number): React.ReactNode {
-    if (numActionRequired > 0) {
-        return (
-            <span className="relative flex size-[1em] items-center justify-center">
-                <Block fontSize="inherit" color="error" />
-            </span>
-        );
+function makeStatusIcon(statusCounts: StatusCounts): React.ReactNode {
+    // Most severe first, overlapping the next one
+    const categories: StatusCategory[] = [];
+    if (statusCounts.numRequestFailures > 0) {
+        categories.push(StatusCategory.RETRYABLE_ERROR);
     }
-
-    if (numErrors > 0) {
-        return (
-            <span className="relative flex size-[1em] items-center justify-center">
-                <Error fontSize="inherit" color="error" />
-                {numWarnings > 0 && (
-                    <Warning
-                        fontSize="inherit"
-                        color="warning"
-                        className="absolute -right-1 -bottom-1 text-[0.65em]!"
-                    />
-                )}
-            </span>
-        );
+    if (statusCounts.numErrors > 0) {
+        categories.push(StatusCategory.DATA_ERROR);
+    }
+    if (statusCounts.numWarnings > 0) {
+        categories.push(StatusCategory.WARNING);
     }
 
     return (
-        <span className="relative flex size-[1em] items-center justify-center">
-            <Warning fontSize="inherit" color="warning" />
+        <span className="relative flex items-center justify-center">
+            {categories.map((category, index) => (
+                <span
+                    key={category}
+                    className={resolveClassNames("relative flex", { "-ml-2xs": index > 0 })}
+                    style={{ zIndex: categories.length - index }}
+                >
+                    <StatusCategoryIcon category={category} size="md" />
+                </span>
+            ))}
         </span>
     );
 }
 
-function makeStatusText(numErrors: number, numWarnings: number, numActionRequired: number): string {
+function makeStatusText(statusCounts: StatusCounts): string {
+    const { numRequestFailures, numErrors, numWarnings } = statusCounts;
     const parts: string[] = [];
 
-    if (numActionRequired > 0) {
-        parts.push(`${numActionRequired} action${numActionRequired > 1 ? "s" : ""} required`);
+    if (numRequestFailures > 0) {
+        parts.push(`${numRequestFailures} request failure${numRequestFailures > 1 ? "s" : ""}`);
     }
     if (numErrors > 0) {
         parts.push(`${numErrors} error${numErrors > 1 ? "s" : ""}`);
@@ -397,16 +385,14 @@ function makeStatusText(numErrors: number, numWarnings: number, numActionRequire
 
 type CompactHeaderActionsProps = HeaderActionsProps & {
     isLoading: boolean;
-    numErrors: number;
-    numWarnings: number;
-    numActionRequired: number;
+    statusCounts: StatusCounts;
     hasDataReceiver: boolean;
-    onShowLog: () => void;
     onEditConnections: () => void;
 };
 
 function CompactHeaderActions(props: CompactHeaderActionsProps): React.ReactNode {
     const syncedSettings = useModuleInstanceTopicValue(props.moduleInstance, ModuleInstanceTopic.SYNCED_SETTINGS);
+    const showModuleLog = useShowModuleLog(props.workbench, props.moduleInstance.getId());
 
     return (
         <div className="gap-4xs flex shrink-0 items-center">
@@ -422,12 +408,7 @@ function CompactHeaderActions(props: CompactHeaderActionsProps): React.ReactNode
             <Menu.Root>
                 <Menu.Trigger>
                     <Button variant="ghost" size="small" tone="neutral" iconOnly title="More options">
-                        <MenuBadge
-                            numErrors={props.numErrors}
-                            numWarnings={props.numWarnings}
-                            numActionRequired={props.numActionRequired}
-                            numSyncedSettings={syncedSettings.length}
-                        >
+                        <MenuBadge statusCounts={props.statusCounts} numSyncedSettings={syncedSettings.length}>
                             <MoreVert fontSize="inherit" />
                         </MenuBadge>
                     </Button>
@@ -451,19 +432,7 @@ function CompactHeaderActions(props: CompactHeaderActionsProps): React.ReactNode
                             ))}
                         </Menu.SubmenuItem>
                     )}
-                    {props.numErrors > 0 || props.numWarnings > 0 || props.numActionRequired > 0 ? (
-                        <Menu.Item
-                            icon={makeStatusIcon(props.numErrors, props.numWarnings, props.numActionRequired)}
-                            text={makeStatusText(props.numErrors, props.numWarnings, props.numActionRequired)}
-                            onClick={props.onShowLog}
-                        />
-                    ) : (
-                        <Menu.Item
-                            icon={<History fontSize="inherit" />}
-                            text="Show module log"
-                            onClick={props.onShowLog}
-                        />
-                    )}
+                    <Menu.Item icon={<History fontSize="inherit" />} text="Show module log" onClick={showModuleLog} />
                     {props.hasDataReceiver && !props.isSnapshotMode && (
                         <Menu.Item
                             icon={<Input fontSize="inherit" />}
@@ -496,7 +465,10 @@ type ModuleLoadingBarProps = {
 };
 
 function ModuleLoadingBar(props: ModuleLoadingBarProps) {
-    const isLoading = useStatusControllerStateValue(props.moduleInstance.getStatusController(), "loading");
+    const isLoading = usePublishSubscribeTopicValue(
+        props.moduleInstance.getStatusManager(),
+        ModuleInstanceStatusManagerTopic.LOADING,
+    );
 
     return (
         <div
@@ -703,68 +675,49 @@ type StatusIndicatorProps = {
     workbench: Workbench;
     moduleInstance: ModuleInstance<any, any>;
     isMinimized?: boolean;
+    isCompact: boolean;
+    statusIconRef?: React.RefObject<HTMLSpanElement>;
 };
 
 function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
-    const popoverActionRef = React.useRef<PopoverRootActions | null>(null);
+    const showModuleLog = useShowModuleLog(props.workbench, props.moduleInstance.getId());
 
-    const guiMessageBroker = props.workbench.getGuiMessageBroker();
-    const { dashboard } = useDashboard();
+    const statusManager = props.moduleInstance.getStatusManager();
+    const statusEntries = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.STATUSES);
+    const isLoading = usePublishSubscribeTopicValue(statusManager, ModuleInstanceStatusManagerTopic.LOADING);
 
-    const isLoading = useStatusControllerStateValue(props.moduleInstance.getStatusController(), "loading");
-    const statusMessages = useStatusControllerStateValue(props.moduleInstance.getStatusController(), "hotMessageCache");
-    const log = useStatusControllerStateValue(props.moduleInstance.getStatusController(), "log");
-    const setRightDrawerContent = useSetGuiState(guiMessageBroker, GuiState.RightDrawerContent);
-    const setRightSettingsPanelWidth = useSetGuiState(guiMessageBroker, GuiState.RightSettingsPanelWidthInPercent);
-
-    function handleShowLogClick(e: BaseUIEvent<React.MouseEvent<HTMLButtonElement, MouseEvent>>) {
-        e.preventDefault();
-        e.stopPropagation();
-
-        if (
-            guiMessageBroker.getState(GuiState.RightSettingsPanelWidthInPercent) <=
-            SETTINGS_PANEL_MIN_VISIBLE_WIDTH_PERCENT
-        ) {
-            setRightSettingsPanelWidth(SETTINGS_PANEL_DEFAULT_VISIBLE_WIDTH_PERCENT);
-        }
-
-        popoverActionRef.current?.close();
-        dashboard.setActiveModuleInstanceId(props.moduleInstance.getId());
-        setRightDrawerContent(RightDrawerContent.ModuleInstanceLog);
-    }
-
-    function makeHotStatusMessages(): React.ReactNode {
-        return (
-            <ul className="gap-y-2xs p-2xs flex flex-col">
-                {statusMessages.map((entry) => (
-                    <li
-                        key={`${entry.message}-${entry.source}-${entry.datetimeMs}
-                        datetimeMs}`}
-                        className="px-3xs py-4xs"
-                    >
-                        <Typography
-                            as="span"
-                            size="xs"
-                            title={entry.message}
-                            tone="neutral"
-                            layoutClassName="gap-x-2xs flex items-center"
-                        >
-                            {entry.type === StatusMessageType.Error && <Error fontSize="inherit" color="error" />}
-                            {entry.type === StatusMessageType.Warning && <Warning fontSize="inherit" color="warning" />}
-                            {entry.type === StatusMessageType.ActionRequired && (
-                                <Block fontSize="inherit" color="error" />
-                            )}
-                            {entry.message}
-                        </Typography>
-                    </li>
-                ))}
-            </ul>
-        );
-    }
+    const displayedEntries = makeDisplayedStatusEntries(statusEntries, isLoading);
+    const statusCounts = countStatusEntries(displayedEntries);
+    // Statuses about the settings are shown by the header colour and the banners, not in the status overview
+    const numStatuses = statusCounts.numRequestFailures + statusCounts.numErrors + statusCounts.numWarnings;
 
     const stateIndicators: React.ReactNode[] = [];
 
-    if (isLoading) {
+    if (props.isMinimized && statusCounts.numActionRequired > 0) {
+        const label = `${statusCounts.numActionRequired} invalid setting${statusCounts.numActionRequired === 1 ? "" : "s"}`;
+        stateIndicators.push(
+            <Tooltip key="header-invalid-settings" content={label}>
+                <span role="img" aria-label={label} className="px-3xs inline-flex items-center">
+                    <StatusCategoryIcon category={StatusCategory.ACTION_REQUIRED} size="md" />
+                </span>
+            </Tooltip>,
+        );
+    }
+
+    if (props.isMinimized && statusCounts.numDashboardSettingsUnavailable > 0) {
+        const label = makeUnavailableDashboardSettingsText(
+            displayedEntries.filter((entry) => entry.category === StatusCategory.DASHBOARD_SETTING_UNAVAILABLE),
+        );
+        stateIndicators.push(
+            <Tooltip key="header-unavailable-dashboard-settings" content={label}>
+                <span role="img" aria-label={label} className="px-3xs inline-flex items-center">
+                    <StatusCategoryIcon category={StatusCategory.DASHBOARD_SETTING_UNAVAILABLE} size="md" />
+                </span>
+            </Tooltip>,
+        );
+    }
+
+    if (isLoading && !props.isCompact) {
         stateIndicators.push(
             <Tooltip key="header-loading" content="This module is currently loading new content.">
                 <div className="px-3xs flex cursor-help items-center justify-center">
@@ -773,86 +726,47 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
             </Tooltip>,
         );
     }
-    const numErrors = statusMessages.filter((message) => message.type === StatusMessageType.Error).length;
-    const numWarnings = statusMessages.filter((message) => message.type === StatusMessageType.Warning).length;
-    const numActionRequired = statusMessages.filter(
-        (message) => message.type === StatusMessageType.ActionRequired,
-    ).length;
 
-    let badgeTitle = "";
-    if (numActionRequired > 0) {
-        badgeTitle += `${numActionRequired} action${numActionRequired > 1 ? "s" : ""} required`;
-    }
+    if (numStatuses > 0) {
+        const badgeTitle = makeStatusText(statusCounts);
 
-    if (numErrors > 0) {
-        badgeTitle += `${badgeTitle.length > 0 ? ", " : ""}${numErrors} error${numErrors > 1 ? "s" : ""}`;
-    }
-
-    if (numWarnings > 0) {
-        badgeTitle += `${badgeTitle.length > 0 ? ", " : ""}${numWarnings} warning${numWarnings > 1 ? "s" : ""}`;
-    }
-
-    if (numErrors > 0 || numWarnings > 0 || numActionRequired > 0) {
         stateIndicators.push(
-            <Popover.Root key="state-indicator-warning" actionsRef={popoverActionRef}>
-                <Popover.Trigger variant="ghost" size="small" iconOnly tone="neutral">
+            <Popover.Root key="state-indicator-warning">
+                <Popover.Trigger variant="ghost" size="small" tone="neutral" aria-label={badgeTitle}>
                     <Tooltip content={badgeTitle} side="bottom">
-                        <Badge badgeContent={numActionRequired + numErrors + numWarnings} invisible={props.isMinimized}>
-                            <div className="gap-x-4xs flex items-center whitespace-nowrap">
-                                <Block
-                                    fontSize="inherit"
-                                    color="error"
-                                    style={{ display: numActionRequired === 0 ? "none" : "block" }}
-                                />
-                                <Error
-                                    fontSize="inherit"
-                                    color="error"
-                                    style={{ display: numErrors === 0 ? "none" : "block" }}
-                                    className={resolveClassNames({
-                                        "-ml-xs": numActionRequired > 0,
-                                    })}
-                                />
-                                <div className="overflow-hidden">
-                                    <Warning
-                                        fontSize="inherit"
-                                        color="warning"
-                                        style={{ display: numWarnings === 0 ? "none" : "block" }}
-                                        className={resolveClassNames({
-                                            "-ml-xs": numErrors > 0 || numActionRequired > 0,
-                                        })}
-                                    />
-                                </div>
-                            </div>
+                        <Badge ref={props.statusIconRef} badgeContent={numStatuses} invisible={props.isMinimized}>
+                            <span className="inline-flex items-center justify-center">
+                                {makeStatusIcon(statusCounts)}
+                            </span>
                         </Badge>
                     </Tooltip>
                 </Popover.Trigger>
                 <Popover.Popup side="bottom">
-                    <Popover.Content>
-                        {makeHotStatusMessages()}
-                        {log.length > 0 && (
-                            <>
-                                <Separator orientation="horizontal" />
-                                <Button
-                                    variant="ghost"
-                                    tone="neutral"
-                                    size="small"
-                                    onClick={handleShowLogClick}
-                                    layoutClassName="w-full"
-                                >
-                                    <History fontSize="inherit" /> Show complete log
-                                </Button>
-                            </>
+                    <Popover.Title fontSize="sm">Module status</Popover.Title>
+                    <StatusOverview
+                        statusManager={statusManager}
+                        entries={displayedEntries.filter(
+                            (entry) =>
+                                entry.category !== StatusCategory.ACTION_REQUIRED &&
+                                entry.category !== StatusCategory.DASHBOARD_SETTING_UNAVAILABLE,
                         )}
-                    </Popover.Content>
+                    />
                 </Popover.Popup>
             </Popover.Root>,
         );
     }
 
-    if (stateIndicators.length === 0) {
+    if (!props.isCompact) {
         stateIndicators.push(
-            <Tooltip content="Show complete log for this module" key="header-module-log">
-                <Button onPointerDown={handleShowLogClick} variant="ghost" tone="neutral" size="small" iconOnly>
+            <Tooltip content="Show log for this module" key="header-module-log">
+                <Button
+                    onClick={showModuleLog}
+                    variant="ghost"
+                    tone="neutral"
+                    size="small"
+                    iconOnly
+                    aria-label="Show log for this module"
+                >
                     <History fontSize="inherit" />
                 </Button>
             </Tooltip>,
@@ -860,4 +774,25 @@ function StatusIndicator(props: StatusIndicatorProps): React.ReactNode {
     }
 
     return <>{stateIndicators}</>;
+}
+
+function useShowModuleLog(workbench: Workbench, moduleInstanceId: string): () => void {
+    const { dashboard } = useDashboard();
+    const guiMessageBroker = workbench.getGuiMessageBroker();
+    const setRightSettingsPanelWidth = useSetGuiState(guiMessageBroker, GuiState.RightSettingsPanelWidthInPercent);
+    const setRightDrawerContent = useSetGuiState(guiMessageBroker, GuiState.RightDrawerContent);
+
+    return React.useCallback(
+        function showModuleLog() {
+            if (
+                guiMessageBroker.getState(GuiState.RightSettingsPanelWidthInPercent) <=
+                SETTINGS_PANEL_MIN_VISIBLE_WIDTH_PERCENT
+            ) {
+                setRightSettingsPanelWidth(SETTINGS_PANEL_DEFAULT_VISIBLE_WIDTH_PERCENT);
+            }
+            dashboard.setActiveModuleInstanceId(moduleInstanceId);
+            setRightDrawerContent(RightDrawerContent.ModuleInstanceLog);
+        },
+        [guiMessageBroker, setRightSettingsPanelWidth, dashboard, moduleInstanceId, setRightDrawerContent],
+    );
 }

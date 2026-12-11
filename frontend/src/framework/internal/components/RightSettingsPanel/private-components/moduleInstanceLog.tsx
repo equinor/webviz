@@ -1,16 +1,14 @@
 import React from "react";
 
-import { CheckCircle, ClearAll, CloudDone, CloudDownload, Error, History, Warning } from "@mui/icons-material";
+import { BugReport, ClearAll, Error, History, Info, Warning } from "@mui/icons-material";
 
+import { GuiState, useGuiValue } from "@framework/GuiMessageBroker";
 import { Drawer } from "@framework/internal/components/Drawer";
 import { DashboardTopic } from "@framework/internal/Dashboard";
-import type { LogEntry } from "@framework/internal/ModuleInstanceStatusControllerInternal";
-import {
-    LogEntryType,
-    useStatusControllerStateValue,
-} from "@framework/internal/ModuleInstanceStatusControllerInternal";
+import type { LogEntry } from "@framework/internal/PrivateModuleInstanceLog";
+import { ModuleInstanceLogTopic } from "@framework/internal/PrivateModuleInstanceLog";
 import type { ModuleInstance } from "@framework/ModuleInstance";
-import { StatusMessageType } from "@framework/ModuleInstanceStatusController";
+import { LogSeverity } from "@framework/ModuleInstanceLog";
 import type { Workbench } from "@framework/Workbench";
 import { Button } from "@lib/components/Button";
 import { Tooltip } from "@lib/components/Tooltip";
@@ -35,6 +33,7 @@ export const ModuleInstanceLog = React.memo(function ModuleInstanceLog(props: Mo
 
     const activeModuleInstanceId = usePublishSubscribeTopicValue(dashboard, DashboardTopic.ACTIVE_MODULE_INSTANCE_ID);
     const moduleInstance = activeModuleInstanceId ? dashboard.getModuleInstance(activeModuleInstanceId) : null;
+    const showDebugEntries = useGuiValue(props.workbench.getGuiMessageBroker(), GuiState.DevToolsVisible);
 
     const ref = React.useRef<HTMLDivElement>(null);
     const boundingClientRect = useElementBoundingRect(ref);
@@ -55,7 +54,7 @@ export const ModuleInstanceLog = React.memo(function ModuleInstanceLog(props: Mo
 
     function handleClearAll() {
         if (moduleInstance) {
-            moduleInstance.getStatusController().clearLog();
+            moduleInstance.getLog().clear();
         }
     }
 
@@ -131,6 +130,7 @@ export const ModuleInstanceLog = React.memo(function ModuleInstanceLog(props: Mo
                     {moduleInstance ? (
                         <LogList
                             moduleInstance={moduleInstance}
+                            showDebugEntries={showDebugEntries}
                             onShowDetails={handleShowDetails}
                             onHideDetails={handleHideDetails}
                         />
@@ -159,10 +159,14 @@ type LogListProps = {
     onShowDetails: (details: Record<string, unknown>, yPos: number) => void;
     onHideDetails: () => void;
     moduleInstance: ModuleInstance<any, any>;
+    showDebugEntries: boolean;
 };
 
 function LogList(props: LogListProps): React.ReactNode {
-    const log = useStatusControllerStateValue(props.moduleInstance.getStatusController(), "log");
+    const entries = usePublishSubscribeTopicValue(props.moduleInstance.getLog(), ModuleInstanceLogTopic.ENTRIES);
+
+    // Newest first
+    const log = entries.filter((entry) => props.showDebugEntries || entry.severity !== LogSeverity.DEBUG).reverse();
 
     if (log.length === 0) {
         return (
@@ -175,10 +179,10 @@ function LogList(props: LogListProps): React.ReactNode {
     return (
         <>
             {log.map((entry, index) => {
-                const prevDateTime = log[index - 1]?.datetimeMs ?? 0;
+                const prevDateTime = log[index - 1]?.timestampMs ?? 0;
                 let showDatetime = false;
 
-                if (new Date(entry.datetimeMs).getMinutes() !== new Date(prevDateTime).getMinutes()) {
+                if (new Date(entry.timestampMs).getMinutes() !== new Date(prevDateTime).getMinutes()) {
                     showDatetime = true;
                 }
 
@@ -186,7 +190,7 @@ function LogList(props: LogListProps): React.ReactNode {
                     <React.Fragment key={entry.id}>
                         {showDatetime && (
                             <div className="border-b-neutral px-xs py-4xs text-neutral-subtle text-body-xs sticky border-b text-right">
-                                {convertDatetimeMsToHumanReadableString(entry.datetimeMs)}
+                                {convertDatetimeMsToHumanReadableString(entry.timestampMs)}
                             </div>
                         )}
                         <LogEntryComponent
@@ -232,20 +236,13 @@ function LogEntryComponent(props: LogEntryProps): React.ReactNode {
         if (timeoutRef.current) {
             clearTimeout(timeoutRef.current);
         }
+        const details = props.logEntry.details;
+        if (!details) {
+            return;
+        }
         const target = e.currentTarget;
         timeoutRef.current = setTimeout(() => {
-            if (props.logEntry.type === LogEntryType.MESSAGE) {
-                if (props.logEntry.message?.request && "query" in (props.logEntry.message?.request ?? {})) {
-                    if (!(target instanceof HTMLElement)) {
-                        return;
-                    }
-                    props.onShowDetails(
-                        // @ts-expect-error - query is always present
-                        props.logEntry.message.request["query"] ?? {},
-                        target.getBoundingClientRect().top,
-                    );
-                }
-            }
+            props.onShowDetails(details, target.getBoundingClientRect().top);
         }, 500);
     }
 
@@ -258,61 +255,36 @@ function LogEntryComponent(props: LogEntryProps): React.ReactNode {
         }, 500);
     }
 
-    let icon = <CloudDownload fontSize="inherit" className="text-neutral-subtle" />;
-    let message = "Loading...";
-    let detailsString: React.ReactNode = null;
-    let detailsObject: Record<string, string> | null = null;
-    if (props.logEntry.type === LogEntryType.MESSAGE) {
-        if (props.logEntry.message?.type === StatusMessageType.Error) {
-            icon = <Error fontSize="inherit" className="text-danger-subtle" />;
-        } else if (props.logEntry.message?.type === StatusMessageType.Warning) {
-            icon = <Warning fontSize="inherit" className="text-warning-subtle" />;
-        }
-        message = props.logEntry.message?.message ?? "";
-        // @ts-expect-error - query is always present
-        if (props.logEntry.message.request?.query) {
-            const text = `${props.logEntry.message.request.method} ${props.logEntry.message.request.url}`;
-            detailsString = (
-                <div className="w-full overflow-hidden" title={text}>
-                    <span className="text-neutral-subtle text-body-xs block max-w-0 text-ellipsis whitespace-nowrap">
-                        {text}
-                    </span>
-                </div>
-            );
-            detailsObject = {};
-            // @ts-expect-error - query is always present
-            for (const key in props.logEntry.message.request.query) {
-                // @ts-expect-error - query is always present
-                const value = props.logEntry.message.request.query[key];
-                detailsObject[key] = JSON.stringify(value);
-            }
-        }
-    } else if (props.logEntry.type === LogEntryType.SUCCESS) {
-        icon = <CheckCircle fontSize="inherit" className="text-green-subtle" />;
-        message = "Data successfully loaded";
-    } else if (props.logEntry.type === LogEntryType.LOADING_DONE) {
-        icon = <CloudDone fontSize="inherit" className="text-blue-subtle" />;
-        message = "Loading done";
-    }
-
     return (
         <div
             className={resolveClassNames("py-3xs px-2xs group/log-item gap-x-2xs hover:bg-accent flex items-center", {
-                "cursor-help": Boolean(detailsObject),
+                "cursor-help": Boolean(props.logEntry.details),
             })}
             onMouseEnter={handleShowDetails}
             onMouseLeave={handleHideDetails}
         >
-            {icon}
-            <span title={message} className="grow">
-                {message}
-                {detailsString}
+            <LogSeverityIcon severity={props.logEntry.severity} />
+            <span title={props.logEntry.message} className="grow">
+                {props.logEntry.message}
             </span>
             <span className="text-body-xs group-hover/log-item:text-neutral-subtle text-transparent">
-                {convertDatetimeMsToHumanReadableString(props.logEntry.datetimeMs, true)}
+                {convertDatetimeMsToHumanReadableString(props.logEntry.timestampMs, true)}
             </span>
         </div>
     );
+}
+
+function LogSeverityIcon(props: { severity: LogSeverity }): React.ReactNode {
+    switch (props.severity) {
+        case LogSeverity.DEBUG:
+            return <BugReport fontSize="inherit" className="text-neutral-subtle" />;
+        case LogSeverity.INFO:
+            return <Info fontSize="inherit" className="text-info-subtle" />;
+        case LogSeverity.WARNING:
+            return <Warning fontSize="inherit" className="text-warning-subtle" />;
+        case LogSeverity.ERROR:
+            return <Error fontSize="inherit" className="text-danger-subtle" />;
+    }
 }
 
 type DetailsPopupProps = {
@@ -343,7 +315,7 @@ function DetailsPopup(props: DetailsPopupProps): React.ReactNode {
                     {Object.entries(props.details).map(([key, value]) => (
                         <tr key={key}>
                             <td className="text-neutral-subtle font-bold">{key}</td>
-                            <td>{JSON.stringify(value)}</td>
+                            <td>{String(value)}</td>
                         </tr>
                     ))}
                 </tbody>

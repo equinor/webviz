@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { DataProviderRegistry } from "@modules/_shared/DataProviderFramework/dataProviders/DataProviderRegistry";
 import {
+    SettingsContextDelegateTopic,
+    SettingsContextStatus,
+} from "@modules/_shared/DataProviderFramework/delegates/SettingsContextDelegate";
+import {
     type DataProvider,
     DataProviderStatus,
 } from "@modules/_shared/DataProviderFramework/framework/DataProvider/DataProvider";
@@ -93,6 +97,34 @@ afterEach(() => {
 });
 
 describe("Stale fetches", () => {
+    test("refreshes the view when unavailable-setting details change", async () => {
+        const { manager, provider } = await addProviderWithPendingFetch();
+        const settings = provider.getSettingsContextDelegate();
+        vi.spyOn(settings, "getStatus").mockReturnValue(SettingsContextStatus.DASHBOARD_SETTING_UNAVAILABLE);
+        settings.getPublishSubscribeDelegate().notifySubscribers(SettingsContextDelegateTopic.STATUS);
+
+        const onGuiStateRevision = countGuiStateRevisions(manager);
+        settings.getPublishSubscribeDelegate().notifySubscribers(SettingsContextDelegateTopic.STATUS);
+
+        expect(onGuiStateRevision).toHaveBeenCalledTimes(1);
+        manager.beforeDestroy();
+    });
+
+    test("an unavailable dashboard setting cancels an in-flight fetch", async () => {
+        const { manager, provider } = await addProviderWithPendingFetch();
+        const settings = provider.getSettingsContextDelegate();
+        vi.spyOn(settings, "getStatus").mockReturnValue(SettingsContextStatus.DASHBOARD_SETTING_UNAVAILABLE);
+        settings.getPublishSubscribeDelegate().notifySubscribers(SettingsContextDelegateTopic.STATUS);
+
+        expect(provider.getStatus()).toBe(DataProviderStatus.DASHBOARD_SETTING_UNAVAILABLE);
+        takeFetch(false).resolve("stale data");
+        await vi.advanceTimersByTimeAsync(20);
+
+        expect(provider.getStatus()).toBe(DataProviderStatus.DASHBOARD_SETTING_UNAVAILABLE);
+        expect(provider.getData()).toBeNull();
+        manager.beforeDestroy();
+    });
+
     test("a fetch that finishes after its provider's tree was discarded changes nothing and publishes nothing", async () => {
         const { manager, provider } = await addProviderWithPendingFetch();
         manager.deserializeState(managerState([]));

@@ -4,75 +4,103 @@ import { useAtomValue } from "jotai";
 
 import type { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
 import { EnsembleSetAtom } from "@framework/GlobalAtoms";
+import type { SettingsContext } from "@framework/ModuleContext";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
+import type { StackedStatusItem, StatusStack } from "@framework/ModuleInstanceStatusManager";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import type { SettingsStatusWriter } from "@framework/StatusWriter";
-import type { SettingAnnotation } from "@lib/components/Setting";
-import { useFlagActionRequiredToStatusWriter } from "@modules/_shared/hooks/useAddStatusWriterMessages";
-import { propagateQueryErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
+import { isQueryLoading } from "@framework/utils/queryUtils";
+import type { FieldAnnotations } from "@lib/components/Setting";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 import { joinStringArrayToHumanReadableString } from "@modules/SimulationTimeSeries/utils/stringUtils";
 
+import type { Interfaces } from "../../interfaces";
 import { selectedVectorNamesAtom } from "../atoms/baseAtoms";
 import { ensembleVectorListsHelperAtom } from "../atoms/derivedAtoms";
 import { selectedEnsembleIdentsAtom } from "../atoms/persistableFixableAtoms";
 import { vectorListQueriesAtom } from "../atoms/queryAtoms";
 
+const MISSING_VECTORS_STACK: StatusStack = {
+    key: "missing-vectors",
+    title: "Vectors missing in some ensembles",
+    summarize: summarizeMissingVectors,
+};
+
+function summarizeMissingVectors(items: readonly StackedStatusItem[]): string {
+    const vectorNamesPerEnsemble = new Map<string, string[]>();
+    for (const item of items) {
+        const ensembleName = String(item.additionalInfo?.ensemble ?? "");
+        const vectorName = String(item.additionalInfo?.vector ?? "");
+        const vectorNames = vectorNamesPerEnsemble.get(ensembleName) ?? [];
+        vectorNames.push(vectorName);
+        vectorNamesPerEnsemble.set(ensembleName, vectorNames);
+    }
+
+    return Array.from(vectorNamesPerEnsemble.entries())
+        .map(function makeEnsembleSummary([ensembleName, vectorNames]) {
+            return `${joinStringArrayToHumanReadableString(vectorNames)} missing in ${ensembleName}`;
+        })
+        .join("; ");
+}
+
 /**
- * Single place for all `statusWriter` writes for the SimulationTimeSeries settings:
- * - Propagates vector list query errors.
+ * Single place for all status writes for the SimulationTimeSeries settings:
+ * - Reports vector list query errors.
  * - Exposes `handlePanelAnnotationsChange` for `Setting.Panel`'s `onAnnotationsChange`, so every
  *   field's error annotations are reported as ActionRequired without each field wiring it manually.
- * - Warns when a selected vector does not exist in one of the selected ensembles.
+ * - Warns when a valid selected vector does not exist in one of several selected ensembles. Vectors that exist in
+ *   none of them are invalid, which is shown on the field only.
  */
-export function useMakeSettingsStatusWriterMessages(
-    statusWriter: SettingsStatusWriter,
-    selectedVectorTags: string[],
-): {
-    handlePanelAnnotationsChange: (annotations: SettingAnnotation[]) => void;
+export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsContext<Interfaces>): {
+    handlePanelAnnotationsChange: (annotations: FieldAnnotations) => void;
 } {
+    const statusWriter = useStatusWriter(settingsContext);
+    const annotationsStatusWriter = useStatusWriter(settingsContext, { resetOnRender: false });
     const vectorListQueries = useAtomValue(vectorListQueriesAtom);
     const ensembleSet = useAtomValue(EnsembleSetAtom);
     const ensembleVectorListsHelper = useAtomValue(ensembleVectorListsHelperAtom);
     const selectedEnsembleIdents = useAtomValue(selectedEnsembleIdentsAtom).value ?? [];
     const selectedVectorNames = useAtomValue(selectedVectorNamesAtom);
-    const flagActionRequiredToStatusWriter = useFlagActionRequiredToStatusWriter(statusWriter);
 
-    propagateQueryErrorsToStatusWriter(vectorListQueries, statusWriter);
+    statusWriter.setLoading(vectorListQueries.some(isQueryLoading));
+    reportQueryErrors(statusWriter, vectorListQueries);
 
     const handlePanelAnnotationsChange = React.useCallback(
-        function handlePanelAnnotationsChange(annotations: SettingAnnotation[]) {
-            const invalidFieldValueMessages = annotations.filter((a) => a.type === "error").map((a) => a.message);
-            flagActionRequiredToStatusWriter(invalidFieldValueMessages);
+        function handlePanelAnnotationsChange(annotations: FieldAnnotations) {
+            annotationsStatusWriter.set(
+                Object.entries(annotations).flatMap(([fieldId, fieldAnnotations]) => {
+                    const error = fieldAnnotations.find((annotation) => annotation.type === "error");
+                    return error
+                        ? [{ category: StatusCategory.ACTION_REQUIRED, key: fieldId, message: error.message }]
+                        : [];
+                }),
+            );
         },
-        [flagActionRequiredToStatusWriter],
+        [annotationsStatusWriter],
     );
 
-    function warnIfVectorsMissingInEnsemble(
-        vectorNames: string[],
-        ensembleIdent: RegularEnsembleIdent | DeltaEnsembleIdent,
-    ) {
-        const missingVectors = vectorNames.filter(
-            (vector) => !ensembleVectorListsHelper.isVectorInEnsemble(ensembleIdent, vector),
-        );
-        if (missingVectors.length === 0) {
-            return;
-        }
-
+    function warnIfVectorsMissingInEnsemble(ensembleIdent: RegularEnsembleIdent | DeltaEnsembleIdent) {
         const ensembleDisplayName =
             ensembleSet.findEnsemble(ensembleIdent)?.getDisplayName() ?? ensembleIdent.toString();
-        const missingVectorsStr = joinStringArrayToHumanReadableString(missingVectors);
-        statusWriter.addWarning(`Vector ${missingVectorsStr} does not exist in ensemble ${ensembleDisplayName}`);
+
+        for (const vectorName of selectedVectorNames) {
+            if (ensembleVectorListsHelper.isVectorInEnsemble(ensembleIdent, vectorName)) {
+                continue;
+            }
+            statusWriter.addWarning(`Vector ${vectorName} does not exist in ensemble ${ensembleDisplayName}`, {
+                stack: MISSING_VECTORS_STACK,
+                additionalInfo: { vector: vectorName, ensemble: ensembleDisplayName },
+                log: true,
+            });
+        }
     }
 
-    if (selectedEnsembleIdents.length === 1) {
-        // selectedVectorNames is not updated until the VectorSelector re-validates and triggers onChange, so when a
-        // single ensemble is selected and no vectors are valid there, selectedVectorNames is empty. Fall back to the
-        // raw selectedVectorTags in that case so the warning still names the invalid vector(s).
-        const vectorNamesToValidate = selectedVectorNames.length > 0 ? selectedVectorNames : selectedVectorTags;
-        warnIfVectorsMissingInEnsemble(vectorNamesToValidate, selectedEnsembleIdents[0]);
-    }
-    for (const ensembleIdent of selectedEnsembleIdents) {
-        warnIfVectorsMissingInEnsemble(selectedVectorNames, ensembleIdent);
-    }
+    selectedEnsembleIdents.forEach((ensembleIdent, index) => {
+        const query = vectorListQueries[index];
+        if (query?.isEnabled && query.isSuccess) {
+            warnIfVectorsMissingInEnsemble(ensembleIdent);
+        }
+    });
 
     return { handlePanelAnnotationsChange };
 }

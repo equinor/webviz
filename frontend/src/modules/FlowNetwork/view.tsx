@@ -4,7 +4,7 @@ import type { DatedTree, EdgeMetadata, NodeMetadata } from "@webviz/group-tree-p
 import { GroupTreePlot } from "@webviz/group-tree-plot";
 
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { CircularProgress } from "@lib/components/CircularProgress";
 import { ContentError, ContentInfo } from "@modules/_shared/components/ContentMessage";
 import { simulationUnitReformat } from "@modules/_shared/reservoirSimulationStringUtils";
@@ -22,7 +22,7 @@ export function View({ viewContext }: ModuleViewProps<Interfaces>) {
     const queryStatus = viewContext.useSettingsToViewInterfaceValue("queryStatus");
     const areNetworkSelectionsValid = viewContext.useSettingsToViewInterfaceValue("areNetworkSelectionsValid");
 
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
     statusWriter.setLoading(queryStatus === QueryStatus.Loading);
 
     // Convert datedNetworks to datedTrees

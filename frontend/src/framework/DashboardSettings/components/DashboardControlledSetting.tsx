@@ -41,15 +41,21 @@ export function DashboardControlledSetting<TValue>(props: DashboardControlledSet
     const annotations = React.useMemo<SettingAnnotation[] | null>(
         () =>
             shouldReportInvalidDashboardValue
-                ? [{ type: "error", message: `Dashboard setting value for "${props.label}" is not valid here` }]
+                ? [
+                      {
+                          type: "info",
+                          message: `Dashboard setting value for "${props.label}" is not valid here`,
+                          source: "dashboardSetting",
+                      },
+                  ]
                 : null,
         [shouldReportInvalidDashboardValue, props.label],
     );
     const fieldStatus = shouldReportInvalidDashboardValue
-        ? { hasInvalidValue: true, hasError: false, hasWarning: false, hasInfo: false }
+        ? { hasInvalidValue: false, hasError: false, hasWarning: false, hasInfo: true }
         : null;
 
-    // Reported on behalf of the field the children render - the invalid value gets the Block icon in its section
+    // Reported on behalf of the field the children render.
     useSettingReportFieldAnnotations(annotations);
     useSettingReportFieldStatus(fieldStatus);
 
@@ -73,7 +79,7 @@ export function DashboardControlledSetting<TValue>(props: DashboardControlledSet
         if (!props.isValueValidHere) {
             return (
                 <i
-                    className={resolveClassNames("text-warning-subtle text-body-sm", {
+                    className={resolveClassNames("text-info-subtle text-body-sm", {
                         "opacity-50": props.isDisabled,
                     })}
                 >

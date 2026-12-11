@@ -30,6 +30,7 @@ export type DataProviderComponentProps = {
 export function DataProviderComponent(props: DataProviderComponentProps): React.ReactNode {
     const isExpanded = usePublishSubscribeTopicValue(props.dataProvider.getItemDelegate(), ItemDelegateTopic.EXPANDED);
     const status = usePublishSubscribeTopicValue(props.dataProvider, DataProviderTopic.STATUS);
+    usePublishSubscribeTopicValue(props.dataProvider, DataProviderTopic.REVISION_NUMBER);
     const isErrorOrInvalid = status === DataProviderStatus.ERROR || status === DataProviderStatus.INVALID_SETTINGS;
 
     function makeSetting(setting: SettingManager<any>) {
@@ -60,7 +61,13 @@ export function DataProviderComponent(props: DataProviderComponentProps): React.
             title={<EditName item={props.dataProvider} />}
             startAdornment={<StartActions dataProvider={props.dataProvider} />}
             endAdornment={<EndActions dataProvider={props.dataProvider} />}
-            headerClassNames={isErrorOrInvalid ? "bg-danger-canvas!" : undefined}
+            headerClassNames={
+                isErrorOrInvalid
+                    ? "bg-danger-canvas!"
+                    : status === DataProviderStatus.DASHBOARD_SETTING_UNAVAILABLE
+                      ? "bg-info-canvas!"
+                      : undefined
+            }
         >
             <div className="bg-neutral/20 relative">
                 <ErrorOverlay itemDelegate={props.dataProvider.getItemDelegate()} isExpanded={isExpanded} />
@@ -170,9 +177,17 @@ function EndActions(props: EndActionProps): React.ReactNode {
                 );
             }
         }
-        if (status === DataProviderStatus.INVALID_SETTINGS) {
+        if (
+            status === DataProviderStatus.INVALID_SETTINGS ||
+            status === DataProviderStatus.DASHBOARD_SETTING_UNAVAILABLE
+        ) {
             let errorMessage = "Invalid settings";
-            const invalidSettings = props.dataProvider.getSettingsContextDelegate().getInvalidSettings();
+            const settings = props.dataProvider.getSettingsContextDelegate();
+            const invalidSettings = settings.getInvalidSettings({
+                excludeDashboardControlled: true,
+                excludeBlocked: true,
+            });
+            const unavailableSettings = settings.getUnavailableDashboardSettings();
 
             if (invalidSettings.length > 0) {
                 errorMessage += `: ${invalidSettings.join(", ")}`;
@@ -182,18 +197,40 @@ function EndActions(props: EndActionProps): React.ReactNode {
             errorMessage += "\nClick to show the settings.";
 
             return (
-                <Tooltip key="invalid-settings" content={errorMessage} side="bottom">
-                    <Button
-                        onClick={() => props.dataProvider.getItemDelegate().setExpanded(true)}
-                        variant="ghost"
-                        tone="danger"
-                        size="small"
-                        iconOnly
-                        aria-label="Invalid settings - show the settings"
-                    >
-                        <Block style={{ fontSize: 16 }} />
-                    </Button>
-                </Tooltip>
+                <>
+                    {status === DataProviderStatus.INVALID_SETTINGS && (
+                        <Tooltip key="invalid-settings" content={errorMessage} side="bottom">
+                            <Button
+                                onClick={() => props.dataProvider.getItemDelegate().setExpanded(true)}
+                                variant="ghost"
+                                tone="danger"
+                                size="small"
+                                iconOnly
+                                aria-label="Invalid settings - show the settings"
+                            >
+                                <Block style={{ fontSize: 16 }} />
+                            </Button>
+                        </Tooltip>
+                    )}
+                    {unavailableSettings.length > 0 && (
+                        <Tooltip
+                            key="dashboard-setting-unavailable"
+                            content={`Dashboard setting unavailable: ${unavailableSettings.join(", ")}. Click to show the settings.`}
+                            side="bottom"
+                        >
+                            <Button
+                                onClick={() => props.dataProvider.getItemDelegate().setExpanded(true)}
+                                variant="ghost"
+                                tone="accent"
+                                size="small"
+                                iconOnly
+                                aria-label="Unavailable dashboard settings - show the settings"
+                            >
+                                <Block className="text-info-subtle" style={{ fontSize: 16 }} />
+                            </Button>
+                        </Tooltip>
+                    )}
+                </>
             );
         }
         if (status === DataProviderStatus.SUCCESS) {

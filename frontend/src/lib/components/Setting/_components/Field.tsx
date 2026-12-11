@@ -17,6 +17,7 @@ export type SettingAnnotation = {
     type: "warning" | "info" | "error";
     /** The message text displayed in the annotation. */
     message: string;
+    source?: string;
 };
 
 type PlainAnnotationStrings = {
