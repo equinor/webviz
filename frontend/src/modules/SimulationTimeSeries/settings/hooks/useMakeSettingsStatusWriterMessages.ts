@@ -54,11 +54,8 @@ function summarizeMissingVectors(items: readonly StackedStatusItem[]): string {
 export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsContext<Interfaces>): {
     handlePanelAnnotationsChange: (annotations: FieldAnnotations) => void;
 } {
-    const statusWriter = useStatusWriter(settingsContext, { groupKey: ["data"] });
-    const annotationsStatusWriter = useStatusWriter(settingsContext, {
-        groupKey: ["annotations"],
-        resetOnRender: false,
-    });
+    const statusWriter = useStatusWriter(settingsContext);
+    const annotationsStatusWriter = useStatusWriter(settingsContext, { resetOnRender: false });
     const vectorListQueries = useAtomValue(vectorListQueriesAtom);
     const ensembleSet = useAtomValue(EnsembleSetAtom);
     const ensembleVectorListsHelper = useAtomValue(ensembleVectorListsHelperAtom);

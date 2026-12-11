@@ -4,15 +4,9 @@ import { PrivateStatusWriter } from "./internal/PrivateStatusWriter";
 import type { ModuleSideContext, SettingsContext, ViewContext } from "./ModuleContext";
 import type { ModuleInstanceStatusController, StatusMessage } from "./ModuleInstanceStatusController";
 import { Origin, StatusMessageType, StatusSource } from "./ModuleInstanceStatusController";
-import type { Status, StatusAdditionalInfo, StatusGroupKey, StatusStack } from "./ModuleInstanceStatusManager";
+import type { Status, StatusAdditionalInfo, StatusStack } from "./ModuleInstanceStatusManager";
 
 export type StatusWriterOptions = {
-    /**
-     * Stable across dashboard reloads and unique within the module's view or settings.
-     * The side is added by the context, so view and settings can use the same keys.
-     * Writers sharing a group key replace each other's statuses.
-     */
-    groupKey: StatusGroupKey;
     /**
      * Whether the statuses are reset on every render. Defaults to `true`: statuses added during a render are
      * published after it, as the current status of what was rendered.
@@ -54,22 +48,22 @@ export interface StatusWriter {
 
 /**
  * Returns a status writer for the view or settings whose context is passed.
- * Each call is a separate contributor, so nested components don't replace each other's statuses.
+ * Each call is a separate contributor with its own group, so writers never replace each other's statuses.
  * Its statuses are removed when the component unmounts.
  */
 export function useStatusWriter(
     context: Pick<ModuleSideContext<any>, "getStatusManager" | "getLogger">,
-    options: StatusWriterOptions,
+    options?: StatusWriterOptions,
 ): StatusWriter {
     const statusManager = context.getStatusManager();
-    const groupKey = options.groupKey;
-    const resetOnRender = options.resetOnRender ?? true;
+    const contributorId = React.useId();
+    const resetOnRender = options?.resetOnRender ?? true;
     const logger = context.getLogger();
 
     const [statusWriter] = React.useState(
-        () => new PrivateStatusWriter(statusManager, groupKey, resetOnRender, logger),
+        () => new PrivateStatusWriter(statusManager, [contributorId], resetOnRender, logger),
     );
-    statusWriter.beginRender(groupKey, resetOnRender, logger);
+    statusWriter.beginRender(resetOnRender, logger);
 
     React.useEffect(function publishStatuses() {
         statusWriter.publish();

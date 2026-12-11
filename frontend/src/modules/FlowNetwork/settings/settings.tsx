@@ -50,12 +50,9 @@ import { realizationFlowNetworkQueryAtom } from "./atoms/queryAtoms";
 
 export function Settings({ workbenchSession, settingsContext }: ModuleSettingsProps<Interfaces>) {
     const ensembleSet = useEnsembleSet(workbenchSession);
-    const statusWriter = useStatusWriter(settingsContext, { groupKey: ["data"] });
-    const annotationsStatusWriter = useStatusWriter(settingsContext, {
-        groupKey: ["annotations"],
-        resetOnRender: false,
-    });
-    const dashboardStatusWriter = useStatusWriter(settingsContext, { groupKey: ["dashboard-settings"] });
+    const statusWriter = useStatusWriter(settingsContext);
+    const annotationsStatusWriter = useStatusWriter(settingsContext, { resetOnRender: false });
+    const dashboardStatusWriter = useStatusWriter(settingsContext);
 
     const availableRealizations = useAtomValue(availableRealizationsAtom);
     const availableTreeTypes = useAtomValue(availableTreeTypesAtom);

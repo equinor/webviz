@@ -165,7 +165,7 @@ export function ProviderVisualizationWrapper(props: ProviderVisualizationWrapper
     const { trajectoryData, limitDomainToData, providerManager, ...rest } = props;
 
     const factoryProduct = useLogViewerVisualizationProduct(providerManager);
-    const dashboardStatusWriter = useStatusWriter(props.moduleProps.viewContext, { groupKey: ["dashboard-settings"] });
+    const dashboardStatusWriter = useStatusWriter(props.moduleProps.viewContext);
     for (const message of factoryProduct?.aggregatedDashboardSettingMessages ?? []) {
         dashboardStatusWriter.flagDashboardSettingUnavailable(message);
     }

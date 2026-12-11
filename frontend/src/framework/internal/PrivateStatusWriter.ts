@@ -1,5 +1,3 @@
-import { isEqual } from "lodash-es";
-
 import type { ModuleInstanceLog } from "@framework/ModuleInstanceLog";
 import type { ModuleInstanceStatusManager, StatusGroupKey } from "@framework/ModuleInstanceStatusManager";
 import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
@@ -18,10 +16,10 @@ import { makeStatusIdentity } from "./PrivateModuleInstanceStatusManager";
  */
 export class PrivateStatusWriter implements StatusWriter {
     private readonly _statusManager: ModuleInstanceStatusManager;
-    private _groupKey: StatusGroupKey;
+    private readonly _groupKey: StatusGroupKey;
     private _resetOnRender: boolean;
     private _logger: ModuleInstanceLog | null;
-    private _publishedGroupKey: StatusGroupKey | null = null;
+    private _isPublished = false;
     private _isMounted = false;
     private _statuses: StatusToWrite[] = [];
     private _isLoading = false;
@@ -40,8 +38,7 @@ export class PrivateStatusWriter implements StatusWriter {
         this._logger = logger;
     }
 
-    beginRender(groupKey: StatusGroupKey, resetOnRender: boolean, logger: ModuleInstanceLog | null): void {
-        this._groupKey = groupKey;
+    beginRender(resetOnRender: boolean, logger: ModuleInstanceLog | null): void {
         this._resetOnRender = resetOnRender;
         this._logger = logger;
         if (resetOnRender) {
@@ -89,13 +86,8 @@ export class PrivateStatusWriter implements StatusWriter {
      */
     publish(): void {
         this._isMounted = true;
-
-        if (this._publishedGroupKey && !isEqual(this._publishedGroupKey, this._groupKey)) {
-            this._statusManager.clearGroup(this._publishedGroupKey);
-        }
-
         this._statusManager.setGroup(this._groupKey, this._statuses, this._isLoading);
-        this._publishedGroupKey = this._groupKey;
+        this._isPublished = true;
         this.logNewStatuses();
     }
 
@@ -104,9 +96,9 @@ export class PrivateStatusWriter implements StatusWriter {
      */
     unpublish(): void {
         this._isMounted = false;
-        if (this._publishedGroupKey) {
-            this._statusManager.clearGroup(this._publishedGroupKey);
-            this._publishedGroupKey = null;
+        if (this._isPublished) {
+            this._statusManager.clearGroup(this._groupKey);
+            this._isPublished = false;
         }
     }
 

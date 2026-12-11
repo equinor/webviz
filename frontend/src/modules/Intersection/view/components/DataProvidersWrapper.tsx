@@ -155,7 +155,7 @@ VISUALIZATION_ASSEMBLER.registerDataProviderTransformers(
 
 export function DataProvidersWrapper(props: DataProvidersWrapperProps): React.ReactNode {
     const statusWriter = useViewStatusWriter(props.viewContext);
-    const dashboardStatusWriter = useStatusWriter(props.viewContext, { groupKey: ["dashboard-settings"] });
+    const dashboardStatusWriter = useStatusWriter(props.viewContext);
 
     const fieldIdentifier = props.dataProviderManager.getGlobalSetting("fieldId");
 

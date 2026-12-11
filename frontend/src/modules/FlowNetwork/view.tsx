@@ -22,7 +22,7 @@ export function View({ viewContext }: ModuleViewProps<Interfaces>) {
     const queryStatus = viewContext.useSettingsToViewInterfaceValue("queryStatus");
     const areNetworkSelectionsValid = viewContext.useSettingsToViewInterfaceValue("areNetworkSelectionsValid");
 
-    const statusWriter = useStatusWriter(viewContext, { groupKey: ["data"] });
+    const statusWriter = useStatusWriter(viewContext);
     statusWriter.setLoading(queryStatus === QueryStatus.Loading);
 
     // Convert datedNetworks to datedTrees

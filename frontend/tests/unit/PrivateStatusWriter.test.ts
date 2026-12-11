@@ -29,7 +29,7 @@ function makeRenderingWriter(logger: ModuleInstanceLog | null) {
 
     // Like `useStatusWriter`: reset on render, publish after it
     return function render(write: (statusWriter: PrivateStatusWriter) => void) {
-        writer.beginRender(["data"], true, logger);
+        writer.beginRender(true, logger);
         write(writer);
         writer.publish();
     };

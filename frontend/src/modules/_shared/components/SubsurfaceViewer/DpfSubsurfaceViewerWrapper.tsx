@@ -122,7 +122,7 @@ export function DpfSubsurfaceViewerWrapper(props: DpfSubsurfaceViewerWrapperProp
     }, [props.customHoverDataTransformations]);
 
     const statusWriter = useViewStatusWriter(props.viewContext);
-    const dashboardStatusWriter = useStatusWriter(props.viewContext, { groupKey: ["dashboard-settings"] });
+    const dashboardStatusWriter = useStatusWriter(props.viewContext);
 
     const usedPolylineIds = props.visualizationAssemblerProduct.accumulatedData.polylineIds;
 

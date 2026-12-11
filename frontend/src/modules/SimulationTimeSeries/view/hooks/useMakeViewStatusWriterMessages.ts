@@ -31,7 +31,7 @@ export function useMakeViewStatusWriterMessages(
     parameterDisplayName: string | null,
     ensemblesWithoutParameter: (RegularEnsemble | DeltaEnsemble)[],
 ) {
-    const statusWriter = useStatusWriter(viewContext, { groupKey: ["data"] });
+    const statusWriter = useStatusWriter(viewContext);
     const ensembleSet = useAtomValue(EnsembleSetAtom);
     const resampleFrequency = useAtomValue(resampleFrequencyAtom);
     const vectorSpecifications = useAtomValue(vectorSpecificationsAtom);
