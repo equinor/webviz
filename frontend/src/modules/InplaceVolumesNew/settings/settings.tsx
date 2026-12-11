@@ -28,12 +28,21 @@ import { createHoverTextForVolume } from "@modules/_shared/InplaceVolumes/volume
 import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
-import { PlotType, plotTypeToStringMapping, type InplaceVolumesPlotOptions } from "../typesAndEnums";
+import {
+    orderPlotStatistics,
+    PLOT_STATISTIC_LABELS,
+    PLOT_STATISTICS_DISPLAY_ORDER,
+    PlotType,
+    plotTypeToStringMapping,
+    type InplaceVolumesPlotOptions,
+    type PlotStatistic,
+} from "../typesAndEnums";
 import { BarSortBy } from "../view/utils/plotly/bar";
 
 import {
     plotOptionsAtom,
     selectedIndexValueCriteriaAtom,
+    selectedPlotStatisticsAtom,
     selectedPlotTypeAtom,
     showTableAtom,
 } from "./atoms/baseAtoms";
@@ -85,6 +94,7 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
     const [selectedPlotType, setSelectedPlotType] = useAtom(selectedPlotTypeAtom);
     const [selectedIndexValueCriteria, setSelectedIndexValueCriteria] = useAtom(selectedIndexValueCriteriaAtom);
     const [plotOptions, setPlotOptions] = useAtom(plotOptionsAtom);
+    const [selectedPlotStatistics, setSelectedPlotStatistics] = useAtom(selectedPlotStatisticsAtom);
     const [showTable, setShowTable] = useAtom(showTableAtom);
 
     propagateAllApiErrorsToStatusWriter(tableDefinitionsQueryResult.errors, statusWriter);
@@ -150,6 +160,10 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
     for (const [type, label] of Object.entries(plotTypeToStringMapping)) {
         plotTypeOptions.push({ label, value: type as PlotType });
     }
+    const plotStatisticOptions: ComboboxItem<PlotStatistic>[] = PLOT_STATISTICS_DISPLAY_ORDER.map((statistic) => ({
+        value: statistic,
+        label: PLOT_STATISTIC_LABELS[statistic],
+    }));
 
     const showFaciesFractionGroupingWarning =
         selectedFirstResultName.value === "FACIES_FRACTION" &&
@@ -332,6 +346,18 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
                             size="small"
                         />
                     )}
+                </Setting.Field>
+
+                <Setting.Field label="Statistics">
+                    <Combobox
+                        value={selectedPlotStatistics}
+                        items={plotStatisticOptions}
+                        multiple
+                        showClearAllButton
+                        disabled={selectedPlotType !== PlotType.CONVERGENCE && !plotOptions.showStatisticalMarkers}
+                        placeholder="Select statistics..."
+                        onValueChange={(values) => setSelectedPlotStatistics(orderPlotStatistics(values))}
+                    />
                 </Setting.Field>
 
                 <Setting.Field label="Axes" stacked>

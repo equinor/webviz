@@ -1,7 +1,11 @@
 import type { BarData, BoxData, HistogramData, ScatterData, ViolinData } from "plotly.js";
 
 import type { Table } from "@modules/_shared/InplaceVolumes/Table";
-import { PlotType } from "@modules/InplaceVolumesNew/typesAndEnums";
+import {
+    PLOT_STATISTICS_DISPLAY_ORDER,
+    PlotType,
+    type PlotStatistic,
+} from "@modules/InplaceVolumesNew/typesAndEnums";
 
 import type { ColorEntry } from "./GroupedTableData";
 import { makePlotlyBarTraces, type BarSortBy } from "./plotly/bar";
@@ -19,6 +23,7 @@ export type MakePlotDataOptions = {
     histogramBins: number;
     barSortBy: BarSortBy;
     showStatisticalMarkers: boolean;
+    selectedStatistics?: readonly PlotStatistic[];
     showRealizationPoints: boolean;
     showPercentageInBar: boolean;
     showStatisticalLabels: boolean;
@@ -37,6 +42,7 @@ export function makePlotData({
     histogramBins,
     barSortBy,
     showStatisticalMarkers,
+    selectedStatistics = PLOT_STATISTICS_DISPLAY_ORDER,
     showRealizationPoints,
     showPercentageInBar,
     showStatisticalLabels,
@@ -58,13 +64,14 @@ export function makePlotData({
                         color,
                         histogramBins,
                         showStatisticalMarkers,
+                        selectedStatistics,
                         showRealizationPoints,
                         showPercentageInBar,
                         showStatisticalLabels,
                     ),
                 );
             } else if (plotType === PlotType.CONVERGENCE) {
-                data.push(...makeConvergencePlot(title, table, firstResultName, color));
+                data.push(...makeConvergencePlot(title, table, firstResultName, color, selectedStatistics));
             } else if (plotType === PlotType.DISTRIBUTION) {
                 data.push(
                     ...makeDensityPlot(
@@ -74,12 +81,21 @@ export function makePlotData({
                         color,
                         showRealizationPoints,
                         showStatisticalMarkers,
+                        selectedStatistics,
                         showStatisticalLabels,
                     ),
                 );
             } else if (plotType === PlotType.BOX) {
                 data.push(
-                    ...makeBoxPlot(title, table, firstResultName, color, showStatisticalMarkers, showRealizationPoints),
+                    ...makeBoxPlot(
+                        title,
+                        table,
+                        firstResultName,
+                        color,
+                        showStatisticalMarkers,
+                        selectedStatistics,
+                        showRealizationPoints,
+                    ),
                 );
             } else if (plotType === PlotType.BAR) {
                 data.push(
@@ -91,6 +107,7 @@ export function makePlotData({
                         color,
                         barSortBy,
                         showStatisticalMarkers,
+                        selectedStatistics,
                     ),
                 );
             }
@@ -147,6 +164,7 @@ function makeBarPlot(
     color: string,
     barSortBy: BarSortBy,
     showStatisticalMarkers: boolean,
+    selectedStatistics: readonly PlotStatistic[],
 ): PlotTrace[] {
     const resultColumn = table.getColumn(resultName);
 
@@ -167,10 +185,17 @@ function makeBarPlot(
         color,
         barSortBy,
         showStatisticalMarkers,
+        selectedStatistics,
     });
 }
 
-function makeConvergencePlot(title: string, table: Table, resultName: string, color: string): PlotTrace[] {
+function makeConvergencePlot(
+    title: string,
+    table: Table,
+    resultName: string,
+    color: string,
+    selectedStatistics: readonly PlotStatistic[],
+): PlotTrace[] {
     const realColumn = table.getColumn("REAL");
     const resultColumn = table.getColumn(resultName);
     if (!realColumn) {
@@ -182,7 +207,7 @@ function makeConvergencePlot(title: string, table: Table, resultName: string, co
 
     const realValues = realColumn.getAllRowValues() as number[];
     const resultValues = resultColumn.getAllRowValues() as number[];
-    return makePlotlyConvergenceTraces({ title, realValues, resultValues, color });
+    return makePlotlyConvergenceTraces({ title, realValues, resultValues, color, selectedStatistics });
 }
 
 function makeHistogram(
@@ -192,6 +217,7 @@ function makeHistogram(
     color: string,
     numBins: number,
     showStatisticalMarkers: boolean,
+    selectedStatistics: readonly PlotStatistic[],
     showRealizationPoints: boolean,
     showPercentageInBar: boolean,
     showStatisticalLabels: boolean,
@@ -209,6 +235,7 @@ function makeHistogram(
         color,
         numBins,
         showStatisticalMarkers,
+        selectedStatistics,
         showRealizationPoints,
         showStatisticalLabels,
         showPercentageInBar,
@@ -222,6 +249,7 @@ function makeDensityPlot(
     color: string,
     showRealizationPoints: boolean,
     showStatisticalMarkers: boolean,
+    selectedStatistics: readonly PlotStatistic[],
     showStatisticalLabels: boolean,
 ): PlotTrace[] {
     const resultColumn = table.getColumn(resultName);
@@ -239,6 +267,7 @@ function makeDensityPlot(
         resultName,
         showRealizationPoints,
         showStatisticalMarkers,
+        selectedStatistics,
         showStatisticalLabels,
     });
 }
@@ -249,6 +278,7 @@ function makeBoxPlot(
     resultName: string,
     color: string,
     showStatisticalMarkers: boolean,
+    selectedStatistics: readonly PlotStatistic[],
     showRealizationPoints: boolean,
 ): PlotTrace[] {
     const resultColumn = table.getColumn(resultName);
@@ -262,6 +292,7 @@ function makeBoxPlot(
         resultName,
         color,
         showStatisticalMarkers,
+        selectedStatistics,
         showRealizationPoints,
     });
 }
