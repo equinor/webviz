@@ -10,6 +10,7 @@
 ### Changed
 
 - **Design matrix parameters**: Numeric design matrix parameters are now treated as continuous instead of discrete, and are shown on a logarithmic axis when their values resemble a log distribution.
+- **Parameter/Response - Scatter plot**: Logarithmic parameters are now plotted on a logarithmic x-axis.
 
 ## November 2026
 
