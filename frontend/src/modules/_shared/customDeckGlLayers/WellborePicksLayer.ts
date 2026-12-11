@@ -1,7 +1,7 @@
 import type { CompositeLayerProps, FilterContext, Layer, UpdateParameters } from "@deck.gl/core";
 import { CompositeLayer } from "@deck.gl/core";
 import { GeoJsonLayer, TextLayer } from "@deck.gl/layers";
-import type { ReportBoundingBoxAction } from "@webviz/subsurface-viewer/dist/layers/utils/layerTools";
+import type { ReportBoundingBoxAction } from "@webviz/subsurface-viewer/dist/layers/utils/deckglTools";
 import type { BoundingBox3D } from "@webviz/subsurface-viewer/dist/utils";
 import type { Feature, FeatureCollection } from "geojson";
 
