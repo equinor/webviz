@@ -12,6 +12,8 @@ class WorkerConfig:
     sb_emulator_connection_string: str | None
     sb_payload_fernet_key: str
     max_concurrent_tasks: int
+    internal_api_fernet_key: str
+    primary_backend_url: str
     redis_cache_url: str
     sumo_env: str
 
@@ -35,6 +37,8 @@ def load_worker_config_from_env() -> WorkerConfig:
         sb_emulator_connection_string=sb_dest.emulator_connection_string,
         sb_payload_fernet_key=os.environ["WEBVIZ_SERVICE_BUS_PAYLOAD_FERNET_KEY"],
         max_concurrent_tasks=int(os.getenv("WEBVIZ_PYWORKER_MAX_CONCURRENT_TASKS", "1")),
+        internal_api_fernet_key=os.environ["WEBVIZ_INTERNAL_API_FERNET_KEY"],
+        primary_backend_url="http://backend-primary:5000",
         redis_cache_url=f"redis://:{redis_password}@redis-cache:6379",
         sumo_env=os.getenv("WEBVIZ_SUMO_ENV", "prod"),
     )

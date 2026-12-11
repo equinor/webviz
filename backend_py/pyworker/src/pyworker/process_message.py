@@ -11,8 +11,11 @@ from webviz_server_schemas.pyworker.messages import WorkerOperation
 
 from .utils.worker_logging import LogScope
 from .utils.abort_signal import AbortSignal
+from .task_services import TaskServices
 from .task_exceptions import TaskFailedError, TaskDeferredError, TaskAbortedError, TaskInternalError
+from .task_runner import run_tracked_user_task_async
 from .tasks.dev_test_task import dev_test_task_async
+from .tasks.dev_test_user_task import dev_test_user_task_async
 
 _logger = logging.getLogger(__name__)
 _tracer = trace.get_tracer(__name__)
@@ -20,7 +23,11 @@ _tracer = trace.get_tracer(__name__)
 
 # pylint: disable-next=too-many-statements
 async def process_message_async(
-    receiver: ServiceBusReceiver, msg: ServiceBusReceivedMessage, _abort_signal: AbortSignal
+    receiver: ServiceBusReceiver,
+    msg: ServiceBusReceivedMessage,
+    max_delivery_count: int,
+    task_services: TaskServices,
+    abort_signal: AbortSignal,
 ) -> None:
     """
     Processes a single Service Bus message, dispatching to the appropriate handler based on the
@@ -45,7 +52,12 @@ async def process_message_async(
             try:
                 match worker_op:
                     case WorkerOperation.DEV_TEST:
-                        await dev_test_task_async(msg)
+                        await dev_test_task_async(msg, task_services)
+
+                    case WorkerOperation.DEV_TEST_USER:
+                        await run_tracked_user_task_async(
+                            msg, max_delivery_count, task_services, abort_signal, dev_test_user_task_async
+                        )
 
                     case _:
                         err_msg = f"Unknown worker operation: {worker_op}"
