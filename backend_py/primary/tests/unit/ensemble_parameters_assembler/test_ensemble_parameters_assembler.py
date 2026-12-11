@@ -6,7 +6,7 @@ import pytest
 
 from webviz_services.ensemble_parameters_assembler import ensemble_parameters_assembler
 from webviz_services.ensemble_parameters_assembler.ensemble_parameters_assembler import EnsembleParametersAssembler
-from webviz_services.service_exceptions import InvalidDataError, MultipleDataMatchesError, NoDataError, Service
+from webviz_services.service_exceptions import InvalidDataError, MultipleDataMatchesError, NoDataError
 from webviz_services.sumo_access.case_inspector import CaseInspector
 from webviz_services.sumo_access import parameter_access
 from webviz_services.sumo_access.ensemble_lineage import ResolvedEnsemble, RestartChain
@@ -98,15 +98,9 @@ class _AssemblerHarness:
     def __init__(self, tables: dict[tuple[str, str], list[pa.Table]], chain: RestartChain) -> None:
         self.tables = tables
         self.chain = chain
-        self.legacy_parameters: list[EnsembleParameter] = []
-        self.has_legacy_parameters = True
+        self.legacy_parameters: list[EnsembleParameter] | None = None
         self.child_realizations = [0, 1, 2]
         self.sampled_realization_parameter_names: set[str] | None = None
-
-    def _make_legacy_mock(self) -> AsyncMock:
-        if self.has_legacy_parameters:
-            return AsyncMock(return_value=self.legacy_parameters)
-        return AsyncMock(side_effect=NoDataError("No parameters stored in Sumo", Service.SUMO))
 
     async def run_async(self) -> ParametersAndSensitivities:
         def _search_context_factory(sumo: Any) -> _FakeSearchContext:  # pylint: disable=unused-argument
@@ -115,7 +109,9 @@ class _AssemblerHarness:
         with (
             patch.object(parameter_access, "SearchContext", side_effect=_search_context_factory),
             patch.object(ensemble_parameters_assembler, "get_restart_chain_async", AsyncMock(return_value=self.chain)),
-            patch.object(ParameterAccess, "get_legacy_parameters_async", self._make_legacy_mock()),
+            patch.object(
+                ParameterAccess, "get_legacy_parameters_async", AsyncMock(return_value=self.legacy_parameters)
+            ),
             patch.object(
                 CaseInspector, "get_realizations_in_ensemble_async", AsyncMock(return_value=self.child_realizations)
             ),
@@ -136,7 +132,9 @@ class _AssemblerHarness:
         with (
             patch.object(parameter_access, "SearchContext", side_effect=_search_context_factory),
             patch.object(ensemble_parameters_assembler, "get_restart_chain_async", restart_chain_mock),
-            patch.object(ParameterAccess, "get_legacy_parameters_async", self._make_legacy_mock()),
+            patch.object(
+                ParameterAccess, "get_legacy_parameters_async", AsyncMock(return_value=self.legacy_parameters)
+            ),
             patch.object(
                 CaseInspector, "get_realizations_in_ensemble_async", AsyncMock(return_value=self.child_realizations)
             ),
@@ -247,17 +245,16 @@ async def test_assembler_conflict_error_is_not_wrapped_in_exception_group_async(
         await harness.run_async()
 
 
-async def test_assembler_legacy_child_with_ancestors_warns_and_does_not_merge_async() -> None:
-    chain = RestartChain(ensemble=CHILD, ancestors=[PARENT], unresolved_ensemble_uuid=None, truncated=False)
+async def test_assembler_legacy_child_returns_own_parameters_without_restart_merging_async() -> None:
+    chain = RestartChain(ensemble=CHILD, ancestors=[PARENT], unresolved_ensemble_uuid="uuid-deleted", truncated=True)
     harness = _AssemblerHarness({("case-b", "iter-3"): [PARENT_TABLE]}, chain)
     harness.legacy_parameters = [_param("LEGACY", [1.0, 2.0])]
 
     result = await harness.run_async()
 
     assert [p.name for p in result.parameters] == ["LEGACY"]
-    assert len(result.warnings) == 1
-    assert "Case B/iter-3" in result.warnings[0]
-    assert "not stored as a standard result" in result.warnings[0]
+    assert not result.warnings
+    assert result.has_unresolved_restart_ensemble is False
 
 
 async def test_assembler_non_standard_parameters_warning_is_kept_in_warnings_async() -> None:
@@ -289,43 +286,6 @@ async def test_assembler_flags_unresolved_restart_ensemble_for_caching_async() -
     assert (await harness.run_async()).has_unresolved_restart_ensemble is True
     harness.chain = _NO_RESTART
     assert (await harness.run_async()).has_unresolved_restart_ensemble is False
-
-
-async def test_assembler_legacy_child_with_unresolved_parent_warns_async() -> None:
-    chain = RestartChain(ensemble=CHILD, ancestors=[], unresolved_ensemble_uuid="uuid-deleted", truncated=False)
-    harness = _AssemblerHarness({}, chain)
-    harness.legacy_parameters = [_param("LEGACY", [1.0, 2.0])]
-
-    result = await harness.run_async()
-
-    assert [p.name for p in result.parameters] == ["LEGACY"]
-    assert len(result.warnings) == 1
-    assert "uuid-deleted" in result.warnings[0]
-    assert "could not be found" in result.warnings[0]
-    assert result.has_unresolved_restart_ensemble is False
-
-
-async def test_assembler_legacy_child_with_self_restart_warns_async() -> None:
-    chain = RestartChain(ensemble=CHILD, ancestors=[], unresolved_ensemble_uuid=None, truncated=True)
-    harness = _AssemblerHarness({}, chain)
-    harness.legacy_parameters = [_param("LEGACY", [1.0, 2.0])]
-
-    result = await harness.run_async()
-
-    assert len(result.warnings) == 1
-    assert "refers to the ensemble itself" in result.warnings[0]
-
-
-async def test_assembler_legacy_child_with_truncated_chain_does_not_claim_combination_async() -> None:
-    chain = RestartChain(ensemble=CHILD, ancestors=[PARENT], unresolved_ensemble_uuid=None, truncated=True)
-    harness = _AssemblerHarness({("case-b", "iter-3"): [PARENT_TABLE]}, chain)
-    harness.legacy_parameters = [_param("LEGACY", [1.0, 2.0])]
-
-    result = await harness.run_async()
-
-    assert [p.name for p in result.parameters] == ["LEGACY"]
-    assert len(result.warnings) == 1
-    assert "were not combined" in result.warnings[0]
 
 
 async def test_assembler_sensitivities_use_child_only_when_child_has_own_parameters_async() -> None:
@@ -361,7 +321,6 @@ async def test_assembler_sensitivities_fallback_to_nearest_overlapping_ancestor_
     harness = _AssemblerHarness(
         {("case-b", "iter-3"): [disjoint_parent_table], ("case-b", "iter-2"): [PARENT_TABLE]}, chain
     )
-    harness.has_legacy_parameters = False
     harness.child_realizations = [0, 1]
 
     sensitivities, _ = await harness.run_sensitivities_async()
@@ -384,9 +343,8 @@ async def test_assembler_sensitivities_fallback_for_real_only_child_table_async(
 
 async def test_assembler_sensitivities_non_restart_without_parameters_raises_async() -> None:
     harness = _AssemblerHarness({}, _NO_RESTART)
-    harness.has_legacy_parameters = False
 
-    with pytest.raises(NoDataError, match="No parameters stored in Sumo"):
+    with pytest.raises(NoDataError, match="does not have any parameters stored in Sumo"):
         await harness.run_sensitivities_async()
 
 
@@ -405,7 +363,6 @@ async def test_assembler_warns_for_ancestor_table_without_parameter_columns_asyn
 async def test_assembler_child_without_own_parameters_inherits_from_parent_async() -> None:
     chain = RestartChain(ensemble=CHILD, ancestors=[PARENT], unresolved_ensemble_uuid=None, truncated=False)
     harness = _AssemblerHarness({("case-b", "iter-3"): [PARENT_TABLE]}, chain)
-    harness.has_legacy_parameters = False
     harness.child_realizations = [0, 1]
 
     result = await harness.run_async()
@@ -421,16 +378,14 @@ async def test_assembler_child_without_own_parameters_inherits_from_parent_async
 
 async def test_assembler_child_without_own_parameters_and_without_restart_raises_async() -> None:
     harness = _AssemblerHarness({}, _NO_RESTART)
-    harness.has_legacy_parameters = False
 
-    with pytest.raises(NoDataError, match="No parameters stored in Sumo"):
+    with pytest.raises(NoDataError, match="does not have any parameters stored in Sumo"):
         await harness.run_async()
 
 
 async def test_assembler_child_without_own_parameters_and_unresolved_parent_raises_async() -> None:
     chain = RestartChain(ensemble=CHILD, ancestors=[], unresolved_ensemble_uuid="uuid-deleted", truncated=False)
     harness = _AssemblerHarness({}, chain)
-    harness.has_legacy_parameters = False
 
     with pytest.raises(NoDataError, match="uuid-deleted"):
         await harness.run_async()
@@ -439,7 +394,6 @@ async def test_assembler_child_without_own_parameters_and_unresolved_parent_rais
 async def test_assembler_child_without_own_parameters_and_parent_without_table_raises_async() -> None:
     chain = RestartChain(ensemble=CHILD, ancestors=[PARENT], unresolved_ensemble_uuid=None, truncated=False)
     harness = _AssemblerHarness({}, chain)
-    harness.has_legacy_parameters = False
 
     with pytest.raises(NoDataError, match="Case B/iter-3 has no standard-result parameters"):
         await harness.run_async()

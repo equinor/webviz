@@ -133,17 +133,16 @@ class ParameterAccess:
             )
             return None
 
-    async def get_legacy_parameters_async(self) -> list[EnsembleParameter]:
+    async def get_legacy_parameters_async(self) -> list[EnsembleParameter] | None:
         """Retrieve parameters for an ensemble using legacy result aggregation.
 
         This method is used as a fallback when standard result parameters are not available.
         It aggregates per-realization parameters.
 
         Returns:
-            List of EnsembleParameter objects
+            List of EnsembleParameter objects, or None if no per-realization parameters exist
 
         Raises:
-            NoDataError: If no per-realization parameters exist
             ServiceRequestError: If parameter aggregation fails
             InvalidDataError: If aggregation returns unexpected object type
         """
@@ -157,7 +156,7 @@ class ParameterAccess:
 
         realization_count = await parameter_realization_context.length_async()
         if realization_count == 0:
-            raise make_no_parameters_error(self._case_uuid, self._ensemble_name)
+            return None
 
         # Aggregate all parameters or use existing aggregation (handled by fmu-sumo)
         parameter_table_context = self._ensemble_context.parameters
