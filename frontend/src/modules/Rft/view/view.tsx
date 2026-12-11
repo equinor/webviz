@@ -8,7 +8,7 @@ import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { useViewStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { CircularProgress } from "@lib/components/CircularProgress";
-import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
+import { useElementSize } from "@lib/hooks/useElementSize";
 import { ContentMessage, ContentMessageType } from "@modules/_shared/components/ContentMessage/contentMessage";
 import { Plot } from "@modules/_shared/components/Plot";
 import { makeDistinguishableEnsembleDisplayName } from "@modules/_shared/ensembleNameUtils";
@@ -28,7 +28,7 @@ const PLOT_CONFIG: Partial<Config> = { scrollZoom: true };
 
 export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfaces>) {
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
-    const wrapperDivSize = useElementBoundingRect(wrapperDivRef);
+    const wrapperDivSize = useElementSize(wrapperDivRef);
     const ensembleSet = useEnsembleSet(workbenchSession);
 
     const wellName = viewContext.useSettingsToViewInterfaceValue("wellName");
