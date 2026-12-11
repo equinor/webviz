@@ -74,9 +74,7 @@ describe("computeLogSpaceKernelDensity", () => {
         expect(kde.meanLog10).toBeCloseTo(0, 10);
 
         // Away from the edges, a log-uniform sample over 4 decades should have density ~0.25 per decade.
-        const interior = kde.gridLog10
-            .map((t, i) => ({ t, d: kde.density[i] }))
-            .filter(({ t }) => t > -1.5 && t < 1.5);
+        const interior = kde.gridLog10.map((t, i) => ({ t, d: kde.density[i] })).filter(({ t }) => t > -1.5 && t < 1.5);
         expect(interior.length).toBeGreaterThan(0);
         for (const { d } of interior) {
             expect(d).toBeGreaterThan(0.22);

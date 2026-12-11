@@ -33,6 +33,13 @@ export function ParameterSortingInfoContent(): React.ReactElement {
 
                 <div className="bg-info-canvas p-4xs rounded">
                     <Paragraph size="sm" tone="info">
+                        <strong>Note:</strong> Both metrics are computed from histograms of the prior and posterior
+                        values. Logarithmic parameters are binned in log space, matching how they are plotted.
+                    </Paragraph>
+                </div>
+
+                <div className="bg-info-canvas p-4xs rounded">
+                    <Paragraph size="sm" tone="info">
                         <strong>Note:</strong> For independent ensemble mode, only alphabetical sorting is available.
                     </Paragraph>
                 </div>

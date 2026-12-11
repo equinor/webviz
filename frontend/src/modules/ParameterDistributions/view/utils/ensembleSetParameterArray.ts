@@ -67,3 +67,16 @@ export function makeEnsembleSetParameterArray(
 
     return parameterDataArr;
 }
+
+/**
+ * Whether the parameter should be treated on a logarithmic scale (plotted on a log axis, binned in log10 space).
+ * This requires a logarithmic parameter whose values are all positive.
+ */
+export function usesLogarithmicScale(parameterData: EnsembleSetParameterArray): boolean {
+    if (parameterData.isLogarithmic !== true) {
+        return false;
+    }
+    return parameterData.ensembleParameterRealizationAndValues.every((ensembleData) =>
+        ensembleData.values.every((value) => value > 0),
+    );
+}

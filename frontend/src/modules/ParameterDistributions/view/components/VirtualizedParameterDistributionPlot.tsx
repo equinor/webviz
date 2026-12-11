@@ -7,8 +7,8 @@ import { Plot } from "@modules/_shared/components/Plot";
 
 import type { HistogramMode } from "../../typesAndEnums";
 import { ParameterDistributionPlotType } from "../../typesAndEnums";
-import type { EnsembleSetParameterArray } from "../utils/ensembleSetParameterArray";
-import { generateLayoutForParameter, generateTracesForParameter, shouldUseLogarithmicXAxis } from "../utils/plotUtils";
+import { usesLogarithmicScale, type EnsembleSetParameterArray } from "../utils/ensembleSetParameterArray";
+import { generateLayoutForParameter, generateTracesForParameter } from "../utils/plotUtils";
 import type { TraceGenerationOptions } from "../utils/plotUtils";
 
 type ParameterDistributionPlotProps = {
@@ -47,7 +47,7 @@ function SingleParameterPlot({
         showIndividualRealizationValues,
         showPercentilesAndMeanLines,
         histogramMode,
-        xAxisIsLogarithmic: shouldUseLogarithmicXAxis(parameterData),
+        xAxisIsLogarithmic: usesLogarithmicScale(parameterData),
     };
 
     const traces = generateTracesForParameter(parameterData, traceOptions);

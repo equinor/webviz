@@ -21,18 +21,6 @@ export interface TraceGenerationOptions {
     xAxisIsLogarithmic: boolean;
 }
 
-/**
- * A logarithmic x-axis is used for logarithmic parameters, but only when every value is positive.
- */
-export function shouldUseLogarithmicXAxis(parameterData: EnsembleSetParameterArray): boolean {
-    if (parameterData.isLogarithmic !== true) {
-        return false;
-    }
-    return parameterData.ensembleParameterRealizationAndValues.every((ensembleData) =>
-        ensembleData.values.every((value) => value > 0),
-    );
-}
-
 function makeTransparentColor(color: string, opacity: number): string {
     const parsed = parse(color);
     if (!parsed) {
@@ -351,7 +339,9 @@ export function generateTracesForParameter(
     const traces: Data[] = [];
 
     if (plotType === ParameterDistributionPlotType.HISTOGRAM && isLogarithmic) {
-        traces.push(...createLogSpaceHistogramTraces(parameterData.ensembleParameterRealizationAndValues, histogramMode));
+        traces.push(
+            ...createLogSpaceHistogramTraces(parameterData.ensembleParameterRealizationAndValues, histogramMode),
+        );
     }
 
     parameterData.ensembleParameterRealizationAndValues.forEach((ensembleData, index) => {
