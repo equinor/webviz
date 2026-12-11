@@ -6,7 +6,7 @@ import { Checkbox } from "@lib/components/Checkbox";
 
 import { useTableRootContext } from "../_contexts/tableRootContext";
 import { useTableSectionContext } from "../_contexts/tableSectionContext";
-import { useSelectionContext } from "../_contexts/tableSelectionContext";
+import { useTableSelectionContext } from "../_contexts/tableSelectionContext";
 
 export type CheckboxCellProps = {
     disabled?: boolean;
@@ -15,7 +15,7 @@ export type CheckboxCellProps = {
 
 export function TableCheckbox(props: CheckboxCellProps): React.ReactNode {
     const { compact } = useTableRootContext();
-    const { selectedKeys, selectionState, isMultiSelect, deselectAll, selectAll } = useSelectionContext();
+    const { selectedKeys, selectionState, isMultiSelect, deselectAll, selectAll } = useTableSelectionContext();
     const sectionContext = useTableSectionContext();
     const size = useComponentSize();
 
@@ -32,7 +32,7 @@ export function TableCheckbox(props: CheckboxCellProps): React.ReactNode {
                 checked={props.rowKey !== undefined && selectedKeys.includes(props.rowKey)}
                 // No event listener needed; it's handled by the row's onClick
                 onClick={(e) => {
-                    e.preventDefault();
+                    // e.preventDefault();
                     e.preventBaseUIHandler();
                 }}
             />

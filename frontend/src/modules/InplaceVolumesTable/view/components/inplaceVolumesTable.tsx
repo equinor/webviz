@@ -5,7 +5,6 @@ import { Clear, Download } from "@mui/icons-material";
 import type { EnsembleSet } from "@framework/EnsembleSet";
 import { Button } from "@lib/components/Button";
 import { Table } from "@lib/components/Table";
-import { TableCompositions } from "@lib/components/Table/compositions";
 import type { TableSortState } from "@lib/components/Table/typesAndEnums";
 import { TextInput } from "@lib/components/TextInput";
 import { useDebouncedOnChange } from "@lib/hooks/usedDebouncedStateEmit";
@@ -212,18 +211,15 @@ export function InplaceVolumesTable(props: InplaceVolumesTableProps): React.Reac
                         />
                     </Table.Head>
 
-                    <Table.Body onPointerLeave={() => props.onHover(null)}>
-                        <TableCompositions.VirtualizedRows rows={collatedRows}>
-                            {(row) => (
-                                <TableRowComp
-                                    key={row.__id}
-                                    row={row}
-                                    layout={layout}
-                                    formatDisplayValue={formatDisplayValue}
-                                    onHover={props.onHover}
-                                />
-                            )}
-                        </TableCompositions.VirtualizedRows>
+                    <Table.Body getRowKey="__id" rows={collatedRows} onPointerLeave={() => props.onHover(null)}>
+                        {(row) => (
+                            <TableRowComp
+                                row={row}
+                                layout={layout}
+                                formatDisplayValue={formatDisplayValue}
+                                onHover={props.onHover}
+                            />
+                        )}
                     </Table.Body>
                 </Table.Root>
             </div>

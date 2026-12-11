@@ -2,7 +2,7 @@ import React from "react";
 
 import type { SelectionState } from "../typesAndEnums";
 
-export type SelectionContextType = {
+export type TableSelectionContextType = {
     allKeys: unknown[];
     selectedKeys: unknown[];
     disabledKeys: unknown[];
@@ -24,10 +24,10 @@ export type SelectionContextType = {
     deselectAll: () => void;
 };
 
-export const SelectionContext = React.createContext<SelectionContextType | undefined>(undefined);
+export const TableSelectionContext = React.createContext<TableSelectionContextType | undefined>(undefined);
 
-export function useSelectionContext(): SelectionContextType {
-    const context = React.useContext(SelectionContext);
+export function useTableSelectionContext(): TableSelectionContextType {
+    const context = React.useContext(TableSelectionContext);
     if (!context) {
         throw new Error("useSelection must be used within SelectionProvider");
     }

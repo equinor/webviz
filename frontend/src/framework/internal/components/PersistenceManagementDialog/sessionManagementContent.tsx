@@ -10,21 +10,18 @@ import { edsDateRangeToIsoStringRange } from "@framework/utils/edsDateUtils";
 import type { EdsDateRange } from "@framework/utils/edsDateUtils";
 import type { Workbench } from "@framework/Workbench";
 import { Button } from "@lib/components/Button";
-import { Checkbox } from "@lib/components/Checkbox";
 import { CircularProgress } from "@lib/components/CircularProgress";
 import { DateRangePicker } from "@lib/components/DateRangePicker";
 import { Field } from "@lib/components/Field";
 import { Hidden } from "@lib/components/Hidden";
 import { Separator } from "@lib/components/Separator";
-import { Table } from "@lib/components/Table";
+import { Table, useTableRowFocusContext } from "@lib/components/Table";
 import { TableCompositions } from "@lib/components/Table/compositions";
-import { ROW_HEIGHT_PX } from "@lib/components/Table/constants";
 import type { TableSortState } from "@lib/components/Table/typesAndEnums";
 import { SortDirection as TableSortDirection } from "@lib/components/Table/typesAndEnums";
 import { TextInput } from "@lib/components/TextInput";
 import { Tooltip } from "@lib/components/Tooltip";
 import { Typography } from "@lib/components/Typography";
-import { Virtualization } from "@lib/components/Virtualization";
 import { useDebouncedOnChange } from "@lib/hooks/usedDebouncedStateEmit";
 import { formatDate } from "@lib/utils/dates";
 
@@ -316,13 +313,14 @@ function SessionTable(props: SessionTableProps) {
         props.onSelectedSessionsChange(checked ? [...otherSessions, session] : otherSessions);
     }
 
-    function handleRowClick(session: SessionMetadata_api) {
-        props.onSelectedSessionsChange([session]);
-    }
-
     const onTableScrollIndexChange = React.useCallback((start: number, end: number) => {
         setVisibleRowRange({ start, end });
     }, []);
+
+    function handleRowSelectionChange(sessionIds: string[]) {
+        const selectedSessions = tableData.filter((s) => sessionIds.includes(s.id));
+        onSelectedSessionsChange(selectedSessions);
+    }
 
     React.useEffect(
         function maybeRefetchNextPageEffect() {
@@ -346,19 +344,19 @@ function SessionTable(props: SessionTableProps) {
         //     filter: false,
         // },
         <Table.Root
-            layoutClassName="h-full"
-            size="small"
             overflowWrapperRef={wrapperRef}
-            sortable
-            // Selection is fully controlled here; the table's own toggle-on-click handler is intentionally not used
-            selectable="multiple"
+            layoutClassName="h-full"
             fixed
+            size="small"
+            sortable
             columnSorting={tableSortState}
+            selectable="multiple"
+            disableSelectAll
             rowSelection={selectedSessionIds}
             onChangeColumnSort={setTableSortState}
+            onChangeRowSelection={handleRowSelectionChange}
         >
             <Table.Head sticky>
-                <Table.Column colKey="select" width={60} sortable={false} />
                 <Table.Column colKey="title" widthInPercent={25}>
                     Title
                 </Table.Column>
@@ -375,36 +373,35 @@ function SessionTable(props: SessionTableProps) {
                     Actions
                 </Table.Column>
             </Table.Head>
-            <Table.Body emptyMessage="No sessions found.">
-                <Virtualization
-                    // ! Note the implementation here, to support both a virtualized container AND a pending rows at the same time, we need to let the virtualizer handle each item so it knows how much padding is needed.
-                    containerRef={wrapperRef}
-                    placeholderComponent="tr"
-                    items={tableDataWithPendingRows}
-                    itemSize={ROW_HEIGHT_PX["small"]}
-                    direction="vertical"
-                    renderItem={(item: SessionMetadata_api | typeof PENDING_ROW, idx) => {
-                        if (item === PENDING_ROW) {
-                            return <TableCompositions.PendingRow key={`pending-row--${idx}`} />;
-                        } else {
-                            return (
-                                <SessionRow
-                                    key={item.id}
-                                    item={item}
-                                    selected={selectedSessionIds.includes(item.id)}
-                                    deletePending={props.deletePending}
-                                    onSelectedChange={handleToggleSessionSelected}
-                                    onClick={handleRowClick}
-                                    onDoubleClick={props.onOpenSession}
-                                    onOpen={props.onOpenSession}
-                                    onEdit={props.onEditSession}
-                                    onDelete={props.onDeleteSession}
-                                />
-                            );
-                        }
-                    }}
-                    onScroll={onTableScrollIndexChange}
-                />
+            <Table.Body
+                emptyMessage="No sessions found."
+                rows={tableDataWithPendingRows}
+                virtualizationProps={{ onScroll: onTableScrollIndexChange }}
+                getRowDisabled={(item) => item === PENDING_ROW}
+                getRowKey={(item, idx) => {
+                    if (item === PENDING_ROW) return `pending-row--${idx}`;
+                    return item.id;
+                }}
+            >
+                {(item, _, idx) => {
+                    if (item === PENDING_ROW) {
+                        return <TableCompositions.PendingRow key={`pending-row--${idx}`} />;
+                    } else {
+                        return (
+                            <SessionRow
+                                key={item.id}
+                                item={item}
+                                selected={selectedSessionIds.includes(item.id)}
+                                deletePending={props.deletePending}
+                                onSelectedChange={handleToggleSessionSelected}
+                                onDoubleClick={props.onOpenSession}
+                                onOpen={props.onOpenSession}
+                                onEdit={props.onEditSession}
+                                onDelete={props.onDeleteSession}
+                            />
+                        );
+                    }
+                }}
             </Table.Body>
         </Table.Root>
     );
@@ -415,7 +412,6 @@ type SessionRowProps = {
     selected: boolean;
     deletePending: boolean;
     onSelectedChange: (session: SessionMetadata_api, selected: boolean) => void;
-    onClick: (session: SessionMetadata_api) => void;
     onDoubleClick: (sessionId: string) => void;
     onOpen: (sessionId: string) => void;
     onEdit: (session: SessionMetadata_api) => void;
@@ -424,26 +420,12 @@ type SessionRowProps = {
 
 function SessionRow(props: SessionRowProps) {
     const { item } = props;
+
+    const tableSelectionContext = useTableRowFocusContext();
+    const rowIsFocused = tableSelectionContext?.currentFocus === item.id;
+
     return (
-        <Table.Row
-            rowKey={item.id}
-            onClick={() => props.onClick(item)}
-            onDoubleClick={() => props.onDoubleClick(item.id)}
-        >
-            {/* Stop propagation on the cell, since the checkbox also dispatches a click on its hidden input */}
-            <Table.Cell
-                onClick={(evt) => evt.stopPropagation()}
-                onDoubleClick={(evt) => evt.stopPropagation()}
-                noPadding
-                layoutClassName="px-sm"
-            >
-                <Checkbox
-                    size="small"
-                    aria-label={`Select session ${item.title}`}
-                    checked={props.selected}
-                    onCheckedChange={(checked) => props.onSelectedChange(item, checked)}
-                />
-            </Table.Cell>
+        <Table.Row rowKey={item.id} onDoubleClick={() => props.onDoubleClick(item.id)}>
             <Table.Cell>{item.title} </Table.Cell>
             <Table.Cell>{item.description || <span className="text-current/50 italic">N/A</span>}</Table.Cell>
             <Table.Cell>{formatDate(new Date(item.updatedAt))}</Table.Cell>
@@ -457,6 +439,8 @@ function SessionRow(props: SessionRowProps) {
                 <div className="px-sm gap-x-3xs flex items-center">
                     <Tooltip content="Open session" side="top">
                         <Button
+                            // We avoid tab-navigation into non-focused rows; this follows aria rules for data-grids
+                            tabIndex={rowIsFocused ? 0 : -1}
                             variant="ghost"
                             tone="accent"
                             size="small"
@@ -469,6 +453,7 @@ function SessionRow(props: SessionRowProps) {
                     </Tooltip>
                     <Tooltip content="Edit title and description" side="top">
                         <Button
+                            tabIndex={rowIsFocused ? 0 : -1}
                             variant="ghost"
                             tone="accent"
                             size="small"
@@ -481,6 +466,7 @@ function SessionRow(props: SessionRowProps) {
                     </Tooltip>
                     <Tooltip content="Delete session" side="top">
                         <Button
+                            tabIndex={rowIsFocused ? 0 : -1}
                             variant="ghost"
                             tone="danger"
                             size="small"

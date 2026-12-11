@@ -5,6 +5,7 @@ import { withDefaults } from "@lib/components/_shared/utils/defaultProps";
 import { getNextTextSize, getTextSizeForSelectableSize } from "@lib/components/_shared/utils/size";
 import { resolveWrapperProps, type ComponentWrapperProps } from "@lib/components/_shared/utils/wrapperProps";
 import { Typography } from "@lib/components/Typography";
+import type { VirtualizationProps } from "@lib/components/Virtualization";
 import { Virtualization } from "@lib/components/Virtualization";
 import { ensureKeyboardSelectionInView, handleListKeyboardNavigation } from "@lib/utils/listKeyboardNavigation";
 
@@ -12,7 +13,7 @@ import { useTableColumnContext } from "../_contexts/tableColumnContext";
 import { useTableRootContext } from "../_contexts/tableRootContext";
 import { TableRowFocusContext } from "../_contexts/tableRowFocusContext";
 import { TableSectionContext } from "../_contexts/tableSectionContext";
-import { useSelectionContext } from "../_contexts/tableSelectionContext";
+import { useTableSelectionContext } from "../_contexts/tableSelectionContext";
 import { ROW_HEIGHT_PX, ROW_HEIGHT_PX_COMPACT } from "../constants";
 
 import { Cell } from "./cell";
@@ -32,16 +33,17 @@ export type TableBodyProps<TRow> = {
     /**
      * @default "id"
      */
-    getRowKey?: string | ((row: TRow) => unknown);
+    getRowKey?: string | ((row: TRow, idx: number) => unknown);
     /**
      * @default "disabled"
      */
-    getRowDisabled?: string | ((row: TRow) => boolean);
+    getRowDisabled?: string | ((row: TRow, idx: number) => boolean);
 
     /** Message shown when the table has no data rows. Set to `false` to disable. @default "No data found" */
     emptyMessage?: string | false;
     /** The table rows. */
     children?: NodeOrRowRenderFunc<TRow>;
+    virtualizationProps?: Partial<Pick<VirtualizationProps, "startIndex" | "onScroll" | "itemSize">>;
 } & Omit<ComponentWrapperProps<React.HTMLAttributes<HTMLTableSectionElement>>, "children">;
 
 const DEFAULT_PROPS = {
@@ -49,6 +51,7 @@ const DEFAULT_PROPS = {
     getRowKey: "id",
     getRowDisabled: "disabled",
     rows: [],
+    virtualizationProps: {},
 } satisfies Partial<TableBodyProps<any>>;
 
 export function BodyComp<TRow>(
@@ -56,11 +59,19 @@ export function BodyComp<TRow>(
     ref: React.ForwardedRef<HTMLTableSectionElement>,
 ): React.ReactNode {
     const defaultedProps = withDefaults(props, DEFAULT_PROPS);
-    const baseProps = resolveWrapperProps(defaultedProps, "emptyMessage", "pageSize");
+    const baseProps = resolveWrapperProps(
+        defaultedProps,
+        "emptyMessage",
+        "pageSize",
+        "rows",
+        "getRowKey",
+        "getRowDisabled",
+        "virtualizationProps",
+    );
 
     const { tableBodyHeight, overflowWrapperRef, compact } = useTableRootContext();
     const { selectedKeys, isMultiSelect, isSelectable, registerDisabledKeys, registerKeys, setSelectedKeys } =
-        useSelectionContext();
+        useTableSelectionContext();
 
     const componentSize = useComponentSize();
 
@@ -80,8 +91,8 @@ export function BodyComp<TRow>(
         const disabledIndices: number[] = [];
 
         defaultedProps.rows.forEach((row, i) => {
-            const rowKey = getByFunctionOrKey(defaultedProps.getRowKey, row);
-            const disabled = getByFunctionOrKey(defaultedProps.getRowDisabled, row);
+            const rowKey = getByFunctionOrKey(defaultedProps.getRowKey, row, i);
+            const disabled = getByFunctionOrKey(defaultedProps.getRowDisabled, row, i);
 
             if (disabled) disabledIndices.push(i);
             if (disabled) disabledKeys.push(rowKey);
@@ -125,6 +136,9 @@ export function BodyComp<TRow>(
                 setVirtualizationStartIndex(
                     ensureKeyboardSelectionInView(reportedVirtualizationStartIndex, res.newFocusIndex, pageSize),
                 );
+
+                // Occasionally, nested items (such as action buttons) might have grabbed focus. We re-grab focus to more closely resemble proper aria
+                innerRef.current?.focus();
             }
 
             if (res.newAnchorIndex !== undefined) {
@@ -182,10 +196,16 @@ export function BodyComp<TRow>(
                 placeholderComponent="tr"
                 itemSize={rowHeightPx}
                 startIndex={virtualizationStartIndex}
-                onScroll={setReportedVirtualizationStartIndex}
-                renderItem={(r, i) =>
-                    children(r, getRowProps(r, defaultedProps.getRowKey, defaultedProps.getRowDisabled), i)
-                }
+                {...defaultedProps.virtualizationProps}
+                onScroll={(s, e) => {
+                    setReportedVirtualizationStartIndex(s);
+                    defaultedProps.virtualizationProps.onScroll?.(s, e);
+                }}
+                renderItem={(r, i) => {
+                    const props = getRowProps(r, i, defaultedProps.getRowKey, defaultedProps.getRowDisabled);
+
+                    return <React.Fragment key={String(props.rowKey)}>{children(r, props, i)}</React.Fragment>;
+                }}
             />
         );
     }
@@ -225,7 +245,7 @@ function NoDataRow(props: { message: string | false }) {
     if (props.message === false || props.message === "") return null;
 
     return (
-        <Row layoutClassName="not-only:hidden" selectable={false}>
+        <Row hideCheckboxCell layoutClassName="not-only:hidden " selectable={false}>
             <Cell colSpan={columnContext.leafCount}>
                 <Typography italic layoutClassName="opacity-50" size={getNextTextSize(textSize, 1)}>
                     {props.message}
@@ -235,26 +255,34 @@ function NoDataRow(props: { message: string | false }) {
     );
 }
 
-function getByFunctionOrKey<TRow, V>(keyOrFunction: string | ((row: TRow) => V), row: TRow): V {
+function getByFunctionOrKey<TRow, V>(
+    keyOrFunction: string | ((row: TRow, i: number) => V),
+    row: TRow,
+    i: number,
+): V | undefined {
     if (typeof keyOrFunction === "function") {
-        return keyOrFunction(row);
+        return keyOrFunction(row, i);
     }
 
     if (typeof row === "object" && row !== null) {
         return Object(row)[keyOrFunction];
     }
 
-    throw new Error(`Row is not an object, cannot get key "${keyOrFunction}"`);
+    return undefined;
 }
 
 function getRowProps(
     row: any,
-    getRowKey: string | ((row: any) => unknown),
-    getRowDisabled: string | ((row: any) => boolean),
+    index: number,
+    getRowKey: string | ((row: any, i: number) => unknown),
+    getRowDisabled: string | ((row: any, i: number) => boolean),
 ) {
+    const disabled = getByFunctionOrKey(getRowDisabled, row, index);
+    const rowKey = getByFunctionOrKey(getRowKey, row, index);
+
     return {
-        rowKey: getByFunctionOrKey(getRowKey, row),
-        disabled: getByFunctionOrKey(getRowDisabled, row),
+        rowKey: rowKey,
+        selectable: disabled !== undefined ? !disabled : undefined,
     };
 }
 

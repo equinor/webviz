@@ -16,7 +16,7 @@ import { SortDirection } from "./typesAndEnums";
 import type { TableRootProps, TableRowProps } from ".";
 import { Table } from ".";
 
-type TExampleData = { id: number; email: string; name: string };
+type TExampleData = { id: number; email: string; name: string; disabled?: true };
 const EXAMPLE_DATA: TExampleData[] = [
     { id: 0, name: "Grace Wilson", email: "wilson.g@example.com" },
     { id: 1, name: "David Brown", email: "d.brown@example.com" },
@@ -24,7 +24,7 @@ const EXAMPLE_DATA: TExampleData[] = [
     { id: 3, name: "Alice Johnson", email: "ajohnson@example.com" },
     { id: 4, name: "Henry Moore", email: "moore.h@example.com" },
     { id: 5, name: "Iris Taylor", email: "t.iris@example.com" },
-    { id: 6, name: "Bob Smith", email: "smithb@example.com" },
+    { id: 6, name: "Bob Smith", email: "smithb@example.com", disabled: true },
     { id: 7, name: "Emma Davis", email: "e.davis@example.com" },
     { id: 8, name: "Carol Williams", email: "c.williams@example.com" },
     { id: 9, name: "Frank Miller", email: "millerf@example.com" },
@@ -268,19 +268,36 @@ export const NestedHeaders: Story = {
                     </Table.Column>
                 </Table.Head>
 
-                <Table.Body>
-                    <Table.Row rowKey="0">
-                        <Table.Cell>0</Table.Cell>
-                        <Table.Cell>Grace</Table.Cell>
-                        <Table.Cell>Wilson</Table.Cell>
-                        <Table.Cell>wilson.g@example.com</Table.Cell>
-                        <Table.Cell>+1-555-0100</Table.Cell>
-                        <Table.Cell>+1-555-0101</Table.Cell>
-                        <Table.Cell>2024-01-15</Table.Cell>
-                        <Table.Cell>09:30:00</Table.Cell>
-                        <Table.Cell>2024-01-20</Table.Cell>
-                        <Table.Cell>Active</Table.Cell>
-                    </Table.Row>
+                <Table.Body
+                    rows={[
+                        {
+                            id: 0,
+                            firstName: "Grace",
+                            lastname: "Wilson",
+                            mail: "wilson.g@example.com",
+                            mobile: "+1-555-0100",
+                            landline: "+1-555-0101",
+                            createdDate: "2024-01-15",
+                            createdTime: "09:30:00",
+                            modifiedDate: "2024-01-20",
+                            status: "Active",
+                        },
+                    ]}
+                >
+                    {(r, p) => (
+                        <Table.Row {...p}>
+                            <Table.Cell>{r.id}</Table.Cell>
+                            <Table.Cell>{r.firstName}</Table.Cell>
+                            <Table.Cell>{r.lastname}</Table.Cell>
+                            <Table.Cell>{r.mail}</Table.Cell>
+                            <Table.Cell>{r.mobile}</Table.Cell>
+                            <Table.Cell>{r.landline}</Table.Cell>
+                            <Table.Cell>{r.createdDate}</Table.Cell>
+                            <Table.Cell>{r.createdTime}</Table.Cell>
+                            <Table.Cell>{r.modifiedDate}</Table.Cell>
+                            <Table.Cell>{r.status}</Table.Cell>
+                        </Table.Row>
+                    )}
                 </Table.Body>
             </Table.Root>
         );
@@ -331,10 +348,7 @@ export const Compact: Story = {
                 <Table.Column colKey="name">Name</Table.Column>
                 <Table.Column colKey="email">Email</Table.Column>
             </Table.Head>
-            <Table.Body rows={EXAMPLE_DATA}>
-                {renderRow}
-                {renderRow}
-            </Table.Body>
+            <Table.Body rows={EXAMPLE_DATA}>{renderRow}</Table.Body>
         </Table.Root>
     ),
 };
@@ -503,8 +517,8 @@ export const WithSortableList: Story = {
 function renderRow(row: TExampleData, props: TableRowProps) {
     return (
         <Table.Row key={row.id} {...props}>
-            {Object.values(row).map((v) => (
-                <Table.Cell key={v}>{v}</Table.Cell>
+            {Object.entries(row).map(([k, v]) => (
+                <React.Fragment key={k}>{k !== "disabled" && <Table.Cell>{v}</Table.Cell>}</React.Fragment>
             ))}
         </Table.Row>
     );

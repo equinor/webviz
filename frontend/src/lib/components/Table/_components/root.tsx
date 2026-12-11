@@ -59,7 +59,25 @@ export type TableRootProps<TKey = unknown> = {
     BaseProps;
 
 export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function Root(props, ref): React.ReactNode {
-    const { sortable, selectable, onChangeColumnSort, ...otherProps } = props;
+    const { sortable, selectable, onChangeColumnSort } = props;
+    const baseProps = resolveWrapperProps(
+        props,
+        "height",
+        "maxHeight",
+        "width",
+        "overflowWrapperRef",
+        "children",
+        "size",
+        "compact",
+        "fixed",
+        "sortable",
+        "columnSorting",
+        "disableSelectAll",
+        "selectable",
+        "rowSelection",
+        "onChangeColumnSort",
+        "onChangeRowSelection",
+    );
 
     const innerTableRef = React.useRef<HTMLTableElement>(null);
     const innerWrapperRef = React.useRef<HTMLDivElement>(null);
@@ -93,19 +111,7 @@ export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function 
     );
 
     const size = useComponentSize(props);
-    const baseProps = resolveWrapperProps(
-        otherProps,
-        "size",
-        "children",
-        "compact",
-        "fixed",
-        "columnSorting",
-        "rowSelection",
-        "height",
-        "maxHeight",
-        "width",
-        "overflowWrapperRef",
-    );
+
     const { className: wrapperClassName, style: wrapperStyle, ...tableBaseProps } = baseProps;
 
     const headChild = recursivelyFindHeadChild(props.children);
@@ -143,7 +149,7 @@ export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function 
                     sortable: false,
                     layoutClassName: "px-2xs",
                 },
-                content: <TableCheckbox />,
+                content: !props.disableSelectAll && <TableCheckbox />,
                 isPinned: true,
                 pinLeftOffset: 0,
                 columns: [],
@@ -158,7 +164,7 @@ export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function 
         }
 
         return colMeta;
-    }, [headChild, selectable, size]);
+    }, [headChild, props.disableSelectAll, selectable, size]);
 
     // Calculate available body height if the table was to fill the wrapper. This is used for the PendingRows "fill" option to automatically fill the remaining space in the table body.
     // ! This assumes that header and footer sizes are static, and only re-triggers if the wrapper size changes
@@ -252,6 +258,7 @@ export const Root = React.forwardRef<HTMLTableElement, TableRootProps>(function 
                         <TableColumnContext.Provider value={headColumnMetaData}>
                             {/* @ts-expect-error -- Type narrowing doesn't fully agree here  */}
                             <SelectionWrapper
+                                disableSelectAll={props.disableSelectAll}
                                 rowSelection={props.rowSelection}
                                 selectable={props.selectable}
                                 onChangeRowSelection={props.onChangeRowSelection}

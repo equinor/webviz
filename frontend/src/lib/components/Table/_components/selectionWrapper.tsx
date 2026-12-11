@@ -3,13 +3,19 @@ import React from "react";
 
 import { useOptInControlledValue } from "@lib/hooks/useOptInControlledValue";
 
-import type { SelectionContextType } from "../_contexts/tableSelectionContext";
-import { SelectionContext } from "../_contexts/tableSelectionContext";
+import type { TableSelectionContextType } from "../_contexts/tableSelectionContext";
+import { TableSelectionContext } from "../_contexts/tableSelectionContext";
 
 export type SelectProps<TKey = unknown> =
-    | { selectable?: boolean; rowSelection?: null | TKey; onChangeRowSelection?: (selection: null | any) => void }
+    | {
+          disableSelectAll?: never;
+          selectable?: boolean;
+          rowSelection?: null | TKey;
+          onChangeRowSelection?: (selection: null | any) => void;
+      }
     | {
           selectable: "multiple";
+          disableSelectAll?: boolean;
           rowSelection?: TKey[];
           onChangeRowSelection?: (rowKey: any[]) => void;
       };
@@ -71,7 +77,7 @@ export function SelectionWrapper(props: SelectProps & { children?: ReactNode }) 
         }
     }
 
-    const value: SelectionContextType = {
+    const value: TableSelectionContextType = {
         allKeys: keys,
         selectedKeys: rowSelectState,
         disabledKeys: disabledKeys,
@@ -92,7 +98,7 @@ export function SelectionWrapper(props: SelectProps & { children?: ReactNode }) 
         setSelectedKeys: setSelectedRows,
 
         selectAll: () => {
-            if (selectable === "multiple") {
+            if (selectable === "multiple" && !props.disableSelectAll) {
                 setSelectedRows(keys.filter((key) => !disabledKeys.includes(key)));
             }
         },
@@ -102,5 +108,5 @@ export function SelectionWrapper(props: SelectProps & { children?: ReactNode }) 
         },
     };
 
-    return <SelectionContext.Provider value={value}>{props.children}</SelectionContext.Provider>;
+    return <TableSelectionContext.Provider value={value}>{props.children}</TableSelectionContext.Provider>;
 }

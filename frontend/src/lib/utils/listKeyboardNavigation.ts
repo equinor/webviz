@@ -64,7 +64,9 @@ export function handleListKeyboardNavigation<T>(args: ListKeyboardNavigationHand
         if (args.event.shiftKey && args.allowMultiselect) {
             const [from, to] = sortBy([args.currentAnchorIndex, newFocusIndex]);
 
-            const newSelection = args.listItems.slice(from, to + 1).filter((o, i) => !args.disabledIndices.includes(i));
+            const newSelection = args.listItems
+                .slice(from, to + 1)
+                .filter((o, i) => !args.disabledIndices.includes(from + i));
 
             return {
                 newFocusIndex,

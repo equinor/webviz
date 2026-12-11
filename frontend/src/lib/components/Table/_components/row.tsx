@@ -8,7 +8,7 @@ import { useTableColumnContext } from "../_contexts/tableColumnContext";
 import { TableRootContext, useTableRootContext } from "../_contexts/tableRootContext";
 import { useTableRowFocusContext } from "../_contexts/tableRowFocusContext";
 import { useTableSectionContext } from "../_contexts/tableSectionContext";
-import { useSelectionContext } from "../_contexts/tableSelectionContext";
+import { useTableSelectionContext } from "../_contexts/tableSelectionContext";
 
 import { Cell } from "./cell";
 import type { ColumnMetaData } from "./column";
@@ -30,19 +30,29 @@ export type TableRowProps = {
     /** The table cells to render. */
     children?: React.ReactNode;
 
+    hideCheckboxCell?: boolean;
+
     /** Internal: Specifies what columns to use for each cell in the set. Defaults to the leaf columns */
     _columns?: ColumnMetaData[];
 } & ComponentWrapperProps<React.TableHTMLAttributes<HTMLTableRowElement>>;
 
 export const Row = React.forwardRef<HTMLTableRowElement, TableRowProps>(function Row(props, ref): React.ReactNode {
-    const baseProps = resolveWrapperProps(props, "rowKey", "sortable", "selectable", "inheritColumnProps");
+    const baseProps = resolveWrapperProps(
+        props,
+        "rowKey",
+        "sortable",
+        "selectable",
+        "inheritColumnProps",
+        "hideCheckboxCell",
+        "_columns",
+    );
 
     const rootContext = useTableRootContext();
     const sectionContext = useTableSectionContext();
     const columnContext = useTableColumnContext();
     const rowSelectContext = useTableRowFocusContext();
 
-    const { selectedKeys, toggleSelection, isSelectable, isMultiSelect } = useSelectionContext();
+    const { selectedKeys, toggleSelection, isSelectable, isMultiSelect } = useTableSelectionContext();
 
     const selectable = props.selectable ?? isSelectable;
     const rowIsSelectable = selectable && sectionContext === "body";
@@ -50,20 +60,20 @@ export const Row = React.forwardRef<HTMLTableRowElement, TableRowProps>(function
 
     const extraCols = [];
 
-    if (sectionContext === "body" && isMultiSelect) {
+    if (!props.hideCheckboxCell && sectionContext === "body" && isMultiSelect) {
         extraCols.push(
             <Cell key={"--checkbox"}>
-                <TableCheckbox rowKey={props.rowKey} />
+                <TableCheckbox rowKey={props.rowKey} disabled={!rowIsSelectable} />
             </Cell>,
         );
     }
 
     // To avoid spacing issues, populate with empty cells along the checkbox column
-    if (sectionContext === "head-custom" && isMultiSelect) {
+    if (!props.hideCheckboxCell && sectionContext === "head-custom" && isMultiSelect) {
         extraCols.push(<Cell key={"--checkbox"}></Cell>);
     }
 
-    if (sectionContext === "foot" && isMultiSelect) {
+    if (!props.hideCheckboxCell && sectionContext === "foot" && isMultiSelect) {
         extraCols.push(<Cell key={"--checkbox"}></Cell>);
     }
 

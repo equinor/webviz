@@ -28,13 +28,13 @@ export const Head = React.forwardRef<HTMLTableSectionElement, TableHeadProps>(
 
         return (
             <>
-                <TableSectionContext.Provider value="head-auto">
-                    <thead
-                        ref={ref}
-                        className={resolveClassNames("bg-neutral-canvas text-neutral-strong border-neutral-subtle", {
-                            "z-sticky sticky top-0": props.sticky,
-                        })}
-                    >
+                <thead
+                    ref={ref}
+                    className={resolveClassNames("bg-neutral-canvas text-neutral-strong border-neutral-subtle", {
+                        "z-sticky sticky top-0": props.sticky,
+                    })}
+                >
+                    <TableSectionContext.Provider value="head-auto">
                         {headerRows.map((row, rowIndex) => (
                             // eslint-disable-next-line @eslint-react/no-array-index-key -- Once built, we assume this as stable
                             <Row key={rowIndex} _columns={row.cols}>
@@ -53,9 +53,11 @@ export const Head = React.forwardRef<HTMLTableSectionElement, TableHeadProps>(
                                 ))}
                             </Row>
                         ))}
-                    </thead>
-                </TableSectionContext.Provider>
-                <TableSectionContext.Provider value="head-custom">{columnContext.content}</TableSectionContext.Provider>
+                    </TableSectionContext.Provider>
+                    <TableSectionContext.Provider value="head-custom">
+                        {columnContext.content}
+                    </TableSectionContext.Provider>
+                </thead>
             </>
         );
     },
