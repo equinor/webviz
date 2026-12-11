@@ -94,6 +94,8 @@ async def get_ensemble_details(
     case_inspector = CaseInspector.from_case_uuid(authenticated_user.get_sumo_access_token(), case_uuid)
     try:
         async with asyncio.TaskGroup() as tg:
+            # Run restart-chain lookup concurrently; the remaining CaseInspector calls stay sequential because
+            # CaseInspector lazily caches its Case context without synchronization.
             restart_chain_task = tg.create_task(_get_restart_chain_or_empty_async(case_inspector, ensemble_name))
 
             case_name = await case_inspector.get_case_name_async()
