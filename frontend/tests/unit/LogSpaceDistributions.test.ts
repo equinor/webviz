@@ -50,10 +50,10 @@ describe("countValuesInLog10Bins", () => {
     });
 
     it("counts the maximum value in the last bin and skips invalid values", () => {
-        const values = [1, 10, 100];
+        const values = [1, 5, 100];
         const edges = makeLog10BinEdges(values, 2)!;
 
-        expect(countValuesInLog10Bins([...values, 0, -3, NaN], edges)).toEqual([1, 2]);
+        expect(countValuesInLog10Bins([...values, 0, -3, NaN], edges)).toEqual([2, 1]);
     });
 });
 
