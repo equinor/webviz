@@ -7,11 +7,12 @@ import { IndexValueCriteria } from "@modules/_shared/InplaceVolumes/TableDefinit
 import type { InplaceVolumesIndexWithValuesAsStrings } from "@modules/_shared/jtd-schemas/definitions/InplaceVolumesIndexWithValues";
 import { SchemaBuilder } from "@modules/_shared/jtd-schemas/SchemaBuilder";
 
-import { PlotType, type InplaceVolumesPlotOptions } from "../typesAndEnums";
+import { PlotStatistic, PlotType, type InplaceVolumesPlotOptions } from "../typesAndEnums";
 
 import {
     plotOptionsAtom,
     selectedIndexValueCriteriaAtom,
+    selectedPlotStatisticsAtom,
     selectedPlotTypeAtom,
     showTableAtom,
 } from "./atoms/baseAtoms";
@@ -39,6 +40,8 @@ export type SerializedSettings = {
     indexValueCriteria: IndexValueCriteria;
     showTable: boolean;
     sensitivityCases?: SensitivityCaseIdent[];
+    // Optional for backward compat – awaiting schema versioning (#1807)
+    selectedPlotStatistics?: PlotStatistic[];
 };
 
 const schemaBuilder = new SchemaBuilder<SerializedSettings>(({ inject }) => ({
@@ -72,6 +75,12 @@ const schemaBuilder = new SchemaBuilder<SerializedSettings>(({ inject }) => ({
         sensitivityCases: {
             elements: SENSITIVITY_CASE_IDENT_SCHEMA,
         },
+        // Optional for backward compat – awaiting schema versioning (#1807)
+        selectedPlotStatistics: {
+            elements: {
+                enum: Object.values(PlotStatistic),
+            },
+        },
     },
 }));
 
@@ -96,6 +105,7 @@ export const serializeSettings: SerializeStateFunction<SerializedSettings> = (ge
         plotOptions: get(plotOptionsAtom),
         showTable: get(showTableAtom),
         sensitivityCases: get(selectedSensitivityCasesAtom).value,
+        selectedPlotStatistics: get(selectedPlotStatisticsAtom),
     };
 };
 
@@ -115,4 +125,5 @@ export const deserializeSettings: DeserializeStateFunction<SerializedSettings> =
     setIfDefined(set, plotOptionsAtom, raw.plotOptions);
     setIfDefined(set, showTableAtom, raw.showTable);
     setIfDefined(set, selectedSensitivityCasesAtom, raw.sensitivityCases);
+    setIfDefined(set, selectedPlotStatisticsAtom, raw.selectedPlotStatistics);
 };

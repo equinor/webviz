@@ -17,6 +17,32 @@ export const plotTypeToStringMapping: Record<PlotType, string> = {
     [PlotType.CONVERGENCE]: "Convergence",
 };
 
+export enum PlotStatistic {
+    MEAN = "mean",
+    P90 = "p90",
+    P50 = "p50",
+    P10 = "p10",
+}
+
+export const PLOT_STATISTICS_DISPLAY_ORDER: readonly PlotStatistic[] = [
+    PlotStatistic.MEAN,
+    PlotStatistic.P90,
+    PlotStatistic.P50,
+    PlotStatistic.P10,
+];
+
+export const PLOT_STATISTIC_LABELS: Record<PlotStatistic, string> = {
+    [PlotStatistic.MEAN]: "Mean",
+    [PlotStatistic.P90]: "P90",
+    [PlotStatistic.P50]: "P50",
+    [PlotStatistic.P10]: "P10",
+};
+
+export function orderPlotStatistics(statistics: readonly PlotStatistic[]): PlotStatistic[] {
+    const selected = new Set(statistics);
+    return PLOT_STATISTICS_DISPLAY_ORDER.filter((statistic) => selected.has(statistic));
+}
+
 export type InplaceVolumesFilterSelections = Omit<InplaceVolumesFilterSettings, "allowIndicesValuesIntersection"> & {
     areSelectedTablesComparable: boolean;
 };

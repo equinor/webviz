@@ -39,6 +39,7 @@ export function useBuildPlotAndTable(
     const sensitivities = useAtomValue(selectedEnsembleSensitivitiesAtom);
     const sensitivityCaseLabelOrder = useAtomValue(sensitivityCaseLabelOrderAtom);
     const filter = viewContext.useSettingsToViewInterfaceValue("filter");
+    const selectedPlotStatistics = viewContext.useSettingsToViewInterfaceValue("selectedPlotStatistics");
     const {
         histogramType,
         histogramBins,
@@ -109,6 +110,7 @@ export function useBuildPlotAndTable(
         histogramBins,
         barSortBy,
         showStatisticalMarkers,
+        selectedStatistics: selectedPlotStatistics,
         showRealizationPoints,
         showPercentageInBar: showPercentageInHistogram,
         showStatisticalLabels,

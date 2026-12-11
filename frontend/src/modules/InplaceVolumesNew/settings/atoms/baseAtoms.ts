@@ -2,7 +2,12 @@ import { atom } from "jotai";
 
 import { HistogramType } from "@modules/_shared/histogram";
 import { IndexValueCriteria } from "@modules/_shared/InplaceVolumes/TableDefinitionsAccessor";
-import { PlotType, type InplaceVolumesPlotOptions } from "@modules/InplaceVolumesNew/typesAndEnums";
+import {
+    PLOT_STATISTICS_DISPLAY_ORDER,
+    PlotType,
+    type InplaceVolumesPlotOptions,
+    type PlotStatistic,
+} from "@modules/InplaceVolumesNew/typesAndEnums";
 import { BarSortBy } from "@modules/InplaceVolumesNew/view/utils/plotly/bar";
 
 export const selectedPlotTypeAtom = atom<PlotType>(PlotType.HISTOGRAM);
@@ -20,4 +25,5 @@ export const plotOptionsAtom = atom<InplaceVolumesPlotOptions>({
     showPercentageInHistogram: true,
     showStatisticalLabels: false,
 });
+export const selectedPlotStatisticsAtom = atom<PlotStatistic[]>([...PLOT_STATISTICS_DISPLAY_ORDER]);
 export const showTableAtom = atom<boolean>(true);
