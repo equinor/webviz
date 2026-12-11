@@ -1,0 +1,145 @@
+name: pr_project_status
+
+# Keeps the "Status" field of PRs on the webviz GitHub Project in sync with PR events:
+#   - PR opened as non-draft, or marked ready for review  -> "Ready for review"
+#   - Human (or team) reviewer requested on a non-draft PR -> "In review"
+#
+# Review requests from bots (e.g. the Copilot review requested by the repository
+# ruleset) are ignored. PRs not yet on the project are added to it.
+#
+# Uses pull_request_target so the secret is available also for PRs from forks.
+# This is safe because the workflow never checks out or runs code from the PR.
+#
+# PROJECT_AUTOMATION_TOKEN must be a token with "Pull requests: read" on the
+# repository and "Projects: write" on the equinor organization (GITHUB_TOKEN
+# cannot modify organization projects).
+
+on:
+  pull_request_target:
+    types: [opened, ready_for_review, review_requested]
+
+permissions: {}
+
+concurrency:
+  group: pr-project-status-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  PROJECT_ORG: equinor
+  PROJECT_NUMBER: 424
+  STATUS_FIELD_NAME: Status
+  STATUS_READY_FOR_REVIEW: Ready for review
+  STATUS_IN_REVIEW: In review
+
+jobs:
+  update_project_status:
+    if: >-
+      (github.event.action == 'opened' && !github.event.pull_request.draft) ||
+      github.event.action == 'ready_for_review' ||
+      (github.event.action == 'review_requested' && !github.event.pull_request.draft && github.event.requested_reviewer.type != 'Bot')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 🗂️ Update project status
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.PROJECT_AUTOMATION_TOKEN }}
+          script: |
+            const {
+              PROJECT_ORG,
+              PROJECT_NUMBER,
+              STATUS_FIELD_NAME,
+              STATUS_READY_FOR_REVIEW,
+              STATUS_IN_REVIEW,
+            } = process.env;
+
+            const action = context.payload.action;
+            const pr = context.payload.pull_request;
+
+            const targetStatus = action === "review_requested" ? STATUS_IN_REVIEW : STATUS_READY_FOR_REVIEW;
+            core.info(`PR #${pr.number}: event '${action}' -> status '${targetStatus}'`);
+
+            const { organization } = await github.graphql(
+              `query ($org: String!, $number: Int!, $fieldName: String!) {
+                organization(login: $org) {
+                  projectV2(number: $number) {
+                    id
+                    field(name: $fieldName) {
+                      ... on ProjectV2SingleSelectField {
+                        id
+                        options { id name }
+                      }
+                    }
+                  }
+                }
+              }`,
+              { org: PROJECT_ORG, number: Number(PROJECT_NUMBER), fieldName: STATUS_FIELD_NAME },
+            );
+
+            const project = organization.projectV2;
+            if (!project) {
+              core.setFailed(`Project ${PROJECT_ORG}/${PROJECT_NUMBER} not found or token lacks project access`);
+              return;
+            }
+
+            const field = project.field;
+            if (!field?.options) {
+              core.setFailed(`Field '${STATUS_FIELD_NAME}' not found or is not a single select field`);
+              return;
+            }
+
+            const option = field.options.find((o) => o.name.toLowerCase() === targetStatus.toLowerCase());
+            if (!option) {
+              const available = field.options.map((o) => `'${o.name}'`).join(", ");
+              core.setFailed(`Status option '${targetStatus}' not found. Available options: ${available}`);
+              return;
+            }
+
+            const { node } = await github.graphql(
+              `query ($prId: ID!) {
+                node(id: $prId) {
+                  ... on PullRequest {
+                    projectItems(first: 100) {
+                      nodes {
+                        id
+                        project { id }
+                      }
+                    }
+                  }
+                }
+              }`,
+              { prId: pr.node_id },
+            );
+
+            let itemId = node.projectItems.nodes.find((item) => item.project.id === project.id)?.id;
+
+            if (!itemId) {
+              core.info("PR is not on the project yet, adding it");
+              const { addProjectV2ItemById } = await github.graphql(
+                `mutation ($projectId: ID!, $contentId: ID!) {
+                  addProjectV2ItemById(input: { projectId: $projectId, contentId: $contentId }) {
+                    item { id }
+                  }
+                }`,
+                { projectId: project.id, contentId: pr.node_id },
+              );
+              itemId = addProjectV2ItemById.item.id;
+            }
+
+            await github.graphql(
+              `mutation ($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
+                updateProjectV2ItemFieldValue(
+                  input: {
+                    projectId: $projectId
+                    itemId: $itemId
+                    fieldId: $fieldId
+                    value: { singleSelectOptionId: $optionId }
+                  }
+                ) {
+                  projectV2Item { id }
+                }
+              }`,
+              { projectId: project.id, itemId, fieldId: field.id, optionId: option.id },
+            );
+
+            core.notice(`PR #${pr.number} set to '${option.name}' on project ${PROJECT_ORG}/${PROJECT_NUMBER}`);
