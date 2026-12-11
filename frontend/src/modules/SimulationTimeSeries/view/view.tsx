@@ -4,7 +4,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import type { PlotDatum, PlotHoverEvent, PlotMouseEvent } from "plotly.js";
 
 import type { DeltaEnsemble } from "@framework/DeltaEnsemble";
-import { HoverTopic, useHoverValue, usePublishHoverValue } from "@framework/HoverService";
+import { HoverTopic, usePublishHoverValue } from "@framework/HoverService";
 import type { ModuleViewProps } from "@framework/Module";
 import type { RegularEnsemble } from "@framework/RegularEnsemble";
 import { useViewStatusWriter } from "@framework/StatusWriter";
@@ -12,8 +12,8 @@ import { useColorSet, useContinuousColorScale } from "@framework/WorkbenchSettin
 import { useElementSize } from "@lib/hooks/useElementSize";
 import { ColorScaleGradientType } from "@lib/utils/ColorScale";
 import { ContentError, ContentWarning } from "@modules/_shared/components/ContentMessage";
-import { Plot } from "@modules/_shared/components/Plot";
-import { getNumericPlotlyPointX } from "@modules/_shared/utils/plotlyPoint";
+import { TimeSeriesPlotWithMarker } from "@modules/_shared/components/TimeSeriesPlotWithMarker";
+import { getHoverTimestampUtcMs, getNumericPlotlyPointX } from "@modules/_shared/utils/plotlyPoint";
 
 import type { Interfaces } from "../interfaces";
 import type { VectorHexColorMap } from "../typesAndEnums";
@@ -50,12 +50,13 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
     const isAnyQueryLoading = useAtomValue(queryIsFetchingAtom);
 
     const showTimestampMarker = viewContext.useSettingsToViewInterfaceValue("showTimestampMarker");
+    const activeTimestampUtcMs = useAtomValue(activeTimestampUtcMsAtom).value;
     const setActiveTimestampUtcMs = useSetAtom(activeTimestampUtcMsAtom);
 
     const moduleInstanceId = viewContext.getInstanceIdString();
-    const hoveredTimestampUtcMs = useHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
-    const isHoverExternal = hoverService.getLastHoveredModule() !== moduleInstanceId;
     const setHoveredTimestamp = usePublishHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
+
+    const markedTimestampUtcMs = showTimestampMarker ? activeTimestampUtcMs : null;
 
     // Color palettes
     const colorSet = useColorSet(workbenchSettings);
@@ -115,11 +116,7 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
 
     const handleHoverInChart = React.useCallback(
         function handleHoverInChart(e: PlotHoverEvent) {
-            const hoveredPoint: PlotDatum | undefined = e.points[0];
-            if (!hoveredPoint) {
-                return;
-            }
-            const timestampUtcMs = getNumericPlotlyPointX(hoveredPoint);
+            const timestampUtcMs = getHoverTimestampUtcMs(e);
             if (timestampUtcMs !== undefined) {
                 setHoveredTimestamp(timestampUtcMs);
             }
@@ -141,8 +138,6 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
         vectorHexColorMap,
         subplotOwner,
         ensemblesParameterColoring,
-        hoveredTimestampUtcMs,
-        isHoverExternal,
     );
 
     const hasQueryErrors = hasRealizationsQueryError || hasStatisticsQueryError;
@@ -164,12 +159,15 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
             }
 
             return (
-                <Plot
+                <TimeSeriesPlotWithMarker
                     plotUpdateReady={!isAnyQueryLoading}
                     onClick={handleClickInChart}
                     onHover={handleHoverInChart}
                     onUnhover={handleUnhoverInChart}
                     onDownloadClick={assembleCsvAndDownload}
+                    activeTimestampUtcMs={markedTimestampUtcMs}
+                    hoverService={hoverService}
+                    moduleInstanceId={moduleInstanceId}
                     data={plotBuilder.makePlotData()}
                     layout={plotBuilder.makePlotLayout()}
                 />
@@ -181,6 +179,9 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
             isAnyQueryLoading,
             resampleFrequencyWarningMessage,
             assembleCsvAndDownload,
+            markedTimestampUtcMs,
+            hoverService,
+            moduleInstanceId,
             handleClickInChart,
             handleHoverInChart,
             handleUnhoverInChart,
