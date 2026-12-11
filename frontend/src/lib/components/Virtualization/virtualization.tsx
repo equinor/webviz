@@ -87,7 +87,7 @@ export function Virtualization(props: VirtualizationProps) {
                     const size = defaultedProps.direction === "vertical" ? containerSize.height : containerSize.width;
 
                     const newRange = {
-                        start: Math.max(0, Math.floor(scrollPosition / defaultedProps.itemSize) - 1),
+                        start: Math.max(0, Math.floor(scrollPosition / defaultedProps.itemSize)),
                         end: Math.min(
                             defaultedProps.items.length - 1,
                             Math.ceil((scrollPosition + size) / defaultedProps.itemSize),

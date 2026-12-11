@@ -60,3 +60,10 @@ export function getNextTextSize(size: TextSize, increment: number = 1) {
 
     return TEXT_SIZES[clamp(currentIndex + increment, 0, TEXT_SIZES.length)];
 }
+
+export function getNextComponentSize(size: SelectableSize, increment: number = 1): SelectableSize {
+    const sizes: SelectableSize[] = ["small", "default", "large"];
+    const currentIndex = sizes.findIndex((s) => s === size);
+
+    return sizes[clamp(currentIndex + increment, 0, sizes.length - 1)];
+}

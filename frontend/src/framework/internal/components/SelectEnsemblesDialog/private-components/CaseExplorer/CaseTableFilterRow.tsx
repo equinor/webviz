@@ -184,7 +184,10 @@ function FilterInput(props: TextInputProps) {
     );
 }
 
-export function useCaseDataFilter(caseData: CaseInfo_api[] | undefined, filterState: CaseTableFilterState) {
+export function useCaseDataFilter<T extends CaseInfo_api>(
+    caseData: T[] | undefined,
+    filterState: CaseTableFilterState,
+) {
     return React.useMemo(
         function applyCaseDataFilter() {
             if (!caseData) return [];

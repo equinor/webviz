@@ -6,12 +6,10 @@ import type { CaseInfo_api } from "@api";
 import { useUserInfo } from "@framework/internal/auth/hooks";
 import type { UserEnsembleSetting } from "@framework/internal/EnsembleSetLoader";
 import { HasChangesIndicator } from "@lib/components/HasChangesIndicator";
-import { Table } from "@lib/components/Table";
+import { Table, useTableRowFocusContext } from "@lib/components/Table";
 import { TableCompositions } from "@lib/components/Table/compositions";
-import { ROW_HEIGHT_PX } from "@lib/components/Table/constants";
 import { SortDirection, type TableSortState } from "@lib/components/Table/typesAndEnums";
 import { Tooltip } from "@lib/components/Tooltip";
-import { Virtualization } from "@lib/components/Virtualization";
 import { formatDate } from "@lib/utils/dates";
 import { resolveClassNames } from "@lib/utils/resolveClassNames";
 
@@ -230,64 +228,65 @@ export function CaseTable(props: CaseTableProps): React.ReactNode {
                 />
             </Table.Head>
 
-            <Table.Body emptyMessage="No cases found">
+            <Table.Body emptyMessage="No cases found" rows={collatedCaseData} getRowKey="uuid">
                 {props.isPending && <TableCompositions.PendingRows rowCount="fill" />}
-                <Virtualization
-                    placeholderComponent="tr"
-                    direction="vertical"
-                    containerRef={tableOverflowWrapperRef}
-                    items={collatedCaseData}
-                    itemSize={ROW_HEIGHT_PX["small"]}
-                    renderItem={(caseRow: CaseDataWithEnsembleCount) => {
-                        return (
-                            <Table.Row key={caseRow.uuid} rowKey={caseRow.uuid}>
-                                <Table.Cell layoutClassName="text-center! px-xs">
-                                    <Tooltip
-                                        content={`${caseRow.numSelectedEnsembles} ensemble(s) selected in this case`}
-                                    >
-                                        <div
-                                            className={resolveClassNames(
-                                                "px-3xs py-4xs bg-canvas text-body-xs text-neutral-strong relative cursor-help rounded text-center",
-                                                {
-                                                    "bg-accent-strong! text-accent-strong-on-emphasis!":
-                                                        caseRow.numSelectedEnsembles > 0,
-                                                },
-                                            )}
-                                        >
-                                            {caseRow.numSelectedEnsembles}/{caseRow.ensembles.length}
-                                            {caseRow.hasChanges && (
-                                                <div className="z-elevated absolute top-0 right-0 translate-x-1/2 -translate-y-1/2">
-                                                    <HasChangesIndicator
-                                                        size="em"
-                                                        tooltip={`${caseRow.numAddedEnsembles} ensemble(s) will be added, ${caseRow.numRemovedEnsembles} ensemble(s) will be removed`}
-                                                    />
-                                                </div>
-                                            )}
-                                        </div>
-                                    </Tooltip>
-                                </Table.Cell>
-                                <Table.Cell>
-                                    <CaseNameAndIdCell caseName={caseRow.name} caseId={caseRow.uuid} />
-                                </Table.Cell>
-                                <Table.Cell>
-                                    <DescriptionCell description={caseRow.description} caseId={caseRow.uuid} />
-                                </Table.Cell>
-                                <Table.Cell>
-                                    <AuthorCell author={caseRow.user} caseId={caseRow.uuid} />
-                                </Table.Cell>
-                                <Table.Cell>{caseRow.status}</Table.Cell>
-                                <Table.Cell>{formatDate(caseRow.updatedAtUtcMs)}</Table.Cell>
-                                <Table.Cell>
-                                    <NullableTextCell value={caseRow.modelName} caseId={caseRow.uuid} />
-                                </Table.Cell>
-                                <Table.Cell>
-                                    <NullableTextCell value={caseRow.modelRevision} caseId={caseRow.uuid} />
-                                </Table.Cell>
-                            </Table.Row>
-                        );
-                    }}
-                />
+                {(caseRow) => <CaseRow caseRow={caseRow} />}
             </Table.Body>
         </Table.Root>
+    );
+}
+
+function CaseRow(props: { caseRow: CaseDataWithEnsembleCount }): React.ReactNode {
+    const { caseRow } = props;
+
+    const focusContext = useTableRowFocusContext();
+    const rowIsFocused = focusContext?.currentFocus === caseRow.uuid;
+
+    return (
+        <Table.Row rowKey={caseRow.uuid}>
+            <Table.Cell layoutClassName="text-center! px-xs" noPadding>
+                <Tooltip content={`${caseRow.numSelectedEnsembles} ensemble(s) selected in this case`}>
+                    <div
+                        className={resolveClassNames(
+                            "px-3xs py-4xs bg-canvas text-body-xs text-neutral-strong relative cursor-help rounded text-center",
+                            {
+                                "bg-accent-strong! text-accent-strong-on-emphasis!": caseRow.numSelectedEnsembles > 0,
+                            },
+                        )}
+                    >
+                        {caseRow.numSelectedEnsembles}/{caseRow.ensembles.length}
+                        {caseRow.hasChanges && (
+                            <div className="z-elevated absolute top-0 right-0 translate-x-1/2 -translate-y-1/2">
+                                <HasChangesIndicator
+                                    size="em"
+                                    tooltip={`${caseRow.numAddedEnsembles} ensemble(s) will be added, ${caseRow.numRemovedEnsembles} ensemble(s) will be removed`}
+                                />
+                            </div>
+                        )}
+                    </div>
+                </Tooltip>
+            </Table.Cell>
+            <Table.Cell>
+                <CaseNameAndIdCell tabIndex={rowIsFocused ? 0 : -1} caseName={caseRow.name} caseId={caseRow.uuid} />
+            </Table.Cell>
+            <Table.Cell>
+                <DescriptionCell
+                    tabIndex={rowIsFocused ? 0 : -1}
+                    description={caseRow.description}
+                    caseId={caseRow.uuid}
+                />
+            </Table.Cell>
+            <Table.Cell>
+                <AuthorCell author={caseRow.user} caseId={caseRow.uuid} />
+            </Table.Cell>
+            <Table.Cell>{caseRow.status}</Table.Cell>
+            <Table.Cell>{formatDate(caseRow.updatedAtUtcMs)}</Table.Cell>
+            <Table.Cell>
+                <NullableTextCell value={caseRow.modelName} caseId={caseRow.uuid} />
+            </Table.Cell>
+            <Table.Cell>
+                <NullableTextCell value={caseRow.modelRevision} caseId={caseRow.uuid} />
+            </Table.Cell>
+        </Table.Row>
     );
 }

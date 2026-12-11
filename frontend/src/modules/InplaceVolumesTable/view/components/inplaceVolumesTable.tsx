@@ -5,7 +5,6 @@ import { Clear, Download } from "@mui/icons-material";
 import type { EnsembleSet } from "@framework/EnsembleSet";
 import { Button } from "@lib/components/Button";
 import { Table } from "@lib/components/Table";
-import { TableCompositions } from "@lib/components/Table/compositions";
 import type { TableSortState } from "@lib/components/Table/typesAndEnums";
 import { TextInput } from "@lib/components/TextInput";
 import { useDebouncedOnChange } from "@lib/hooks/usedDebouncedStateEmit";
@@ -124,13 +123,7 @@ export function InplaceVolumesTable(props: InplaceVolumesTableProps): React.Reac
                 widthPx,
                 node: (
                     // ! To make sorting logic easy, the col-keys should match the property key path in the data object
-                    <Table.Column
-                        key={key}
-                        colKey={key}
-                        width={widthPx}
-                        stickyLeftPx={layout.stickyLeftPxByKey.get(key)}
-                        stickyEdge={layout.lastPinnedKey === key}
-                    >
+                    <Table.Column key={key} colKey={key} width={widthPx} pinned={layout.pinnedColumns.has(key)}>
                         {heading.label}
                     </Table.Column>
                 ),
@@ -195,7 +188,7 @@ export function InplaceVolumesTable(props: InplaceVolumesTableProps): React.Reac
                 </Button>
             </div>
             {constantColumnsCaption && (
-                <p className="px-3xs pb-3xs text-body-sm text-neutral-subtle shrink-0 break-words">
+                <p className="px-3xs pb-3xs text-body-sm text-neutral-subtle shrink-0 wrap-break-word">
                     {constantColumnsCaption}
                 </p>
             )}
@@ -218,18 +211,15 @@ export function InplaceVolumesTable(props: InplaceVolumesTableProps): React.Reac
                         />
                     </Table.Head>
 
-                    <Table.Body onPointerLeave={() => props.onHover(null)}>
-                        <TableCompositions.VirtualizedRows rows={collatedRows}>
-                            {(row) => (
-                                <TableRowComp
-                                    key={row.__id}
-                                    row={row}
-                                    layout={layout}
-                                    formatDisplayValue={formatDisplayValue}
-                                    onHover={props.onHover}
-                                />
-                            )}
-                        </TableCompositions.VirtualizedRows>
+                    <Table.Body getRowKey="__id" rows={collatedRows} onPointerLeave={() => props.onHover(null)}>
+                        {(row) => (
+                            <TableRowComp
+                                row={row}
+                                layout={layout}
+                                formatDisplayValue={formatDisplayValue}
+                                onHover={props.onHover}
+                            />
+                        )}
                     </Table.Body>
                 </Table.Root>
             </div>
@@ -337,6 +327,8 @@ function TableFilterCell(props: {
                         layoutClassName="my-4xs -mr-4xs"
                         iconOnly
                         variant="ghost"
+                        tone="neutral"
+                        size="small"
                         onClick={() => debouncedHandleFilterChange(null)}
                     >
                         <Clear />

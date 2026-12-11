@@ -10,6 +10,7 @@ import { TableCompositions } from "@lib/components/Table/compositions";
 type CaseNameAndIdCellProps = {
     caseName: string;
     caseId: string;
+    tabIndex?: number;
 };
 export function CaseNameAndIdCell(props: CaseNameAndIdCellProps): React.ReactNode {
     function handleCopyRequested() {
@@ -17,7 +18,7 @@ export function CaseNameAndIdCell(props: CaseNameAndIdCellProps): React.ReactNod
     }
 
     return (
-        <TableCompositions.CopyCellValue onCopyRequested={handleCopyRequested}>
+        <TableCompositions.CopyCellValue tabIndex={props.tabIndex} onCopyRequested={handleCopyRequested}>
             <div
                 className="group relative flex h-full min-w-0 items-center"
                 title={`${props.caseName} - ${props.caseId}`}
@@ -40,6 +41,7 @@ export function CaseNameAndIdCell(props: CaseNameAndIdCellProps): React.ReactNod
 type DescriptionCellProps = {
     description: string;
     caseId: string;
+    tabIndex?: number;
 };
 export function DescriptionCell(props: DescriptionCellProps): React.ReactNode {
     function handleCopyRequested() {
@@ -47,7 +49,7 @@ export function DescriptionCell(props: DescriptionCellProps): React.ReactNode {
     }
 
     return (
-        <TableCompositions.CopyCellValue onCopyRequested={handleCopyRequested}>
+        <TableCompositions.CopyCellValue tabIndex={props.tabIndex} onCopyRequested={handleCopyRequested}>
             <div className="flex h-full min-w-0 items-center" title={props.description} data-case-uuid={props.caseId}>
                 <span className="overflow-hidden text-ellipsis whitespace-nowrap">{props.description}</span>
             </div>
@@ -67,7 +69,7 @@ export function AuthorCell(props: AuthorCellProps): React.ReactNode {
 
     return (
         <div className="gap-x-xs flex items-center" data-case-uuid={props.caseId}>
-            <Avatar key={props.author} size={24} userData={avatarSrc} />
+            <Avatar key={props.author} size={16} userData={avatarSrc} />
             <span className="block w-full min-w-0 overflow-hidden text-ellipsis whitespace-nowrap" title={props.author}>
                 {props.author}
             </span>

@@ -3,20 +3,18 @@ import React from "react";
 import type { SortDirection, TableSortState } from "../typesAndEnums";
 
 export type TableRootContextType = {
+    tableBodyHeight: number;
     availableBodyHeight: number;
-    selectable?: boolean | "multiple";
     sortable?: boolean | "multiple";
 
     compact?: boolean;
     fixed?: boolean;
 
-    rowSelection: string[];
     columnSort: TableSortState[];
 
     overflowWrapperRef: React.RefObject<HTMLDivElement>;
 
     onColumnSort: (columnKey: string, direction: SortDirection, additive: boolean) => void;
-    onRowSelect: (rowKey: string) => void;
 };
 
 export const TableRootContext = React.createContext<TableRootContextType | null>(null);

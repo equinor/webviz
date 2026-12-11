@@ -10,7 +10,6 @@ import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { useColorSet } from "@framework/WorkbenchSettings";
 import { StatusWrapper } from "@lib/components/StatusWrapper";
 import { Table } from "@lib/components/Table";
-import { TableCompositions } from "@lib/components/Table/compositions";
 import type { TableSortState } from "@lib/components/Table/typesAndEnums";
 import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
 import { SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
@@ -135,22 +134,20 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
                                     </Table.Column>
                                 ))}
                             </Table.Head>
-                            <Table.Body>
-                                <TableCompositions.VirtualizedRows rows={collatedTableRows}>
-                                    {(row) => (
-                                        <Table.Row key={row.id}>
-                                            {tableColumns.map((col) => (
-                                                <TableCell
-                                                    key={col.columnId}
-                                                    row={row}
-                                                    value={row[col.columnId]}
-                                                    columnId={col.columnId}
-                                                    colorMap={statisticsTableData.colorMap}
-                                                />
-                                            ))}
-                                        </Table.Row>
-                                    )}
-                                </TableCompositions.VirtualizedRows>
+                            <Table.Body rows={collatedTableRows}>
+                                {(row) => (
+                                    <Table.Row key={row.id}>
+                                        {tableColumns.map((col) => (
+                                            <TableCell
+                                                key={col.columnId}
+                                                row={row}
+                                                value={row[col.columnId]}
+                                                columnId={col.columnId}
+                                                colorMap={statisticsTableData.colorMap}
+                                            />
+                                        ))}
+                                    </Table.Row>
+                                )}
                             </Table.Body>
                         </Table.Root>
                     </div>

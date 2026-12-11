@@ -1,3 +1,5 @@
+export type SelectionState = "none" | "intermediate" | "all";
+
 // - Table collation definitions - --- --- --- --- --- --- --- --- --- --- ---
 export type TableSortState = {
     /** The key identifying the column being sorted. */

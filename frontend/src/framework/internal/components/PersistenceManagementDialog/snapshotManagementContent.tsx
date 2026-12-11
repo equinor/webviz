@@ -16,22 +16,19 @@ import type { EdsDateRange } from "@framework/utils/edsDateUtils";
 import type { Workbench } from "@framework/Workbench";
 import { Avatar } from "@lib/components/Avatar";
 import { Button } from "@lib/components/Button";
-import { Checkbox } from "@lib/components/Checkbox";
 import { CircularProgress } from "@lib/components/CircularProgress";
 import { DateRangePicker } from "@lib/components/DateRangePicker";
 import { Field } from "@lib/components/Field";
 import { Hidden } from "@lib/components/Hidden";
 import { Separator } from "@lib/components/Separator";
 import { SwitchCompositions } from "@lib/components/Switch/compositions";
-import { Table } from "@lib/components/Table";
+import { Table, useTableRowFocusContext } from "@lib/components/Table";
 import { TableCompositions } from "@lib/components/Table/compositions";
-import { ROW_HEIGHT_PX } from "@lib/components/Table/constants";
 import { SortDirection as TableSortDirection } from "@lib/components/Table/typesAndEnums";
 import type { TableSortState } from "@lib/components/Table/typesAndEnums";
 import { TextInput } from "@lib/components/TextInput";
 import { Tooltip } from "@lib/components/Tooltip";
 import { Typography } from "@lib/components/Typography";
-import { Virtualization } from "@lib/components/Virtualization";
 import { useDebouncedOnChange } from "@lib/hooks/usedDebouncedStateEmit";
 import { formatDate } from "@lib/utils/dates";
 
@@ -411,25 +408,26 @@ function SnapshotTable(props: SnapshotTableProps) {
         onSelectedSnapshotsChange(checked ? [...otherSnapshots, snapshot] : otherSnapshots);
     }
 
-    function handleRowClick(snapshot: SnapshotAccessLog_api) {
-        onSelectedSnapshotsChange([snapshot]);
+    function handleRowSelectionChange(snapshotIds: string[]) {
+        const selectedSnapshots = tableData.filter((s) => snapshotIds.includes(s.snapshotId));
+        onSelectedSnapshotsChange(selectedSnapshots);
     }
 
     return (
         <Table.Root
-            layoutClassName="h-full"
-            size="small"
             overflowWrapperRef={wrapperRef}
-            sortable
-            // Selection is fully controlled here; the table's own toggle-on-click handler is intentionally not used
-            selectable="multiple"
+            layoutClassName="h-full"
             fixed
+            size="small"
+            sortable
             columnSorting={tableSortState}
+            selectable="multiple"
+            disableSelectAll
             rowSelection={selectedSnapshotIds}
             onChangeColumnSort={setTableSortState}
+            onChangeRowSelection={handleRowSelectionChange}
         >
             <Table.Head sticky>
-                <Table.Column colKey="select" width={60} sortable={false} />
                 <Table.Column
                     colKey="visits"
                     width={60}
@@ -459,34 +457,34 @@ function SnapshotTable(props: SnapshotTableProps) {
                     Actions
                 </Table.Column>
             </Table.Head>
-            <Table.Body emptyMessage="No snapshots found.">
-                <Virtualization
-                    containerRef={wrapperRef}
-                    placeholderComponent="tr"
-                    items={tableDataWithPendingRows}
-                    itemSize={ROW_HEIGHT_PX["small"]}
-                    direction="vertical"
-                    renderItem={(item, idx) => {
-                        if (item === PENDING_ROW) {
-                            return <TableCompositions.PendingRow key={`pending-row--${idx}`} />;
-                        } else {
-                            return (
-                                <SnapshotRow
-                                    key={item.snapshotId}
-                                    item={item}
-                                    selected={selectedSnapshotIds.includes(item.snapshotId)}
-                                    canDelete={item.snapshotMetadata.ownerId === userId && !item.snapshotDeleted}
-                                    deletePending={props.deletePending}
-                                    onSelectedChange={handleToggleSnapshotSelected}
-                                    onClick={handleRowClick}
-                                    onOpen={props.onOpenSnapshot}
-                                    onDelete={props.onDeleteSnapshot}
-                                />
-                            );
-                        }
-                    }}
-                    onScroll={onTableScrollIndexChange}
-                />
+            <Table.Body
+                emptyMessage="No snapshots found."
+                rows={tableDataWithPendingRows}
+                virtualizationProps={{ onScroll: onTableScrollIndexChange }}
+                getRowDisabled={(item) => item === PENDING_ROW}
+                getRowKey={(item, idx) => {
+                    if (item === PENDING_ROW) return `pending-row--${idx}`;
+                    return item.snapshotId;
+                }}
+            >
+                {(item, _, idx) => {
+                    if (item === PENDING_ROW) {
+                        return <TableCompositions.PendingRow key={`pending-row--${idx}`} />;
+                    } else {
+                        return (
+                            <SnapshotRow
+                                key={item.snapshotId}
+                                item={item}
+                                selected={selectedSnapshotIds.includes(item.snapshotId)}
+                                canDelete={item.snapshotMetadata.ownerId === userId && !item.snapshotDeleted}
+                                deletePending={props.deletePending}
+                                onSelectedChange={handleToggleSnapshotSelected}
+                                onOpen={props.onOpenSnapshot}
+                                onDelete={props.onDeleteSnapshot}
+                            />
+                        );
+                    }
+                }}
                 <TableCompositions.PendingRows
                     rowCount={snapshotsQuery.isLoading || snapshotsQuery.isFetchingNextPage ? QUERY_PAGE_SIZE : 0}
                 />
@@ -501,7 +499,6 @@ type SnapshotRowProps = {
     canDelete: boolean;
     deletePending: boolean;
     onSelectedChange: (snapshot: SnapshotAccessLog_api, selected: boolean) => void;
-    onClick: (snapshot: SnapshotAccessLog_api) => void;
     onOpen: (snapshotId: string) => void;
     onDelete: (snapshot: SnapshotAccessLog_api) => void;
 };
@@ -515,32 +512,20 @@ function SnapshotRow(props: SnapshotRowProps) {
 
     const isDeleted = item.snapshotDeleted;
 
+    const tableSelectionContext = useTableRowFocusContext();
+    const rowIsFocused = tableSelectionContext?.currentFocus === item.snapshotId;
+
     return (
         <Table.Row
             rowKey={item.snapshotId}
             layoutClassName="group/snapshot-row"
             data-deleted={isDeleted ? "" : undefined}
-            onClick={() => props.onClick(item)}
             onDoubleClick={(evt) => {
                 // Buttons inside cells (e.g. copy URL) only stop click propagation, so their double-clicks still bubble here
                 if (isDeleted || (evt.target as HTMLElement).closest("button")) return;
                 props.onOpen(item.snapshotId);
             }}
         >
-            {/* Stop propagation on the cell, since the checkbox also dispatches a click on its hidden input */}
-            <Table.Cell
-                onClick={(evt) => evt.stopPropagation()}
-                onDoubleClick={(evt) => evt.stopPropagation()}
-                noPadding
-                layoutClassName="px-sm"
-            >
-                <Checkbox
-                    size="small"
-                    aria-label={`Select snapshot ${item.snapshotMetadata.title}`}
-                    checked={props.selected}
-                    onCheckedChange={(checked) => props.onSelectedChange(item, checked)}
-                />
-            </Table.Cell>
             <Table.Cell layoutClassName="text-center! group-data-deleted/snapshot-row:line-through">
                 {item.visits}
             </Table.Cell>
@@ -591,6 +576,8 @@ function SnapshotRow(props: SnapshotRowProps) {
                 <div className="px-sm gap-x-3xs flex items-center">
                     <Tooltip content={isDeleted ? "Deleted snapshots cannot be opened" : "Open snapshot"} side="left">
                         <Button
+                            // We avoid tab-navigation into non-focused rows; this follows aria rules for data-grids
+                            tabIndex={rowIsFocused ? 0 : -1}
                             variant="ghost"
                             tone="accent"
                             size="small"
@@ -605,6 +592,7 @@ function SnapshotRow(props: SnapshotRowProps) {
                     </Tooltip>
                     <Tooltip content={props.canDelete ? "Delete snapshot" : "Remove from my list"} side="left">
                         <Button
+                            tabIndex={rowIsFocused ? 0 : -1}
                             variant="ghost"
                             tone="danger"
                             size="small"

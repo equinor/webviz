@@ -4,6 +4,7 @@ import { Close, Deselect, SelectAll } from "@mui/icons-material";
 import { isEqual } from "lodash-es";
 
 import { Field, useFieldStateDataAttributes } from "@lib/components/Field";
+import { ensureKeyboardSelectionInView, handleListKeyboardNavigation } from "@lib/utils/listKeyboardNavigation";
 import { resolveClassNames } from "@lib/utils/resolveClassNames";
 
 import { withDefaults } from "../_shared/utils/defaultProps";
@@ -11,11 +12,6 @@ import type { LayoutClassProps } from "../_shared/utils/wrapperProps";
 import { Button } from "../Button";
 import { TextInput } from "../TextInput";
 import { Virtualization } from "../Virtualization";
-
-enum KeyModifier {
-    SHIFT = "shift",
-    CONTROL = "control",
-}
 
 export type SelectOption<TValue = string> = {
     /** The underlying data value for this option. */
@@ -71,21 +67,6 @@ const DEFAULT_PROPS = {
 } satisfies Partial<SelectProps>;
 
 const noMatchingOptionsText = "No matching options";
-
-function ensureKeyboardSelectionInView(
-    prevViewStartIndex: number,
-    reportedViewStartIndex: number,
-    keyboardFocusIndex: number,
-    viewSize: number,
-) {
-    if (keyboardFocusIndex >= reportedViewStartIndex + viewSize) {
-        return Math.max(0, keyboardFocusIndex - viewSize + 1);
-    }
-    if (keyboardFocusIndex <= reportedViewStartIndex) {
-        return keyboardFocusIndex;
-    }
-    return prevViewStartIndex;
-}
 
 // A value can be retained although it is no longer an option (e.g. kept as invalid). It is not shown, so toggling another
 // value must drop it rather than carry it along unseen. Options hidden by the filter text are still options.
@@ -166,196 +147,6 @@ function SelectComponent<TValue = string>(props: SelectProps<TValue>, ref: React
             }
         };
     }, []);
-
-    React.useEffect(
-        function addKeyboardEventListeners() {
-            const refCurrent = virtualizationRef.current;
-
-            function makeKeyboardSelection(index: number, modifiers: KeyModifier[]) {
-                if (filteredOptions[index].disabled) {
-                    return;
-                }
-
-                if (!defaultedProps.multiple) {
-                    const newSelectedOptions = [filteredOptions[index].value];
-                    setSelectedOptionValues(newSelectedOptions);
-                    setSelectionAnchor(null);
-                    handleOnChange(newSelectedOptions);
-                }
-
-                let newSelectedOptions: TValue[] = [filteredOptions[index].value];
-
-                if (modifiers.includes(KeyModifier.CONTROL) && !modifiers.includes(KeyModifier.SHIFT)) {
-                    return;
-                }
-
-                if (modifiers.includes(KeyModifier.SHIFT) && selectionAnchor !== null) {
-                    const start = Math.min(index, selectionAnchor);
-                    const end = Math.max(index, selectionAnchor);
-                    newSelectedOptions = filteredOptions.slice(start, end + 1).map((option) => option.value);
-                }
-
-                if (!modifiers.includes(KeyModifier.CONTROL) && !modifiers.includes(KeyModifier.SHIFT)) {
-                    setSelectionAnchor(index);
-                }
-
-                handleOnChange(newSelectedOptions);
-
-                setSelectedOptionValues(newSelectedOptions);
-            }
-
-            function addKeyboardSelection(index: number) {
-                if (filteredOptions[index].disabled) {
-                    return;
-                }
-
-                if (!defaultedProps.multiple) {
-                    const newSelectedOptions = [filteredOptions[index].value];
-                    setSelectedOptionValues(newSelectedOptions);
-                    setSelectionAnchor(null);
-                    handleOnChange(newSelectedOptions);
-                }
-
-                setSelectionAnchor(index);
-
-                let newSelectedOptions: TValue[];
-                const selectedAvailableValues = withoutUnavailableValues(selectedOptionValues, options);
-                if (selectedAvailableValues.includes(filteredOptions[index].value)) {
-                    newSelectedOptions = selectedAvailableValues.filter(
-                        (value) => value !== filteredOptions[index].value,
-                    );
-                } else {
-                    newSelectedOptions = [...selectedAvailableValues, filteredOptions[index].value];
-                }
-                setSelectedOptionValues(newSelectedOptions);
-                handleOnChange(newSelectedOptions);
-            }
-
-            function handleFocus() {
-                setHasFocus(true);
-            }
-
-            function handleBlur() {
-                setHasFocus(false);
-            }
-
-            function handleKeyDown(e: KeyboardEvent) {
-                const modifiers: KeyModifier[] = [];
-                if (e.shiftKey) {
-                    modifiers.push(KeyModifier.SHIFT);
-                }
-                if (e.ctrlKey) {
-                    modifiers.push(KeyModifier.CONTROL);
-                }
-                if (e.key === "ArrowUp") {
-                    e.preventDefault();
-                    const newIndex = Math.max(0, currentFocusIndex - 1);
-                    setCurrentFocusIndex(newIndex);
-                    setVirtualizationStartIndex((prev) =>
-                        ensureKeyboardSelectionInView(
-                            prev,
-                            reportedVirtualizationStartIndex,
-                            newIndex,
-                            defaultedProps.size,
-                        ),
-                    );
-                    makeKeyboardSelection(newIndex, modifiers);
-                }
-
-                if (e.key === "ArrowDown") {
-                    e.preventDefault();
-                    const newIndex = Math.min(filteredOptions.length - 1, currentFocusIndex + 1);
-                    setCurrentFocusIndex(newIndex);
-                    setVirtualizationStartIndex((prev) =>
-                        ensureKeyboardSelectionInView(
-                            prev,
-                            reportedVirtualizationStartIndex,
-                            newIndex,
-                            defaultedProps.size,
-                        ),
-                    );
-                    makeKeyboardSelection(newIndex, modifiers);
-                }
-
-                if (e.key === " " && e.ctrlKey) {
-                    e.preventDefault();
-                    addKeyboardSelection(currentFocusIndex);
-                }
-
-                if (e.key === "PageDown") {
-                    e.preventDefault();
-                    const newIndex = Math.min(filteredOptions.length - 1, currentFocusIndex + defaultedProps.size);
-                    setCurrentFocusIndex(newIndex);
-                    setVirtualizationStartIndex((prev) =>
-                        ensureKeyboardSelectionInView(
-                            prev,
-                            reportedVirtualizationStartIndex,
-                            newIndex,
-                            defaultedProps.size,
-                        ),
-                    );
-                    makeKeyboardSelection(newIndex, modifiers);
-                }
-
-                if (e.key === "PageUp") {
-                    e.preventDefault();
-                    const newIndex = Math.max(0, currentFocusIndex - defaultedProps.size);
-                    setCurrentFocusIndex(newIndex);
-                    setVirtualizationStartIndex((prev) =>
-                        ensureKeyboardSelectionInView(
-                            prev,
-                            reportedVirtualizationStartIndex,
-                            newIndex,
-                            defaultedProps.size,
-                        ),
-                    );
-                    makeKeyboardSelection(newIndex, modifiers);
-                }
-
-                if (e.key === "Home") {
-                    e.preventDefault();
-                    setCurrentFocusIndex(0);
-                    setVirtualizationStartIndex(0);
-                    makeKeyboardSelection(0, modifiers);
-                }
-
-                if (e.key === "End") {
-                    e.preventDefault();
-                    const newIndex = filteredOptions.length - 1;
-                    setCurrentFocusIndex(newIndex);
-                    setVirtualizationStartIndex(Math.max(0, newIndex - defaultedProps.size + 1));
-                    makeKeyboardSelection(newIndex, modifiers);
-                }
-
-                if (e.key === "a" && e.ctrlKey) {
-                    e.preventDefault();
-                    handleSelectAll();
-                }
-            }
-
-            refCurrent?.addEventListener("focus", handleFocus);
-            refCurrent?.addEventListener("blur-sm", handleBlur);
-            refCurrent?.addEventListener("keydown", handleKeyDown);
-
-            return function removeKeyboardEventListeners() {
-                refCurrent?.removeEventListener("focus", handleFocus);
-                refCurrent?.removeEventListener("blur-sm", handleBlur);
-                refCurrent?.removeEventListener("keydown", handleKeyDown);
-            };
-        },
-        [
-            currentFocusIndex,
-            filteredOptions,
-            options,
-            defaultedProps.size,
-            defaultedProps.multiple,
-            handleOnChange,
-            handleSelectAll,
-            selectionAnchor,
-            selectedOptionValues,
-            reportedVirtualizationStartIndex,
-        ],
-    );
 
     function handleOptionClick(e: React.MouseEvent<HTMLDivElement>, option: SelectOption<TValue>, index: number) {
         if (option.disabled) {
@@ -439,6 +230,47 @@ function SelectComponent<TValue = string>(props: SelectProps<TValue>, ref: React
         onChange([]);
     }
 
+    function handleKeyDown(evt: React.KeyboardEvent<HTMLDivElement>) {
+        const keys = filteredOptions.map((o) => o.value);
+        const disabledIndices = filteredOptions.map((o, i) => (o.disabled ? i : null)).filter((i) => i !== null);
+
+        const res = handleListKeyboardNavigation({
+            event: evt,
+            listItems: keys,
+            selectedItems: selectedOptionValues,
+            currentFocusIndex: currentFocusIndex,
+            currentAnchorIndex: selectionAnchor ?? 0,
+            pageSize: defaultedProps.size,
+            disabledIndices: disabledIndices,
+
+            allowMultiselect: defaultedProps.multiple,
+
+            selectOnFocusMove: true,
+            toggleOnSelect: true,
+        });
+
+        if (res.newFocusIndex !== undefined) {
+            const focusIdx = res.newFocusIndex;
+            const newVertIndex = ensureKeyboardSelectionInView(
+                reportedVirtualizationStartIndex,
+                focusIdx,
+                defaultedProps.size,
+            );
+
+            setCurrentFocusIndex(focusIdx);
+            setVirtualizationStartIndex(newVertIndex);
+        }
+
+        if (res.newAnchorIndex !== undefined) {
+            setSelectionAnchor(res.newAnchorIndex);
+        }
+
+        if (res.newSelection !== undefined) {
+            setSelectedOptionValues(res.newSelection);
+            handleOnChange(res.newSelection);
+        }
+    }
+
     return (
         <div
             ref={ref}
@@ -508,6 +340,9 @@ function SelectComponent<TValue = string>(props: SelectProps<TValue>, ref: React
                     style={{ height: defaultedProps.size * (props.optionHeight ?? 24) + 2 }}
                     ref={virtualizationRef}
                     tabIndex={props.disabled ? -1 : 0}
+                    onKeyDown={handleKeyDown}
+                    onFocus={() => setHasFocus(true)}
+                    onBlur={() => setHasFocus(false)}
                 >
                     {filteredOptions.length === 0 && (
                         <div className="px-xs flex h-full w-full items-center justify-center select-none">
