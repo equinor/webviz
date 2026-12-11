@@ -1,8 +1,9 @@
 import { orderBy } from "lodash";
 
-import { InplaceVolumesStatistic_api } from "@api";
+import { type InplaceVolumesStatistic_api } from "@api";
 import type { TableSortState } from "@lib/components/Table/typesAndEnums";
 import { ColumnType } from "@modules/_shared/InplaceVolumes/Table";
+import { INPLACE_VOLUMES_STATISTICS_DISPLAY_ORDER } from "@modules/_shared/InplaceVolumes/types";
 
 import type { TableColumnsConfig, TableHeading, TableRow } from "../types";
 
@@ -17,14 +18,7 @@ export const CATEGORY_COLUMN_MAX_WIDTH_PX = 280;
 export const GROUP_HEADER_CHROME_PX = 28;
 export const MAX_PINNED_WIDTH_FRACTION = 0.5;
 
-const STATISTICS_DISPLAY_ORDER: readonly InplaceVolumesStatistic_api[] = [
-    InplaceVolumesStatistic_api.MEAN,
-    InplaceVolumesStatistic_api.STDDEV,
-    InplaceVolumesStatistic_api.P10,
-    InplaceVolumesStatistic_api.P90,
-    InplaceVolumesStatistic_api.MIN,
-    InplaceVolumesStatistic_api.MAX,
-];
+const STATISTICS_DISPLAY_ORDER = INPLACE_VOLUMES_STATISTICS_DISPLAY_ORDER;
 
 export type ConstantColumn = { key: string; label: string; displayValue: string };
 

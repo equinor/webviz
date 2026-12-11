@@ -200,16 +200,27 @@ class TestCreateStatisticalResultTableDataFromDf:
         min_values = [10.0, 40.0] if is_a_zone_first else [40.0, 10.0]
         max_values = [30.0, 80.0] if is_a_zone_first else [80.0, 30.0]
         p10_values = [28.0, 76.0] if is_a_zone_first else [76.0, 28.0]
+        p50_values = [20.0, 60.0] if is_a_zone_first else [60.0, 20.0]
         p90_values = [12.0, 44.0] if is_a_zone_first else [44.0, 12.0]
 
         assert len(results_statistical_data_list) == 1
         result_statistical_data = results_statistical_data_list[0]
         assert result_statistical_data.column_name == "result_column"
+        assert list(result_statistical_data.statistic_values.keys()) == [
+            Statistic.MEAN,
+            Statistic.P90,
+            Statistic.P50,
+            Statistic.P10,
+            Statistic.MIN,
+            Statistic.MAX,
+            Statistic.STD_DEV,
+        ]
         assert result_statistical_data.statistic_values[Statistic.MEAN] == mean_values
         assert result_statistical_data.statistic_values[Statistic.STD_DEV] == std_dev_values
         assert result_statistical_data.statistic_values[Statistic.MIN] == min_values
         assert result_statistical_data.statistic_values[Statistic.MAX] == max_values
         assert result_statistical_data.statistic_values[Statistic.P10] == p10_values
+        assert result_statistical_data.statistic_values[Statistic.P50] == p50_values
         assert result_statistical_data.statistic_values[Statistic.P90] == p90_values
 
     def test_create_statistical_result_table_data_from_df_without_index_columns(self, result_df: pl.DataFrame) -> None:
@@ -244,6 +255,7 @@ class TestPrivateInplaceResultsDfUtils:
         max_func = _get_statistical_function_expression(Statistic.MAX)
         std_dev_func = _get_statistical_function_expression(Statistic.STD_DEV)
         p10_func = _get_statistical_function_expression(Statistic.P10)
+        p50_func = _get_statistical_function_expression(Statistic.P50)
         p90_func = _get_statistical_function_expression(Statistic.P90)
 
         # Assert the functions are not None
@@ -252,6 +264,7 @@ class TestPrivateInplaceResultsDfUtils:
         assert max_func is not None
         assert std_dev_func is not None
         assert p10_func is not None
+        assert p50_func is not None
         assert p90_func is not None
 
         # Assert the expressions are correct
@@ -260,6 +273,7 @@ class TestPrivateInplaceResultsDfUtils:
         assert max_func(test_col).meta.eq(test_col.max())
         assert std_dev_func(test_col).meta.eq(test_col.std())
         assert p10_func(test_col).meta.eq(test_col.quantile(0.9, "linear"))
+        assert p50_func(test_col).meta.eq(test_col.quantile(0.5, "linear"))
         assert p90_func(test_col).meta.eq(test_col.quantile(0.1, "linear"))
 
     def test_create_statistical_expression_drop_nans(self) -> None:
@@ -268,6 +282,7 @@ class TestPrivateInplaceResultsDfUtils:
         expr_max = pl.col("Test Column").drop_nans().max().alias(f"Test Column_{Statistic.MAX.value}")
         expr_std_dev = pl.col("Test Column").drop_nans().std().alias(f"Test Column_{Statistic.STD_DEV.value}")
         expr_p10 = pl.col("Test Column").drop_nans().quantile(0.9, "linear").alias(f"Test Column_{Statistic.P10.value}")
+        expr_p50 = pl.col("Test Column").drop_nans().quantile(0.5, "linear").alias(f"Test Column_{Statistic.P50.value}")
         expr_p90 = pl.col("Test Column").drop_nans().quantile(0.1, "linear").alias(f"Test Column_{Statistic.P90.value}")
 
         assert _create_statistical_expression(Statistic.MEAN, "Test Column").meta.eq(expr_mean)
@@ -275,6 +290,7 @@ class TestPrivateInplaceResultsDfUtils:
         assert _create_statistical_expression(Statistic.MAX, "Test Column").meta.eq(expr_max)
         assert _create_statistical_expression(Statistic.STD_DEV, "Test Column").meta.eq(expr_std_dev)
         assert _create_statistical_expression(Statistic.P10, "Test Column").meta.eq(expr_p10)
+        assert _create_statistical_expression(Statistic.P50, "Test Column").meta.eq(expr_p50)
         assert _create_statistical_expression(Statistic.P90, "Test Column").meta.eq(expr_p90)
 
     def test_create_statistical_expression_keep_nans(self) -> None:
@@ -283,6 +299,7 @@ class TestPrivateInplaceResultsDfUtils:
         expr_max = pl.col("Test Column").max().alias(f"Test Column_{Statistic.MAX.value}")
         expr_std_dev = pl.col("Test Column").std().alias(f"Test Column_{Statistic.STD_DEV.value}")
         expr_p10 = pl.col("Test Column").quantile(0.9, "linear").alias(f"Test Column_{Statistic.P10.value}")
+        expr_p50 = pl.col("Test Column").quantile(0.5, "linear").alias(f"Test Column_{Statistic.P50.value}")
         expr_p90 = pl.col("Test Column").quantile(0.1, "linear").alias(f"Test Column_{Statistic.P90.value}")
 
         assert _create_statistical_expression(Statistic.MEAN, "Test Column", False).meta.eq(expr_mean)
@@ -290,6 +307,7 @@ class TestPrivateInplaceResultsDfUtils:
         assert _create_statistical_expression(Statistic.MAX, "Test Column", False).meta.eq(expr_max)
         assert _create_statistical_expression(Statistic.STD_DEV, "Test Column", False).meta.eq(expr_std_dev)
         assert _create_statistical_expression(Statistic.P10, "Test Column", False).meta.eq(expr_p10)
+        assert _create_statistical_expression(Statistic.P50, "Test Column", False).meta.eq(expr_p50)
         assert _create_statistical_expression(Statistic.P90, "Test Column", False).meta.eq(expr_p90)
 
     def test_create_statistic_aggregation_expressions_with_drop_nans(self) -> None:
@@ -349,6 +367,7 @@ class TestPrivateInplaceResultsDfUtils:
             "result1_min": [5.0, 15.0, 25.0, 35.0],
             "result1_max": [15.0, 25.0, 35.0, 45.0],
             "result1_p10": [8.0, 18.0, 28.0, 38.0],
+            "result1_p50": [10.0, 20.0, 30.0, 40.0],
             "result1_p90": [12.0, 22.0, 32.0, 42.0],
         }
         statistical_df = pl.DataFrame(data)
@@ -356,11 +375,12 @@ class TestPrivateInplaceResultsDfUtils:
         valid_result_names = ["result1"]
         requested_statistics = [
             Statistic.MEAN,
-            Statistic.STD_DEV,
+            Statistic.P90,
+            Statistic.P50,
+            Statistic.P10,
             Statistic.MIN,
             Statistic.MAX,
-            Statistic.P10,
-            Statistic.P90,
+            Statistic.STD_DEV,
         ]
 
         selector_column_data_list, results_statistical_data_list = (
@@ -387,6 +407,7 @@ class TestPrivateInplaceResultsDfUtils:
         assert result_statistical_data.statistic_values[Statistic.MIN] == [5.0, 15.0, 25.0, 35.0]
         assert result_statistical_data.statistic_values[Statistic.MAX] == [15.0, 25.0, 35.0, 45.0]
         assert result_statistical_data.statistic_values[Statistic.P10] == [8.0, 18.0, 28.0, 38.0]
+        assert result_statistical_data.statistic_values[Statistic.P50] == [10.0, 20.0, 30.0, 40.0]
         assert result_statistical_data.statistic_values[Statistic.P90] == [12.0, 22.0, 32.0, 42.0]
 
     def test_convert_statistical_df_to_statistical_result_table_data_missing_column(self) -> None:
