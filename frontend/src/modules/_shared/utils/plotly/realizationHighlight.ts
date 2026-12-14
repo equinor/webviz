@@ -36,8 +36,12 @@ export function applyOpacityToColor(color: string, opacity: number): string {
     return formatRgb(parsed);
 }
 
-/** Moves the item at `index` last, as Plotly draws points in data order - i.e. the last one on top. */
-export function moveIndexLast<T>(items: readonly T[], index: number): T[] {
+/** Moves the item at `index` to the end of a new array, leaving the original unchanged.
+ *
+ * Plotly draws points in data order, so the last point appears on top.
+ * If `index` is out of bounds, returns an unchanged copy.
+ */
+export function moveItemAtIndexToEnd<T>(items: readonly T[], index: number): T[] {
     if (index < 0 || index >= items.length) {
         return [...items];
     }
