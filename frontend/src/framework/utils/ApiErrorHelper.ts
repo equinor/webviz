@@ -12,14 +12,14 @@ const REQUEST_FAILED_MESSAGE = "Could not load the requested data.";
 const RETRYABLE_HTTP_STATUS_CODES = new Set([408, 429, 502, 503, 504]);
 const RETRYABLE_ERROR_CODES = new Set<string>([AxiosError.ERR_NETWORK, AxiosError.ECONNABORTED, AxiosError.ETIMEDOUT]);
 
-const HTTP_ERROR_MESSAGES: Partial<Record<number, string>> = {
-    401: "Your session may have expired. Please sign in again.",
-    403: "You do not have permission to access the requested data.",
-    408: TIMEOUT_MESSAGE,
-    429: "Too many requests. Please wait a moment before retrying.",
-    502: "The service is temporarily unavailable. Please try again shortly.",
-    503: "The service is temporarily unavailable. Please try again shortly.",
-    504: TIMEOUT_MESSAGE,
+export const HTTP_ERROR_MESSAGES: Partial<Record<number, { long: string; short: string }>> = {
+    401: { long: "Your session may have expired. Please sign in again.", short: "Unauthorized" },
+    403: { long: "You do not have permission to access the requested data.", short: "Forbidden" },
+    408: { long: TIMEOUT_MESSAGE, short: "Request timed out" },
+    429: { long: "Too many requests. Please wait a moment before retrying.", short: "Too many requests" },
+    502: { long: "The service is temporarily unavailable. Please try again shortly.", short: "Service unavailable" },
+    503: { long: "The service is temporarily unavailable. Please try again shortly.", short: "Service unavailable" },
+    504: { long: TIMEOUT_MESSAGE, short: "Request timed out" },
 };
 
 export class ApiErrorHelper {
@@ -149,7 +149,7 @@ export class ApiErrorHelper {
 
         const status = this.getResponseStatus();
         if (status !== null) {
-            const message = HTTP_ERROR_MESSAGES[status];
+            const message = HTTP_ERROR_MESSAGES[status]?.long;
             if (message) {
                 return message;
             }

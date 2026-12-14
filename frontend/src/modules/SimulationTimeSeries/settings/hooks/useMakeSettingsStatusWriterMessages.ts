@@ -12,7 +12,7 @@ import { useStatusWriter } from "@framework/StatusWriter";
 import { isQueryLoading } from "@framework/utils/queryUtils";
 import type { FieldAnnotations } from "@lib/components/Setting";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
-import { joinStringArrayToHumanReadableString } from "@modules/SimulationTimeSeries/utils/stringUtils";
+import { makeVectorStatusDetails, summarizeVectorsPerEnsemble } from "@modules/SimulationTimeSeries/utils/statusUtils";
 
 import type { Interfaces } from "../../interfaces";
 import { selectedVectorNamesAtom } from "../atoms/baseAtoms";
@@ -27,20 +27,7 @@ const MISSING_VECTORS_STACK: StatusStack = {
 };
 
 function summarizeMissingVectors(items: readonly StackedStatusItem[]): string {
-    const vectorNamesPerEnsemble = new Map<string, string[]>();
-    for (const item of items) {
-        const ensembleName = String(item.additionalInfo?.ensemble ?? "");
-        const vectorName = String(item.additionalInfo?.vector ?? "");
-        const vectorNames = vectorNamesPerEnsemble.get(ensembleName) ?? [];
-        vectorNames.push(vectorName);
-        vectorNamesPerEnsemble.set(ensembleName, vectorNames);
-    }
-
-    return Array.from(vectorNamesPerEnsemble.entries())
-        .map(function makeEnsembleSummary([ensembleName, vectorNames]) {
-            return `${joinStringArrayToHumanReadableString(vectorNames)} missing in ${ensembleName}`;
-        })
-        .join("; ");
+    return summarizeVectorsPerEnsemble(items, "missing in");
 }
 
 /**
@@ -89,7 +76,7 @@ export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsCon
             }
             statusWriter.addWarning(`Vector ${vectorName} does not exist in ensemble ${ensembleDisplayName}`, {
                 stack: MISSING_VECTORS_STACK,
-                additionalInfo: { vector: vectorName, ensemble: ensembleDisplayName },
+                additionalInfo: makeVectorStatusDetails(vectorName, ensembleDisplayName),
                 log: true,
             });
         }

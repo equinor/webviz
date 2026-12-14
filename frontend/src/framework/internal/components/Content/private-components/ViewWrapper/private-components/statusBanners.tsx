@@ -15,6 +15,7 @@ import {
 } from "@framework/internal/statusEntryUtils";
 import { ModuleInstanceTopic, useModuleInstanceTopicValue, type ModuleInstance } from "@framework/ModuleInstance";
 import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
+import { HTTP_ERROR_MESSAGES } from "@framework/utils/ApiErrorHelper";
 import type { Workbench } from "@framework/Workbench";
 import { Button } from "@lib/components/Button";
 import { Tooltip } from "@lib/components/Tooltip";
@@ -440,15 +441,6 @@ function Banner(props: BannerProps): React.ReactNode {
     );
 }
 
-// Short causes of retryable request failures, by HTTP status code (as reported in `additionalInfo.statusCode`)
-const REQUEST_FAILURE_CAUSES: Partial<Record<number, string>> = {
-    408: "Request timed out",
-    429: "Too many requests",
-    502: "Service unavailable",
-    503: "Service unavailable",
-    504: "Request timed out",
-};
-
 /**
  * A single failure shows its message. Several show their count, followed by their causes - each once, with its
  * count, e.g. "3 request failures: Service unavailable (2), Request timed out".
@@ -473,7 +465,7 @@ function makeRequestFailureText(entries: readonly StatusEntry[]): string {
 
 function getRequestFailureCause(entry: StatusEntry): string {
     const statusCode = entry.additionalInfo?.statusCode;
-    return (typeof statusCode === "number" ? REQUEST_FAILURE_CAUSES[statusCode] : undefined) ?? entry.message;
+    return (typeof statusCode === "number" ? HTTP_ERROR_MESSAGES[statusCode]?.short : undefined) ?? entry.message;
 }
 
 function makeNewDataStatusSummary(
