@@ -11,6 +11,7 @@ import type { ModuleSettingsProps } from "@framework/Module";
 import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { useStatusWriter } from "@framework/StatusWriter";
+import { useLogQueries } from "@framework/utils/queryLogging";
 import { isoStringToTimestampUtcMs } from "@framework/utils/timestampUtils";
 import { useEnsembleRealizationFilterFunc, useEnsembleSet } from "@framework/WorkbenchSession";
 import { Combobox } from "@lib/components/Combobox";
@@ -103,6 +104,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
 
     const flowNetworkQuery = useAtomValue(realizationFlowNetworkQueryAtom);
     const areQuerySelectionsValid = useAtomValue(areQuerySelectionsValidAtom);
+    useLogQueries(settingsContext, [flowNetworkQuery]);
 
     // A disabled query keeps its cached error, which must not be reported for an invalid selection
     if (areQuerySelectionsValid) {

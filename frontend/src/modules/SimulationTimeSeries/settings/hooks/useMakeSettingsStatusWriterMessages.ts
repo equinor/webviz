@@ -9,6 +9,7 @@ import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import type { StackedStatusItem, StatusStack } from "@framework/ModuleInstanceStatusManager";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { useStatusWriter } from "@framework/StatusWriter";
+import { useLogQueries } from "@framework/utils/queryLogging";
 import { isQueryLoading } from "@framework/utils/queryUtils";
 import type { FieldAnnotations } from "@lib/components/Setting";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
@@ -51,6 +52,7 @@ export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsCon
 
     statusWriter.setLoading(vectorListQueries.some(isQueryLoading));
     reportQueryErrors(statusWriter, vectorListQueries);
+    useLogQueries(settingsContext, vectorListQueries);
 
     const handlePanelAnnotationsChange = React.useCallback(
         function handlePanelAnnotationsChange(annotations: FieldAnnotations) {

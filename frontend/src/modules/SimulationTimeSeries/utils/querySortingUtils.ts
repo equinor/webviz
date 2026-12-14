@@ -28,12 +28,16 @@ import type { CategorizedItem } from "../typesAndEnums";
  * ); *
  * ```
  */
-export function assembleQueryResultsInOriginalOrder<TQueryData, TRegularEnsembleItem, TDeltaEnsembleItem>(
-    regularEnsembleCategorizedQueryResults: QueryObserverResult<TQueryData>[],
-    deltaEnsembleCategorizedQueryResults: QueryObserverResult<TQueryData>[],
+export function assembleQueryResultsInOriginalOrder<
+    TQueryResult extends QueryObserverResult<unknown>,
+    TRegularEnsembleItem,
+    TDeltaEnsembleItem,
+>(
+    regularEnsembleCategorizedQueryResults: TQueryResult[],
+    deltaEnsembleCategorizedQueryResults: TQueryResult[],
     regularEnsembleCategorizedItems: CategorizedItem<TRegularEnsembleItem>[],
     deltaEnsembleCategorizedItems: CategorizedItem<TDeltaEnsembleItem>[],
-): QueryObserverResult<TQueryData>[] {
+): TQueryResult[] {
     if (regularEnsembleCategorizedQueryResults.length !== regularEnsembleCategorizedItems.length) {
         throw new Error(
             `Number of regular ensemble query results (${regularEnsembleCategorizedQueryResults.length}) and categorized items (${regularEnsembleCategorizedItems.length}) must be equal.`,

@@ -8,6 +8,7 @@ import type { StackedStatusItem, StatusStack } from "@framework/ModuleInstanceSt
 import type { RegularEnsemble } from "@framework/RegularEnsemble";
 import { useStatusWriter } from "@framework/StatusWriter";
 import { isEnsembleIdentOfType } from "@framework/utils/ensembleIdentUtils";
+import { useLogQueries } from "@framework/utils/queryLogging";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 import { makeVectorStatusDetails, summarizeVectorsPerEnsemble } from "@modules/SimulationTimeSeries/utils/statusUtils";
 
@@ -63,6 +64,12 @@ export function useMakeViewStatusWriterMessages(
     reportQueryErrors(statusWriter, vectorStatisticsQueries);
     reportQueryErrors(statusWriter, vectorHistoricalQueries.queryResults);
     reportQueryErrors(statusWriter, vectorObservationsQueries.queryResults);
+    useLogQueries(viewContext, [
+        ...vectorRealizationsQueries,
+        ...vectorStatisticsQueries,
+        ...vectorHistoricalQueries.queryResults,
+        ...vectorObservationsQueries.queryResults,
+    ]);
 
     // Warnings reported by the back-end alongside the realization data
     // Realization and statistics queries can report the same warning, so de-duplicate the messages

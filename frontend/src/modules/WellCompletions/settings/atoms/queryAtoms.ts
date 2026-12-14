@@ -1,7 +1,7 @@
 import { atom } from "jotai";
-import { atomWithQuery } from "jotai-tanstack-query";
 
 import { getQueryResultWarnings, getWellCompletionsData, getWellCompletionsDataOptions, withWarnings } from "@api";
+import { atomWithQuery } from "@framework/utils/atomUtils";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 import { encodeAsUintListStr } from "@lib/utils/queryStringUtils";
 import { RealizationMode } from "@modules/WellCompletions/typesAndEnums";

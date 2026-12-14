@@ -1,6 +1,5 @@
-import { atomWithQuery } from "jotai-tanstack-query";
-
 import { getVectorListOptions } from "@api";
+import { atomWithQuery } from "@framework/utils/atomUtils";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 
 import { selectedRegularEnsembleIdentAtom } from "./persistableFixableAtoms";
