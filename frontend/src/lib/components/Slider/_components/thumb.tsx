@@ -150,7 +150,7 @@ export function Thumb(props: {
                                         : thumbValue}
 
                                     {isOutOfBounds && (
-                                        <ErrorIcon className="ml-2xs" titleAccess="The value is out range!" />
+                                        <ErrorIcon className="ml-2xs" titleAccess="The value is out of range!" />
                                     )}
                                 </Typography>
                             }
