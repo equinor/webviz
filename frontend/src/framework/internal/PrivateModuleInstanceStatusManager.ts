@@ -130,16 +130,24 @@ export class PrivateModuleInstanceStatusManager
         this.retryMatching(null);
     }
 
+    /**
+     * Calls one retry callback per status identity. Contributors reporting the same failed operation report the same
+     * identity, and retrying it once retries it for all of them.
+     */
     private retryMatching(identity: string | null): void {
-        const callbacks: (() => void)[] = [];
+        const callbacksByIdentity = new Map<string, () => void>();
         for (const statuses of this._groups.values()) {
             for (const status of statuses) {
-                if (status.retry && (identity === null || status.identity === identity)) {
-                    callbacks.push(status.retry);
+                if (
+                    status.retry &&
+                    (identity === null || status.identity === identity) &&
+                    !callbacksByIdentity.has(status.identity)
+                ) {
+                    callbacksByIdentity.set(status.identity, status.retry);
                 }
             }
         }
-        for (const callback of callbacks) {
+        for (const callback of callbacksByIdentity.values()) {
             callback();
         }
     }
