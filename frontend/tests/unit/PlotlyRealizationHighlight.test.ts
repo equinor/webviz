@@ -10,7 +10,7 @@ import {
 } from "@modules/_shared/utils/plotly/realizationHighlight";
 
 describe("realizationHighlight", () => {
-    test("moveIndexLast moves the item last and ignores invalid indices", () => {
+    test("moveItemAtIndexToEnd moves the item last and ignores invalid indices", () => {
         expect(moveItemAtIndexToEnd([1, 2, 3], 0)).toEqual([2, 3, 1]);
         expect(moveItemAtIndexToEnd([1, 2, 3], -1)).toEqual([1, 2, 3]);
         expect(moveItemAtIndexToEnd([1, 2, 3], 3)).toEqual([1, 2, 3]);
