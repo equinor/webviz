@@ -350,6 +350,7 @@ export const Slider = React.forwardRef<HTMLDivElement, SliderProps<number | numb
     }
 
     const showThumbValueLabels = defaultedProps.valueLabelDisplay === "auto" && (isHovered || isFocused);
+    const hasOutOfBoundsThumb = anyThumbValueOutOfBounds(activeValue, defaultedProps.min, defaultedProps.max);
 
     return (
         <SliderBase.Root
@@ -380,25 +381,25 @@ export const Slider = React.forwardRef<HTMLDivElement, SliderProps<number | numb
             }
             render={(rootProps, state) => (
                 <div {...rootProps}>
-                    {minAndMaxAreEqual &&
-                        anyThumbValueOutOfBounds(activeValue, defaultedProps.min, defaultedProps.max) && (
-                            <div className="z-overlay bg-surface/10 outline-danger-subtle text-danger-subtle gap-xs absolute inset-0 flex items-center justify-center rounded outline-2 backdrop-blur-xs">
-                                <span>Slider value is out of bounds.</span>
-                                <Button
-                                    size="small"
-                                    tone="accent"
-                                    onClick={() => {
-                                        const fixedValue = isDualSlider
-                                            ? [defaultedProps.min, defaultedProps.min]
-                                            : defaultedProps.min;
+                    {/* When min and max are equal, Base-UI forcibly hides the thumbs. Some modules (e.g. date sliders) might have equal ranges, but still need the option to fix the out-of-range values. */}
+                    {!props.disabled && minAndMaxAreEqual && hasOutOfBoundsThumb && (
+                        <div className="z-overlay bg-surface/10 outline-danger-subtle text-danger-subtle gap-xs absolute inset-0 flex items-center justify-center rounded outline-2 backdrop-blur-xs">
+                            <span>Slider value is out of bounds.</span>
+                            <Button
+                                size="small"
+                                tone="accent"
+                                onClick={() => {
+                                    const fixedValue = isDualSlider
+                                        ? [defaultedProps.min, defaultedProps.min]
+                                        : defaultedProps.min;
 
-                                        updateValue(fixedValue, { reason: "marker-clicked" });
-                                    }}
-                                >
-                                    Fix
-                                </Button>
-                            </div>
-                        )}
+                                    updateValue(fixedValue, { reason: "marker-clicked" }, true);
+                                }}
+                            >
+                                Fix
+                            </Button>
+                        </div>
+                    )}
 
                     {showMinLock && (
                         <LimitLockSwitch
@@ -596,7 +597,8 @@ export const Slider = React.forwardRef<HTMLDivElement, SliderProps<number | numb
                                     disabled={state.disabled}
                                     index={1}
                                     numMarkers={2}
-                                    labelFormat={markerLabelFormatFunc}
+                                    // Usually, equal min-max is due to discrete sliders with a single option; we call the formatter with the first option to avoid index-out-of-range issues
+                                    labelFormat={markerLabelFormatFunc ? (v) => markerLabelFormatFunc(v, 0) : undefined}
                                     onClick={() => {}}
                                 />
                             )}
