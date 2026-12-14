@@ -196,23 +196,40 @@ export function createBoxTrace(
 }
 
 /**
- * Creates a histogram trace for an ensemble
+ * Creates histogram traces for a linear parameter. All ensembles share the same bin edges (common range, bin count
+ * taken from the largest ensemble) so that overlayed, stacked and grouped modes line up.
  */
-export function createHistogramTrace(ensembleData: EnsembleParameterRealizationsAndValues): Partial<HistogramData> {
-    const numBins = computeNumHistogramBins(ensembleData.values.length);
-    const histogramTrace = makeHistogramTrace({
-        xValues: ensembleData.values,
-        numBins: numBins,
-        color: ensembleData.ensembleColor,
-        showPercentageInBar: false,
-    });
+export function createLinearHistogramTraces(
+    ensembleDataArr: EnsembleParameterRealizationsAndValues[],
+): Partial<HistogramData>[] {
+    const allValues = ensembleDataArr.flatMap((ensembleData) => ensembleData.values);
+    if (allValues.length === 0) {
+        return [];
+    }
 
-    return {
-        ...histogramTrace,
-        name: ensembleData.ensembleDisplayName,
-        showlegend: false,
-        opacity: 0.7,
+    const maxNumValues = Math.max(...ensembleDataArr.map((ensembleData) => ensembleData.values.length));
+    const numBins = computeNumHistogramBins(maxNumValues);
+    const xRange = {
+        min: allValues.reduce((min, v) => Math.min(min, v), Infinity),
+        max: allValues.reduce((max, v) => Math.max(max, v), -Infinity),
     };
+
+    return ensembleDataArr.map((ensembleData) => {
+        const histogramTrace = makeHistogramTrace({
+            xValues: ensembleData.values,
+            numBins,
+            xRange,
+            color: ensembleData.ensembleColor,
+            showPercentageInBar: false,
+        });
+
+        return {
+            ...histogramTrace,
+            name: ensembleData.ensembleDisplayName,
+            showlegend: false,
+            opacity: 0.7,
+        };
+    });
 }
 
 /**
@@ -338,10 +355,14 @@ export function generateTracesForParameter(
     const { plotType, histogramMode, xAxisIsLogarithmic: isLogarithmic } = options;
     const traces: Data[] = [];
 
-    if (plotType === ParameterDistributionPlotType.HISTOGRAM && isLogarithmic) {
-        traces.push(
-            ...createLogSpaceHistogramTraces(parameterData.ensembleParameterRealizationAndValues, histogramMode),
-        );
+    // Histogram traces are created for all ensembles at once so that they share the same bins
+    if (plotType === ParameterDistributionPlotType.HISTOGRAM) {
+        const ensembleDataArr = parameterData.ensembleParameterRealizationAndValues;
+        if (isLogarithmic) {
+            traces.push(...createLogSpaceHistogramTraces(ensembleDataArr, histogramMode));
+        } else {
+            traces.push(...createLinearHistogramTraces(ensembleDataArr));
+        }
     }
 
     parameterData.ensembleParameterRealizationAndValues.forEach((ensembleData, index) => {
@@ -350,7 +371,7 @@ export function generateTracesForParameter(
         } else if (plotType === ParameterDistributionPlotType.BOX_PLOT) {
             traces.push(...generateBoxPlotTraces(ensembleData, index, options));
         } else if (plotType === ParameterDistributionPlotType.HISTOGRAM) {
-            traces.push(...generateHistogramTraces(ensembleData, options, isLogarithmic));
+            traces.push(...generateHistogramMarkerTraces(ensembleData, options));
         }
     });
     return traces;
@@ -401,17 +422,12 @@ function generateBoxPlotTraces(
     }
     return traces;
 }
-function generateHistogramTraces(
+function generateHistogramMarkerTraces(
     ensembleData: EnsembleParameterRealizationsAndValues,
     options: TraceGenerationOptions,
-    isLogarithmic: boolean,
 ): Data[] {
     const { showPercentilesAndMeanLines } = options;
     const traces: Data[] = [];
-    // Add main histogram trace (log-space histograms are created for all ensembles at once by the caller)
-    if (!isLogarithmic) {
-        traces.push(createHistogramTrace(ensembleData));
-    }
     // Add percentile and mean markers if enabled
     if (showPercentilesAndMeanLines) {
         const yPosition = 1;

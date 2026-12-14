@@ -11,15 +11,18 @@ export function makeHistogramTrace({
     color,
     showPercentageInBar,
     opacity = 0.8,
+    xRange,
 }: {
     xValues: number[];
     numBins: number;
     color: string;
     showPercentageInBar?: boolean;
     opacity?: number;
+    /** Range to bin over. Defaults to the min/max of xValues. Pass a common range to share bins between traces. */
+    xRange?: { min: number; max: number };
 }): Partial<HistogramData> & { type: "histogram" } {
-    const xMin = xValues.reduce((min, v) => Math.min(min, v), Infinity);
-    const xMax = xValues.reduce((max, v) => Math.max(max, v), -Infinity);
+    const xMin = xRange?.min ?? xValues.reduce((min, v) => Math.min(min, v), Infinity);
+    const xMax = xRange?.max ?? xValues.reduce((max, v) => Math.max(max, v), -Infinity);
     const range = xMax - xMin;
 
     const binSize = range / numBins;
