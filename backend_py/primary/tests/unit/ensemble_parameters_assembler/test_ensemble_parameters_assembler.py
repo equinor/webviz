@@ -245,9 +245,20 @@ async def test_assembler_conflict_error_is_not_wrapped_in_exception_group_async(
         await harness.run_async()
 
 
-async def test_assembler_legacy_child_returns_own_parameters_without_restart_merging_async() -> None:
+async def test_assembler_legacy_child_with_restart_warns_and_does_not_merge_async() -> None:
     chain = RestartChain(ensemble=CHILD, ancestors=[PARENT], unresolved_ensemble_uuid="uuid-deleted", truncated=True)
     harness = _AssemblerHarness({("case-b", "iter-3"): [PARENT_TABLE]}, chain)
+    harness.legacy_parameters = [_param("LEGACY", [1.0, 2.0])]
+
+    result = await harness.run_async()
+
+    assert [p.name for p in result.parameters] == ["LEGACY"]
+    assert len(result.warnings) == 1
+    assert "not stored as a standard result" in result.warnings[0]
+
+
+async def test_assembler_legacy_child_without_restart_has_no_warnings_async() -> None:
+    harness = _AssemblerHarness({}, _NO_RESTART)
     harness.legacy_parameters = [_param("LEGACY", [1.0, 2.0])]
 
     result = await harness.run_async()

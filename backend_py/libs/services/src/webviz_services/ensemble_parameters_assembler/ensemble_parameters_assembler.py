@@ -84,7 +84,9 @@ class EnsembleParametersAssembler:
         restart_chain = restart_chain_task.result()
 
         if own_standard_parameters is None:
-            legacy_result = await self._try_get_legacy_parameters_and_sensitivities_async()
+            legacy_result = await self._try_get_legacy_parameters_and_sensitivities_async(
+                has_restart_lineage=_has_restart_lineage(restart_chain)
+            )
             if legacy_result is not None:
                 return legacy_result
 
@@ -130,7 +132,9 @@ class EnsembleParametersAssembler:
             warnings=warnings,
         )
 
-    async def _try_get_legacy_parameters_and_sensitivities_async(self) -> ParametersAndSensitivities | None:
+    async def _try_get_legacy_parameters_and_sensitivities_async(
+        self, has_restart_lineage: bool
+    ) -> ParametersAndSensitivities | None:
         """Fallback for ensembles without a standard-result parameter table.
 
         Legacy ensembles do not combine parameters from restart ancestors.
@@ -143,9 +147,19 @@ class EnsembleParametersAssembler:
         if not legacy_parameters:
             return None
 
+        warnings = (
+            [
+                "This ensemble was restarted from another ensemble, but its parameters are not stored as a "
+                "standard result, so parameters from restart ensembles were not combined."
+            ]
+            if has_restart_lineage
+            else []
+        )
+
         return ParametersAndSensitivities(
             parameters=legacy_parameters,
             sensitivities=create_ensemble_sensitivities(legacy_parameters),
+            warnings=warnings,
         )
 
     async def get_sensitivities_async(self) -> list[EnsembleSensitivity]:
