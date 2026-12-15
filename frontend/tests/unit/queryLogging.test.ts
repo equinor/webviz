@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/query-core";
+import { hashKey, QueryClient, QueryObserver } from "@tanstack/query-core";
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
 import { createStore } from "jotai";
 import { describe, expect, it } from "vitest";
@@ -6,7 +6,12 @@ import { describe, expect, it } from "vitest";
 import type { LogDetails, ModuleInstanceLog } from "@framework/ModuleInstanceLog";
 import { atomWithQueries } from "@framework/utils/atomUtils";
 import { logQueryChanges, type QueryLogMemory } from "@framework/utils/queryLogging";
-import { makeQueryKeyDetails, makeQueryLabelFromKey, type KeyedQueryResult } from "@framework/utils/queryUtils";
+import {
+    makeKeyedQueryResult,
+    makeQueryKeyDetails,
+    makeQueryLabelFromKey,
+    type KeyedQueryResult,
+} from "@framework/utils/queryUtils";
 
 type LoggedEntry = { severity: "debug" | "info" | "warn" | "error"; message: string; details?: LogDetails };
 
@@ -138,6 +143,32 @@ describe("query labels and details from keys", () => {
             body: "20 B",
         });
         expect(makeQueryKeyDetails(["userAvatar", "jane"])).toEqual({ key: '["userAvatar","jane"]' });
+    });
+});
+
+describe("makeKeyedQueryResult", () => {
+    it("updates the key and hash when the query changes, while reusing equivalent identities", () => {
+        const observer = new QueryObserver(new QueryClient(), { queryKey: ["A"], enabled: false });
+        const result = observer.getCurrentResult();
+        const a = makeKeyedQueryResult(result, { queryKey: ["A"], meta: { label: "same" } });
+        const b = makeKeyedQueryResult(result, { queryKey: ["B"], meta: { label: "same" } });
+
+        expect(b).not.toBe(a);
+        expect(b.queryKey).toEqual(["B"]);
+        expect(b.queryHash).toBe(hashKey(["B"]));
+        expect(makeKeyedQueryResult(result, { queryKey: ["B"], meta: { label: "same" } })).toBe(b);
+    });
+
+    it("updates the identity when different keys share a fallback label", () => {
+        const observer = new QueryObserver(new QueryClient(), { queryKey: ["A"], enabled: false });
+        const result = observer.getCurrentResult();
+        const a = makeKeyedQueryResult(result, { queryKey: ["A"] });
+        const b = makeKeyedQueryResult(result, { queryKey: ["B"] });
+
+        expect(a.label).toBe("query");
+        expect(b.label).toBe("query");
+        expect(b.queryKey).toEqual(["B"]);
+        expect(b.queryHash).toBe(hashKey(["B"]));
     });
 });
 

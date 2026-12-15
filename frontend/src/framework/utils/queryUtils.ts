@@ -71,23 +71,24 @@ type QueryIdentityOptions = { queryKey: QueryKey; meta?: QueryMeta };
 const keyedQueryResults = new WeakMap<object, KeyedQueryResult<any, any>>();
 
 /**
- * Adds the key and label of the query to its result. The keyed result is reused while the result and label are
- * unchanged, so it is as reference-stable as the result itself.
+ * Adds the key and label of the query to its result. The keyed result is reused while the result, query hash and
+ * label are unchanged, so it is as reference-stable as the result itself.
  */
 export function makeKeyedQueryResult<TData, TError>(
     result: QueryObserverResult<TData, TError>,
     options: QueryIdentityOptions,
 ): KeyedQueryResult<TData, TError> {
     const label = options.meta?.label ?? makeQueryLabelFromKey(options.queryKey);
+    const queryHash = hashKey(options.queryKey);
     const cachedKeyedResult = keyedQueryResults.get(result);
-    if (cachedKeyedResult && cachedKeyedResult.label === label) {
+    if (cachedKeyedResult && cachedKeyedResult.label === label && cachedKeyedResult.queryHash === queryHash) {
         return cachedKeyedResult;
     }
 
     const keyedResult: KeyedQueryResult<TData, TError> = {
         ...result,
         queryKey: options.queryKey,
-        queryHash: hashKey(options.queryKey),
+        queryHash,
         label,
     };
     keyedQueryResults.set(result, keyedResult);
