@@ -1,7 +1,7 @@
 import type {
     WellFeature as BaseWellFeature,
     GeoJsonWellProperties as BaseWellProperties,
-} from "@webviz/subsurface-viewer/dist/layers/wells/types";
+} from "@webviz/subsurface-viewer/dist/layers/wells/typeDefs";
 
 import type { DrilledWellboreTrajectoryData } from "../DataProviderFramework/dataProviders/implementations/DrilledWellboreTrajectoriesProvider";
 
