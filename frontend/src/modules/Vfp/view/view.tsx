@@ -35,7 +35,11 @@ export function View({ viewContext, workbenchSettings }: ModuleViewProps<Interfa
             </ContentMessage>
         );
     } else if (vfpPlotData === null) {
-        content = <ContentMessage type={ContentMessageType.INFO}>Select valid data to display.</ContentMessage>;
+        content = (
+            <ContentMessage type={ContentMessageType.INFO}>
+                Select valid data to display - see the settings.
+            </ContentMessage>
+        );
     } else {
         content = <Plot layout={vfpPlotData.layout} data={vfpPlotData.data} />;
     }

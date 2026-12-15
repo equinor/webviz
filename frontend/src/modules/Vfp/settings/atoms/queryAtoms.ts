@@ -31,6 +31,7 @@ export const vfpTableQueryAtom = atomWithQuery((get) => {
                 ...makeCacheBustingQueryParam(ensembleIdent),
             },
         }),
+        meta: { label: "VFP table data" },
         enabled: Boolean(
             ensembleIdent?.getCaseUuid() &&
                 ensembleIdent?.getEnsembleName() &&
@@ -62,6 +63,7 @@ export const vfpTablesQueryAtom = atomWithQuery((get) => {
                 ...makeCacheBustingQueryParam(ensembleIdent),
             },
         }),
+        meta: { label: "VFP table numbers" },
         // Persisted/template values are returned unchanged even when invalid, so gate on isValidInContext.
         enabled: Boolean(
             ensembleIdent?.getCaseUuid() &&
