@@ -5,7 +5,6 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { EnsemblePicker } from "@framework/components/EnsemblePicker";
 import type { ModuleSettingsProps } from "@framework/Module";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleRealizationFilterFunc, useEnsembleSet } from "@framework/WorkbenchSession";
 import { CheckboxCompositions } from "@lib/components/Checkbox/compositions";
 import { Combobox } from "@lib/components/Combobox";
@@ -91,7 +90,6 @@ const SATNUM_QUERY_DEBOUNCE_MS = 500;
 
 export function Settings({ workbenchSession, settingsContext }: ModuleSettingsProps<Interfaces>) {
     const ensembleSet = useEnsembleSet(workbenchSession);
-    const statusWriter = useSettingsStatusWriter(settingsContext);
     const filterEnsembleRealizationsFunc = useEnsembleRealizationFilterFunc(workbenchSession);
 
     const selectedEnsembleIdents = useAtomValue(selectedEnsembleIdentsAtom).value;
@@ -112,7 +110,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
         useMakePersistableFixableAtomAnnotations(selectedSaturationAxisNameAtom);
     const selectedCurveNamesAnnotations = useMakePersistableFixableAtomAnnotations(selectedCurveNamesAtom);
     const selectedSatnumsAnnotations = useMakePersistableFixableAtomAnnotations(selectedSatnumsAtom);
-    const { handlePanelAnnotationsChange } = useMakeSettingsStatusWriterMessages(statusWriter);
+    const { handlePanelAnnotationsChange } = useMakeSettingsStatusWriterMessages(settingsContext);
 
     const tableNameQueries = useAtomValue(relPermTableNamesQueriesAtom);
 
@@ -190,7 +188,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
 
     const tableNamesArePending = tableNameQueries.some((query) => query.isFetching);
     const tableNamesErrorMessage = tableNameQueries.every((query) => query.isError)
-        ? "Could not load tables"
+        ? "Error loading options"
         : undefined;
 
     return (
