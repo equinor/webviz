@@ -3,7 +3,7 @@ import React from "react";
 import type { ModuleViewProps } from "@framework/Module";
 import type { RegularEnsemble } from "@framework/RegularEnsemble";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { useColorSet } from "@framework/WorkbenchSettings";
 import { CircularProgress } from "@lib/components/CircularProgress";
@@ -17,7 +17,7 @@ import { PvtPlotBuilder } from "./utils/PvtPlotBuilder";
 
 export function View({ viewContext, workbenchSettings, workbenchSession }: ModuleViewProps<Interfaces>) {
     const colorSet = useColorSet(workbenchSettings);
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
     const ensembleSet = useEnsembleSet(workbenchSession);
 
     const selectedEnsembleIdents = viewContext.useSettingsToViewInterfaceValue("selectedEnsembleIdents");
