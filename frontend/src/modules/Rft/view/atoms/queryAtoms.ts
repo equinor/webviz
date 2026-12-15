@@ -1,4 +1,3 @@
-import type { UseQueryResult } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 
 import {
@@ -13,7 +12,7 @@ import {
 } from "@api";
 import { EnsembleSetAtom } from "@framework/GlobalAtoms";
 import { atomWithQueries } from "@framework/utils/atomUtils";
-import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
+import { makeCacheBustingQueryParam, type KeyedQueryResult } from "@framework/utils/queryUtils";
 import { encodeAsUintListStr } from "@lib/utils/queryStringUtils";
 import { makeDistinguishableEnsembleDisplayNameFunc } from "@modules/_shared/ensembleNameUtils";
 
@@ -67,6 +66,7 @@ export const rftRealizationDataQueriesAtom = atomWithQueries(function makeRftRea
         return function getRftRealizationDataQueryOptions() {
             return {
                 ...options,
+                meta: { label: `RFT data for ${makeEnsembleDisplayName(ensembleIdent)}` },
                 enabled: Boolean(
                     selectedWellName && selectedResponseName && selectedTimestampUtcMs !== null && areSelectionsValid,
                 ),
@@ -75,12 +75,12 @@ export const rftRealizationDataQueriesAtom = atomWithQueries(function makeRftRea
     });
 
     function combine(
-        results: UseQueryResult<ResultWithWarnings<RftRealizationData_api[]>, AxiosError>[],
+        results: KeyedQueryResult<ResultWithWarnings<RftRealizationData_api[]>, AxiosError>[],
     ): RftRealizationDataResult {
         // A disabled query keeps its cached data and error, which must not be exposed for an invalid selection
         // (e.g. a removed ensemble whose query key is still cached)
         if (!areSelectionsValid) {
-            return { dataAccessor: null, isFetching: false, isError: false, errors: [], warnings: [] };
+            return { dataAccessor: null, isFetching: false, isError: false, queryResults: [], warnings: [] };
         }
 
         const ensembleData: RftEnsembleRealizationData[] = [];
@@ -105,13 +105,7 @@ export const rftRealizationDataQueriesAtom = atomWithQueries(function makeRftRea
             isError: results.some(function isResultError(result) {
                 return result.isError;
             }),
-            errors: results
-                .map(function getResultError(result) {
-                    return result.error;
-                })
-                .filter(function isNonNullError(error): error is RftApiError {
-                    return error !== null;
-                }),
+            queryResults: results,
             warnings,
         };
     }
@@ -121,6 +115,7 @@ export const rftRealizationDataQueriesAtom = atomWithQueries(function makeRftRea
 
 export const rftObservationsQueriesAtom = atomWithQueries(function makeRftObservationsQueryOptions(get) {
     const { value: selectedEnsembleIdents, isValidInContext: ensembleIdentsValid } = get(ensembleIdentsAtom);
+    const makeEnsembleDisplayName = makeDistinguishableEnsembleDisplayNameFunc(get(EnsembleSetAtom));
 
     const queries = selectedEnsembleIdents.map(function makeRftObservationsQuery(ensembleIdent) {
         const options = getRftObservationsOptions({
@@ -132,14 +127,18 @@ export const rftObservationsQueriesAtom = atomWithQueries(function makeRftObserv
         });
 
         return function getRftObservationsQueryOptions() {
-            return { ...options, enabled: ensembleIdentsValid };
+            return {
+                ...options,
+                meta: { label: `RFT observations for ${makeEnsembleDisplayName(ensembleIdent)}` },
+                enabled: ensembleIdentsValid,
+            };
         };
     });
 
-    function combine(results: UseQueryResult<RftObservations_api[], RftApiError>[]): RftObservationsResult {
+    function combine(results: KeyedQueryResult<RftObservations_api[], RftApiError>[]): RftObservationsResult {
         // Like the realization data, cached observations must not be exposed for an invalid ensemble selection
         if (!ensembleIdentsValid) {
-            return { observationsData: [], isFetching: false, isError: false, errors: [] };
+            return { observationsData: [], isFetching: false, isError: false, queryResults: [] };
         }
 
         const observationsData: RftEnsembleObservationsData[] = [];
@@ -159,13 +158,7 @@ export const rftObservationsQueriesAtom = atomWithQueries(function makeRftObserv
             isError: results.some(function isResultError(result) {
                 return result.isError;
             }),
-            errors: results
-                .map(function getResultError(result) {
-                    return result.error;
-                })
-                .filter(function isNonNullError(error): error is RftApiError {
-                    return error !== null;
-                }),
+            queryResults: results,
         };
     }
 

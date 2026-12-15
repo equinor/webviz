@@ -8,7 +8,6 @@ import { DashboardControlledSetting } from "@framework/DashboardSettings/compone
 import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 import type { ModuleSettingsProps } from "@framework/Module";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
 import { timestampUtcMsToCompactIsoString } from "@framework/utils/timestampUtils";
 import { useEnsembleRealizationFilterFunc, useEnsembleSet } from "@framework/WorkbenchSession";
 import { CheckboxCompositions } from "@lib/components/Checkbox/compositions";
@@ -19,9 +18,7 @@ import { Select } from "@lib/components/Select";
 import { Setting, type SettingAnnotation } from "@lib/components/Setting";
 import { SwitchCompositions } from "@lib/components/Switch/compositions";
 import { useDebouncedOnChange } from "@lib/hooks/usedDebouncedStateEmit";
-import { useFlagActionRequiredToStatusWriter } from "@modules/_shared/hooks/useAddStatusWriterMessages";
 import { useMakePersistableFixableAtomAnnotations } from "@modules/_shared/hooks/useMakePersistableFixableAtomAnnotations";
-import { propagateQueryErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
 import { RFT_STATISTIC_LABELS, type RftStatistic } from "../typesAndEnums";
@@ -49,11 +46,10 @@ import {
     selectedWellNameAtom,
 } from "./atoms/persistableFixableAtoms";
 import { rftTableDefinitionQueriesAtom } from "./atoms/queryAtoms";
+import { useMakeSettingsStatusWriterMessages } from "./hooks/useMakeSettingsStatusWriterMessages";
 
 export function Settings({ workbenchSession, settingsContext }: ModuleSettingsProps<Interfaces>) {
     const ensembleSet = useEnsembleSet(workbenchSession);
-    const statusWriter = useSettingsStatusWriter(settingsContext);
-    const flagActionRequiredToStatusWriter = useFlagActionRequiredToStatusWriter(statusWriter);
     const filterEnsembleRealizationsFunc = useEnsembleRealizationFilterFunc(workbenchSession);
 
     const selectedEnsembleIdents = useAtomValue(selectedEnsembleIdentsAtom).value;
@@ -73,7 +69,6 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
     const selectedTimestampAnnotations = useMakePersistableFixableAtomAnnotations(selectedTimestampUtcMsAtom);
 
     const tableDefinitionQueries = useAtomValue(rftTableDefinitionQueriesAtom);
-    propagateQueryErrorsToStatusWriter(tableDefinitionQueries, statusWriter);
 
     const availableResponseNames = useAtomValue(availableResponseNamesAtom);
     const selectedResponseName = useAtomValue(selectedResponseNameAtom).value;
@@ -149,13 +144,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
             },
     ].filter(Boolean) as SettingAnnotation[];
 
-    const handlePanelAnnotationsChange = React.useCallback(
-        function handlePanelAnnotationsChange(annotations: SettingAnnotation[]) {
-            const invalidFieldValueMessages = annotations.filter((a) => a.type === "error").map((a) => a.message);
-            flagActionRequiredToStatusWriter(invalidFieldValueMessages);
-        },
-        [flagActionRequiredToStatusWriter],
-    );
+    const { handlePanelAnnotationsChange } = useMakeSettingsStatusWriterMessages(settingsContext);
 
     const timestampSetsPerEnsemble = selectedWellName
         ? ensembleTableDefinitions.map((definition) => {
