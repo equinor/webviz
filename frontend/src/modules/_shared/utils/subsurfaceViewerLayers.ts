@@ -8,7 +8,7 @@ import type {
     GeoJsonWellProperties as BaseWellProperties,
     PerforationProperties,
     WellsPickInfo,
-} from "@webviz/subsurface-viewer/dist/layers/wells/types";
+} from "@webviz/subsurface-viewer/dist/layers/wells/typeDefs";
 import { isNaN } from "lodash-es";
 
 import type { FlowDataColors } from "@framework/types/wellbore";
