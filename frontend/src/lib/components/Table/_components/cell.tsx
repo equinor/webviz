@@ -49,9 +49,10 @@ export const Cell = React.forwardRef<HTMLTableCellElement, TableCellProps>(funct
     const isMultiSort = rootContext.sortable === "multiple";
     const isSorted = currentSortDirection !== SortDirection.NONE;
     const percentWidth = cellProps.widthInPercent ? `${cellProps.widthInPercent}%` : undefined;
-    const activeCellWidth = cellProps.width ?? percentWidth;
 
     const cellHeightPx = rootContext.compact ? ROW_HEIGHT_PX_COMPACT[componentSize] : ROW_HEIGHT_PX[componentSize];
+    const cellWidthPx = cellProps.width ? `${cellProps.width}px` : undefined;
+    const activeCellWidth = cellWidthPx ?? percentWidth;
 
     function toggleSort(additive: boolean) {
         if (!isSortable) return;
@@ -65,12 +66,12 @@ export const Cell = React.forwardRef<HTMLTableCellElement, TableCellProps>(funct
             {...baseProps}
             data-pinned={isPinned ? "" : undefined}
             ref={ref}
-            width={activeCellWidth}
             tabIndex={isSortable ? 0 : undefined}
             role={isSortable ? "button" : undefined}
             style={{
                 fontWeight: "inherit",
                 height: `${cellHeightPx}px`,
+                width: activeCellWidth,
                 left: isPinned ? pinOffset : undefined,
                 ...baseProps.style,
             }}
@@ -113,6 +114,17 @@ export const Cell = React.forwardRef<HTMLTableCellElement, TableCellProps>(funct
                 cellProps.onKeyDown?.(evt);
             }}
         >
+            <div
+                // Hacky div to mimic a focus outline on the focused row. Due to overflow and border sizes, outlines on the row itself look uneven and get clipped by pinned columns.
+                // prettier-ignore
+                className="
+                    pointer-events-none absolute inset-0  
+                    border-transparent group-data-focus-visible/row:border-accent
+                    group-data-focus-visible/row:border-y-2 group-first/cell:border-l-2 group-last/cell:border-r-2
+                "
+                aria-hidden
+            />
+
             {cellProps.children}
 
             {isSortable && <SortingIcon direction={currentSortDirection} />}

@@ -89,12 +89,13 @@ export const Row = React.forwardRef<HTMLTableRowElement, TableRowProps>(function
     }
 
     const hasFocus = Boolean(rowSelectContext && rowSelectContext.currentFocus === props.rowKey);
-    const focusVisible = hasFocus && rowSelectContext?.focusVisible;
+    const focusVisible = Boolean(hasFocus && rowSelectContext?.focusVisible);
 
     return (
         <tr
             {...baseProps}
             ref={ref}
+            data-focus-visible={focusVisible ? "" : undefined}
             data-selected={isSelected ? "" : undefined}
             className={resolveClassNames(baseProps.className, {
                 // Pinned cells mirror the row's hover/selection background through this group
@@ -105,7 +106,6 @@ export const Row = React.forwardRef<HTMLTableRowElement, TableRowProps>(function
                 "hover:bg-neutral-hover": rowIsSelectable && !isSelected,
                 // Follows the EDS Table pattern: selected rows get a muted fill and keep the regular text color
                 "bg-accent hover:bg-accent-hover": isSelected,
-                "outline-focus outline-2 -outline-offset-2": focusVisible,
             })}
             onClick={(evt) => {
                 if (!rowIsSelectable) return;
