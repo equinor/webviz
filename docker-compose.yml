@@ -7,21 +7,21 @@ services:
       context: .
       dockerfile: frontend-dev.Dockerfile
     ports:
-      - 8080:8080
+      - 127.0.0.1:8080:8080
     volumes:
-      - ./frontend/public:/usr/src/app/frontend/public
-      - ./frontend/src:/usr/src/app/frontend/src
-      - ./frontend/theme:/usr/src/app/frontend/theme
-      - ./frontend/index.html:/usr/src/app/frontend/index.html
-      - ./docs:/usr/src/app/docs
+      - ./frontend/public:/usr/src/app/frontend/public:ro
+      - ./frontend/src:/usr/src/app/frontend/src:ro
+      - ./frontend/theme:/usr/src/app/frontend/theme:ro
+      - ./frontend/index.html:/usr/src/app/frontend/index.html:ro
+      - ./docs:/usr/src/app/docs:ro
 
   backend-primary:
     build:
       context: .
       dockerfile: ./backend_py/primary/Dockerfile
     ports:
-      - 5000:5000
-      - 5678:5678
+      - 127.0.0.1:5000:5000
+      - 127.0.0.1:5678:5678
     environment:
       - UVICORN_PORT=5000
       - UVICORN_RELOAD=true
@@ -42,15 +42,20 @@ services:
       - WEBVIZ_REDIS_CACHE_PASSWORD
       - APPLICATIONINSIGHTS_CONNECTION_STRING
       - CODESPACE_NAME # Automatically set env. variable by GitHub codespace
+      - WEBVIZ_DEBUGPY # Set to any non-empty value to start the backend under debugpy (see README)
+      - PYTHONPYCACHEPREFIX=/tmp/pycache
     volumes:
-      - ./backend_py/primary/primary:/home/appuser/backend_py/primary/primary
-      - ./backend_py/libs:/home/appuser/backend_py/libs
+      - ./backend_py/primary/primary:/home/appuser/backend_py/primary/primary:ro
+      - ./backend_py/libs:/home/appuser/backend_py/libs:ro
     command:
-      [
-        "sh",
-        "-c",
-        "pip install debugpy && python -m debugpy --listen 0.0.0.0:5678 -m uvicorn --proxy-headers --host=0.0.0.0 primary.main:app",
-      ]
+      - sh
+      - -c
+      - |
+        if [ -n "$$WEBVIZ_DEBUGPY" ]; then
+          pip install debugpy
+          exec python -m debugpy --listen 0.0.0.0:5678 -m uvicorn --proxy-headers --host=0.0.0.0 primary.main:app
+        fi
+        exec uvicorn --proxy-headers --host=0.0.0.0 primary.main:app
 
   surface-query:
     build:
@@ -59,33 +64,31 @@ services:
     environment:
       - SURFACE_QUERY_SERVER_MODE=syncserver
     volumes:
-      - ./backend_go/surface_query:/home/appuser/backend_go/surface_query
+      - ./backend_go/surface_query:/home/appuser/backend_go/surface_query:ro
 
   user-mock:
     build:
       context: .
       dockerfile: ./backend_py/user_mock/Dockerfile
-    ports:
-      - 8001:8001
     environment:
       - UVICORN_PORT=8001
       - UVICORN_RELOAD=true
+      - PYTHONPYCACHEPREFIX=/tmp/pycache
     volumes:
-      - ./backend_py/user_mock/user_mock:/home/appuser/backend_py/user_mock/user_mock
+      - ./backend_py/user_mock/user_mock:/home/appuser/backend_py/user_mock/user_mock:ro
 
   user-grid3d-ri:
     build:
       context: .
       dockerfile: ./backend_py/user_grid3d_ri/Dockerfile
-    ports:
-      - 8002:8002
     environment:
       - UVICORN_PORT=8002
       - UVICORN_RELOAD=true
       - APPLICATIONINSIGHTS_CONNECTION_STRING
+      - PYTHONPYCACHEPREFIX=/tmp/pycache
     volumes:
-      - ./backend_py/user_grid3d_ri/user_grid3d_ri:/home/appuser/backend_py/user_grid3d_ri/user_grid3d_ri
-      - ./backend_py/libs:/home/appuser/backend_py/libs
+      - ./backend_py/user_grid3d_ri/user_grid3d_ri:/home/appuser/backend_py/user_grid3d_ri/user_grid3d_ri:ro
+      - ./backend_py/libs:/home/appuser/backend_py/libs:ro
 
   redis-auth-store:
     build:
@@ -126,9 +129,10 @@ services:
       - WEBVIZ_PYWORKER_SERVICE_BUS_QUEUE_ROLE=default
       - WEBVIZ_PYWORKER_MAX_CONCURRENT_TASKS=1
       - APPLICATIONINSIGHTS_CONNECTION_STRING
+      - PYTHONPYCACHEPREFIX=/tmp/pycache
     volumes:
-      - ./backend_py/pyworker/src:/home/appuser/backend_py/pyworker/src
-      - ./backend_py/libs:/home/appuser/backend_py/libs
+      - ./backend_py/pyworker/src:/home/appuser/backend_py/pyworker/src:ro
+      - ./backend_py/libs:/home/appuser/backend_py/libs:ro
     command: ["watchfiles", "python -m pyworker.worker_main", "/home/appuser/backend_py/pyworker/src"]
     #command: ["python", "-m", "pyworker.worker_main"]
     #restart: on-failure

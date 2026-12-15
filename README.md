@@ -68,6 +68,14 @@ If other files are changed through the host operating system,
 e.g. typically when a new dependency is added, the relevant component needs to be rebuilt. I.e.
 `docker-compose up --build frontend` or `docker-compose up --build backend`.
 
+### Debugging the backend
+
+The backend does not start a debugger by default. To enable remote debugging, start the stack with
+`WEBVIZ_DEBUGPY=1`, e.g. `WEBVIZ_DEBUGPY=1 docker compose up`, then use the "Python: Remote Attach"
+launch configuration in VS Code. The debug port is only published on `127.0.0.1`. Do not leave
+`WEBVIZ_DEBUGPY` set permanently in your `.env`, as a running debugger allows arbitrary code execution
+in the backend process.
+
 ### Auto-generate `/frontend/src/api`
 
 All the content in `/frontend/src/api/autogen` is auto-generated using the defined endpoints
