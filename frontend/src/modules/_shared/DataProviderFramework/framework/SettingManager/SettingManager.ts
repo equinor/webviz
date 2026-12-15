@@ -301,6 +301,15 @@ export class SettingManager<
                 this._publishSubscribeDelegate.notifySubscribers(SettingTopic.IS_PERSISTED_VALUE_VALID);
             }),
         );
+        this._unsubscribeFunctionsManagerDelegate.registerUnsubscribeFunction(
+            "external-setting-controller",
+            externalController
+                .getSetting()
+                .getPublishSubscribeDelegate()
+                .makeSubscriberFunction(SettingTopic.IS_DASHBOARD_CONTROLLED)(() => {
+                this._publishSubscribeDelegate.notifySubscribers(SettingTopic.IS_DASHBOARD_CONTROLLED);
+            }),
+        );
 
         this.notifySnapshotSourceChange();
     }
@@ -346,11 +355,18 @@ export class SettingManager<
     }
 
     // Whether the setting is currently controlled by its dashboard setting - connected, and following it.
+    // An externally controlled setting is disconnected, so its controlling setting (or that one's controller) decides.
     isDashboardControlled(): boolean {
+        if (this._externalController) {
+            return this._externalController.getSetting().isDashboardControlled();
+        }
         return this.getFollowedDashboardSettingConnection() !== null;
     }
 
     getDashboardSettingLabel(): string | null {
+        if (this._externalController) {
+            return this._externalController.getSetting().getDashboardSettingLabel();
+        }
         return this._dashboardSettingConnection?.instance.getDefinition().label ?? null;
     }
 

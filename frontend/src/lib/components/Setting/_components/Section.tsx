@@ -150,7 +150,7 @@ function EndActions(props: EndActionsProps) {
         <div className="gap-x-2xs px-selectable flex items-center">
             {numInfos > 0 && (
                 <Tooltip
-                    content={`${numInfos} setting${numInfos === 1 ? "" : "s"} waiting for another setting - click to show`}
+                    content={`${numInfos} setting${numInfos === 1 ? "" : "s"} with information - click to show`}
                     side="bottom"
                 >
                     <Button
@@ -160,7 +160,7 @@ function EndActions(props: EndActionsProps) {
                         size="small"
                         iconOnly
                         icon={<InfoOutlined style={{ fontSize: 16 }} />}
-                        aria-label="Settings waiting for another setting - show the section"
+                        aria-label="Settings with information - show the section"
                     />
                 </Tooltip>
             )}

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as bbox from "@lib/utils/bbox";
 import * as vec3 from "@lib/utils/vec3";
+import { DataProviderStatus } from "@modules/_shared/DataProviderFramework/framework/DataProvider/DataProvider";
 import type { DataProviderManager } from "@modules/_shared/DataProviderFramework/framework/DataProviderManager/DataProviderManager";
 import { GroupType } from "@modules/_shared/DataProviderFramework/groups/groupTypes";
 import { View } from "@modules/_shared/DataProviderFramework/groups/implementations/View";
@@ -161,6 +162,34 @@ async function restore(...items: Parameters<typeof managerState>[0]) {
 }
 
 describe("Visualization assembly", () => {
+    test("reports unavailable dashboard settings separately from invalid local settings", async () => {
+        const manager = await restore(surfaceProvider("Surface"));
+        const provider = findProvider(manager, "Surface");
+        const settings = provider.getSettingsContextDelegate();
+        vi.spyOn(provider, "getStatus").mockReturnValue(DataProviderStatus.INVALID_SETTINGS);
+        vi.spyOn(settings, "getUnavailableDashboardSettingDetails").mockReturnValue([
+            { settingLabel: "Realization", dashboardSettingLabel: "Realization" },
+        ]);
+        const invalidSettings = vi
+            .spyOn(settings, "getInvalidSettings")
+            .mockImplementation((options) =>
+                options?.excludeDashboardControlled ? ["Surface Name"] : ["Realization", "Surface Name"],
+            );
+
+        const mixed = assemble(makeAssembler(), manager);
+        expect(mixed.aggregatedActionRequiredMessages).toEqual(["Surface: invalid Surface Name"]);
+        expect(mixed.aggregatedDashboardSettingMessages).toEqual([
+            { dashboardSettingLabel: "Realization", message: "Surface: dashboard setting unavailable: Realization" },
+        ]);
+
+        invalidSettings.mockImplementation((options) => (options?.excludeDashboardControlled ? [] : ["Realization"]));
+        const dashboardOnly = assemble(makeAssembler(), manager);
+        expect(dashboardOnly.aggregatedActionRequiredMessages).toEqual([]);
+        expect(dashboardOnly.aggregatedDashboardSettingMessages).toEqual([
+            { dashboardSettingLabel: "Realization", message: "Surface: dashboard setting unavailable: Realization" },
+        ]);
+    });
+
     test("prepares a visualization for a provider from its settings, stored data, data and the injected data", async () => {
         const manager = await restore(surfaceProvider("Surface", { realization: 3 }));
 

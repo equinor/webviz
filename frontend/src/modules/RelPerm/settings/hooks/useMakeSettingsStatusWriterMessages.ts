@@ -3,7 +3,7 @@ import React from "react";
 import { useAtomValue } from "jotai";
 
 import type { SettingsStatusWriter } from "@framework/StatusWriter";
-import type { SettingAnnotation } from "@lib/components/Setting";
+import type { FieldAnnotations } from "@lib/components/Setting";
 import { useFlagActionRequiredToStatusWriter } from "@modules/_shared/hooks/useAddStatusWriterMessages";
 import { propagateQueryErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
 import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
@@ -19,7 +19,7 @@ import { relPermTableDefinitionQueriesAtom, relPermTableNamesQueriesAtom } from 
  *   field's error annotations are reported as ActionRequired.
  */
 export function useMakeSettingsStatusWriterMessages(statusWriter: SettingsStatusWriter): {
-    handlePanelAnnotationsChange: (annotations: SettingAnnotation[]) => void;
+    handlePanelAnnotationsChange: (annotations: FieldAnnotations) => void;
 } {
     const tableNameQueries = useAtomValue(relPermTableNamesQueriesAtom);
     const tableDefinitionQueries = useAtomValue(relPermTableDefinitionQueriesAtom);
@@ -31,8 +31,9 @@ export function useMakeSettingsStatusWriterMessages(statusWriter: SettingsStatus
     propagateWarningsToStatusWriter(relPermDataAccessorStatus.warnings, statusWriter);
 
     const handlePanelAnnotationsChange = React.useCallback(
-        function handlePanelAnnotationsChange(annotations: SettingAnnotation[]) {
-            const invalidFieldValueMessages = annotations
+        function handlePanelAnnotationsChange(annotations: FieldAnnotations) {
+            const invalidFieldValueMessages = Object.values(annotations)
+                .flat()
                 .filter((annotation) => annotation.type === "error")
                 .map((annotation) => annotation.message);
             addActionRequiredToStatusWriter(invalidFieldValueMessages);

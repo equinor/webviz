@@ -1,6 +1,5 @@
-import { atomWithQuery } from "jotai-tanstack-query";
-
 import { getRealizationFlowNetworkOptions } from "@api";
+import { atomWithQuery } from "@framework/utils/atomUtils";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 
 import { selectedNodeTypesAtom, selectedResamplingFrequencyAtom } from "./baseAtoms";
@@ -23,13 +22,16 @@ export const realizationFlowNetworkQueryAtom = atomWithQuery((get) => {
                 ...makeCacheBustingQueryParam(selectedEnsembleIdent),
             },
         }),
+        meta: {
+            label: `flow network for ${selectedEnsembleIdent?.toString() ?? "unknown ensemble"}, realization ${selectedRealization ?? "unknown"}`,
+        },
         enabled: Boolean(
             selectedEnsembleIdent?.getCaseUuid() &&
-                selectedEnsembleIdent?.getEnsembleName() &&
-                selectedRealization !== null &&
-                selectedNodeTypesArray.length > 0 &&
-                ensembleIdentValid &&
-                realizationValid,
+            selectedEnsembleIdent?.getEnsembleName() &&
+            selectedRealization !== null &&
+            selectedNodeTypesArray.length > 0 &&
+            ensembleIdentValid &&
+            realizationValid,
         ),
     };
 

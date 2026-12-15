@@ -1,10 +1,11 @@
-import type React from "react";
+import React from "react";
 
 import { Provider } from "jotai";
 
 import { ErrorBoundary } from "@framework/internal/components/ErrorBoundary";
 import { DashboardTopic } from "@framework/internal/Dashboard";
 import { ImportStatus } from "@framework/Module";
+import { ModuleSideContext } from "@framework/ModuleContext";
 import type { ModuleInstance } from "@framework/ModuleInstance";
 import {
     ModuleInstanceTopic,
@@ -45,6 +46,13 @@ export const ModuleSettings: React.FC<ModuleSettingsProps> = (props) => {
     const moduleInstanceSettingsStateInvalid = useModuleInstanceTopicValue(
         props.moduleInstance,
         ModuleInstanceTopic.HAS_INVALID_PERSISTED_SETTINGS,
+    );
+
+    const settingsContext = React.useMemo(
+        function makeSettingsContext() {
+            return new ModuleSideContext(props.moduleInstance, "settings");
+        },
+        [props.moduleInstance],
     );
 
     if (importState !== ImportStatus.Imported || !props.moduleInstance.isInitialized()) {
@@ -122,7 +130,7 @@ export const ModuleSettings: React.FC<ModuleSettingsProps> = (props) => {
                         <ApplyInterfaceEffectsToSettings moduleInstance={props.moduleInstance}>
                             {/* eslint-disable-next-line @eslint-react/static-components -- Legacy */}
                             <Settings
-                                settingsContext={props.moduleInstance.getContext()}
+                                settingsContext={settingsContext}
                                 workbenchSession={props.workbench.getSessionManager().getActiveSession()}
                                 syncSettingsService={dashboard.getSyncSettingsService()}
                                 dashboardSettingsService={dashboard.getDashboardSettingsService()}

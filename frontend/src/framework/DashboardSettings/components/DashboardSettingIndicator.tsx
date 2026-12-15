@@ -27,7 +27,7 @@ export function DashboardSettingIndicator(props: DashboardSettingIndicatorProps)
                 aria-label={tooltip}
                 className={resolveClassNames("inline-flex items-center", {
                     "text-accent-subtle": isValueValidHere,
-                    "text-warning-subtle": !isValueValidHere,
+                    "text-info-subtle": !isValueValidHere,
                 })}
             >
                 <Tune fontSize="inherit" />

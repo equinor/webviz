@@ -7,6 +7,19 @@ import * as importPlugin from "eslint-plugin-import-x";
 import globals from "globals";
 import eslintTypescript from "typescript-eslint";
 
+const LODASH_CHAIN_IMPORT_RESTRICTION = {
+    name: "lodash-es",
+    importNames: ["chain"],
+    message:
+        "`lodash-es` is meant to be tree-shaken, therefore importing `chain` from lodash-es causes issues in production. Do not import `chain` from lodash-es",
+};
+
+const JOTAI_TANSTACK_QUERY_IMPORT_RESTRICTION = {
+    name: "jotai-tanstack-query",
+    message:
+        "Use `atomWithQuery`/`atomWithQueries` from `@framework/utils/atomUtils`: their results carry the query key and label, e.g. for `useLogQueries`.",
+};
+
 export default defineConfig(
     // Plugins --------------------------------------------------------------------------
     eslintCore.configs.recommended,
@@ -54,19 +67,13 @@ export default defineConfig(
         rules: { "@typescript-eslint/ban-ts-comment": "off" },
     },
     {
-        // Lodash-es exposes the "chain" utility in its typing, but the function will fail due to tree-shaking in production. This rule config should flag any use of chain as an error
+        // Lodash-es exposes the "chain" utility in its typing, but the function will fail due to tree-shaking in production. This rule config should flag any use of chain as an error.
+        // jotai-tanstack-query is wrapped by the framework, so query results carry their key and label
         rules: {
             "no-restricted-imports": [
                 "error",
                 {
-                    paths: [
-                        {
-                            name: "lodash-es",
-                            importNames: ["chain"],
-                            message:
-                                "`lodash-es` is meant to be tree-shaken, therefore importing `chain` from lodash-es causes issues in production. Do not import `chain` from lodash-es",
-                        },
-                    ],
+                    paths: [LODASH_CHAIN_IMPORT_RESTRICTION, JOTAI_TANSTACK_QUERY_IMPORT_RESTRICTION],
                 },
             ],
             "no-restricted-syntax": [
@@ -82,6 +89,16 @@ export default defineConfig(
                         "`lodash-es` is meant to be tree-shaken, therefore `_(value)` is equivalent of using `_.chain` which causes issues in production. Do not use `_.chain`",
                 },
             ],
+        },
+    },
+    {
+        // The framework's wrapper of jotai-tanstack-query, and the query client hydration, use it directly
+        files: [
+            "src/framework/utils/atomUtils.ts",
+            "src/framework/internal/components/HydrateQueryClientAtom/hydrateQueryClientAtom.tsx",
+        ],
+        rules: {
+            "no-restricted-imports": ["error", { paths: [LODASH_CHAIN_IMPORT_RESTRICTION] }],
         },
     },
     {

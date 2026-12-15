@@ -1,6 +1,5 @@
-import { atomWithQuery } from "jotai-tanstack-query";
-
 import { getVfpTableOptions, getVfpTablesOptions, VfpType_api } from "@api";
+import { atomWithQuery } from "@framework/utils/atomUtils";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 
 import {

@@ -12,14 +12,20 @@
 /* eslint-disable @eslint-react/rules-of-hooks */
 import { useChannelReceiver } from "./internal/DataChannels/hooks/useChannelReceiver";
 import { usePublishChannelContents } from "./internal/DataChannels/hooks/usePublishChannelContents";
+import { makeScopedStatusManager } from "./internal/PrivateModuleInstanceStatusManager";
 import type { ModuleInterfaceTypes } from "./Module";
 import type { ModuleInstance, ModuleInstanceTopicValueTypes } from "./ModuleInstance";
 import { ModuleInstanceTopic, useModuleInstanceTopicValue } from "./ModuleInstance";
+import type { ModuleInstanceLog } from "./ModuleInstanceLog";
 import type { ModuleInstanceStatusController } from "./ModuleInstanceStatusController";
+import type { ModuleInstanceStatusManager } from "./ModuleInstanceStatusManager";
 import type { SyncSettingKey } from "./SyncSettings";
 import type { ChannelContentDefinition, KeyKind } from "./types/dataChannnel";
 import type { InterfaceBaseType } from "./UniDirectionalModuleComponentsInterface";
 import { useInterfaceValue } from "./UniDirectionalModuleComponentsInterface";
+
+/** Whether a context is passed to a module's view or to its settings */
+export type ModuleContextKind = "view" | "settings";
 
 export class ModuleContext<TInterfaceTypes extends ModuleInterfaceTypes> {
     protected _moduleInstance: ModuleInstance<TInterfaceTypes, any>;
@@ -46,6 +52,11 @@ export class ModuleContext<TInterfaceTypes extends ModuleInterfaceTypes> {
 
     getStatusController(): ModuleInstanceStatusController {
         return this._moduleInstance.getStatusController();
+    }
+
+    /** The log of the module instance. It is stable; write to it from callbacks and effects, not during render. */
+    getLogger(): ModuleInstanceLog {
+        return this._moduleInstance.getLog();
     }
 
     useChannelReceiver<TKeyKinds extends KeyKind[]>(options: {
@@ -92,12 +103,30 @@ export class ModuleContext<TInterfaceTypes extends ModuleInterfaceTypes> {
     }
 }
 
+/**
+ * The context passed to a module's view or settings: the module context, plus the parts that depend on the side.
+ * Created by the framework where it provides the view and the settings.
+ */
+export class ModuleSideContext<TInterfaceTypes extends ModuleInterfaceTypes> extends ModuleContext<TInterfaceTypes> {
+    private readonly _statusManager: ModuleInstanceStatusManager;
+
+    constructor(moduleInstance: ModuleInstance<TInterfaceTypes, any>, kind: ModuleContextKind) {
+        super(moduleInstance);
+        this._statusManager = makeScopedStatusManager(moduleInstance.getStatusManager(), kind);
+    }
+
+    /** Only reaches the status groups of this side (view or settings). Use it with `useStatusWriter()`. */
+    getStatusManager(): ModuleInstanceStatusManager {
+        return this._statusManager;
+    }
+}
+
 export type ViewContext<TInterfaceType extends InterfaceBaseType> = Omit<
-    ModuleContext<TInterfaceType>,
+    ModuleSideContext<TInterfaceType>,
     "useViewToSettingsInterfaceValue" | "useSettingsAtom" | "useSetSettingsAtom" | "useSettingsAtomValue"
 >;
 
 export type SettingsContext<TInterfaceType extends InterfaceBaseType> = Omit<
-    ModuleContext<TInterfaceType>,
+    ModuleSideContext<TInterfaceType>,
     "useSettingsToViewInterfaceValue" | "useViewAtom" | "useViewAtomValue" | "useSetViewAtom"
 >;

@@ -47,6 +47,7 @@ export enum DataProviderStatus {
     LOADING = "LOADING",
     ERROR = "ERROR",
     INVALID_SETTINGS = "INVALID_SETTINGS",
+    DASHBOARD_SETTING_UNAVAILABLE = "DASHBOARD_SETTING_UNAVAILABLE",
     SUCCESS = "SUCCESS",
 }
 
@@ -328,13 +329,24 @@ export class DataProvider<
 
     private handleSettingsStatusChange(): void {
         const status = this._settingsContextDelegate.getStatus();
-        if (status === SettingsContextStatus.INVALID_SETTINGS) {
+        if (
+            status === SettingsContextStatus.INVALID_SETTINGS ||
+            status === SettingsContextStatus.DASHBOARD_SETTING_UNAVAILABLE
+        ) {
             // A fetch scheduled or started while the settings were still valid would otherwise replace this status
             // once it finishes
             this.cancelScheduledAndActiveFetch();
             this.discardOutdatedData();
-            this._error = "Invalid settings";
-            this.setStatus(DataProviderStatus.INVALID_SETTINGS);
+            this._error = status === SettingsContextStatus.INVALID_SETTINGS ? "Invalid settings" : null;
+            const providerStatus =
+                status === SettingsContextStatus.INVALID_SETTINGS
+                    ? DataProviderStatus.INVALID_SETTINGS
+                    : DataProviderStatus.DASHBOARD_SETTING_UNAVAILABLE;
+            const statusChanged = this._status !== providerStatus;
+            this.setStatus(providerStatus);
+            if (!statusChanged) {
+                this.incrementRevisionNumber();
+            }
             return;
         }
         if (status === SettingsContextStatus.LOADING) {

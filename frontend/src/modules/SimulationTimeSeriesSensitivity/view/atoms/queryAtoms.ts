@@ -1,5 +1,4 @@
 import { atom } from "jotai";
-import { atomWithQuery } from "jotai-tanstack-query";
 
 import {
     Frequency_api,
@@ -12,6 +11,7 @@ import {
     withWarnings,
 } from "@api";
 import { ValidEnsembleRealizationsFunctionAtom } from "@framework/GlobalAtoms";
+import { atomWithQuery } from "@framework/utils/atomUtils";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 import { encodeAsUintListStr } from "@lib/utils/queryStringUtils";
 import {

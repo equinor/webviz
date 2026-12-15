@@ -2,6 +2,7 @@ import { atom } from "jotai";
 
 import { getDeltaEnsembleVectorListOptions, getVectorListOptions } from "@api";
 import { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
+import { EnsembleSetAtom } from "@framework/GlobalAtoms";
 import { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { atomWithQueries } from "@framework/utils/atomUtils";
 import { isEnsembleIdentOfType } from "@framework/utils/ensembleIdentUtils";
@@ -50,8 +51,10 @@ const categorizedEnsembleIdentsAtom = atom((get) => {
 const regularEnsembleVectorListQueriesAtom = atomWithQueries((get) => {
     const { regularEnsembleIdents } = get(categorizedEnsembleIdentsAtom);
     const { isValidInContext: ensembleIdentsValid } = get(selectedEnsembleIdentsAtom);
+    const ensembleSet = get(EnsembleSetAtom);
 
     const queries = regularEnsembleIdents.map(({ item }) => {
+        const ensembleName = ensembleSet.findEnsemble(item)?.getDisplayName() ?? item.toString();
         const options = getVectorListOptions({
             query: {
                 case_uuid: item.getCaseUuid(),
@@ -60,7 +63,7 @@ const regularEnsembleVectorListQueriesAtom = atomWithQueries((get) => {
                 ...makeCacheBustingQueryParam(item),
             },
         });
-        return () => ({ ...options, enabled: ensembleIdentsValid });
+        return () => ({ ...options, meta: { label: `vector list for ${ensembleName}` }, enabled: ensembleIdentsValid });
     });
 
     return {
@@ -71,10 +74,12 @@ const regularEnsembleVectorListQueriesAtom = atomWithQueries((get) => {
 const deltaEnsembleVectorListQueriesAtom = atomWithQueries((get) => {
     const { deltaEnsembleIdents } = get(categorizedEnsembleIdentsAtom);
     const { isValidInContext: ensembleIdentsValid } = get(selectedEnsembleIdentsAtom);
+    const ensembleSet = get(EnsembleSetAtom);
 
     const queries = deltaEnsembleIdents.map(({ item }) => {
         const comparisonEnsembleIdent = item.getComparisonEnsembleIdent();
         const referenceEnsembleIdent = item.getReferenceEnsembleIdent();
+        const ensembleName = ensembleSet.findEnsemble(item)?.getDisplayName() ?? item.toString();
 
         const options = getDeltaEnsembleVectorListOptions({
             query: {
@@ -87,7 +92,7 @@ const deltaEnsembleVectorListQueriesAtom = atomWithQueries((get) => {
             },
         });
 
-        return () => ({ ...options, enabled: ensembleIdentsValid });
+        return () => ({ ...options, meta: { label: `vector list for ${ensembleName}` }, enabled: ensembleIdentsValid });
     });
 
     return {

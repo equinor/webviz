@@ -6,6 +6,22 @@ import { isObject } from "lodash-es";
 import { Origin } from "@framework/ModuleInstanceStatusController";
 import type { StatusMessage } from "@framework/ModuleInstanceStatusController";
 
+const TIMEOUT_MESSAGE = "The request timed out. Please try again.";
+const REQUEST_FAILED_MESSAGE = "Could not load the requested data.";
+
+const RETRYABLE_HTTP_STATUS_CODES = new Set([408, 429, 502, 503, 504]);
+const RETRYABLE_ERROR_CODES = new Set<string>([AxiosError.ERR_NETWORK, AxiosError.ECONNABORTED, AxiosError.ETIMEDOUT]);
+
+export const HTTP_ERROR_MESSAGES: Partial<Record<number, { long: string; short: string }>> = {
+    401: { long: "Your session may have expired. Please sign in again.", short: "Unauthorized" },
+    403: { long: "You do not have permission to access the requested data.", short: "Forbidden" },
+    408: { long: TIMEOUT_MESSAGE, short: "Request timed out" },
+    429: { long: "Too many requests. Please wait a moment before retrying.", short: "Too many requests" },
+    502: { long: "The service is temporarily unavailable. Please try again shortly.", short: "Service unavailable" },
+    503: { long: "The service is temporarily unavailable. Please try again shortly.", short: "Service unavailable" },
+    504: { long: TIMEOUT_MESSAGE, short: "Request timed out" },
+};
+
 export class ApiErrorHelper {
     private _error: AxiosError;
     private _statusCode: number | undefined;
@@ -106,6 +122,54 @@ export class ApiErrorHelper {
 
     getRequestConfig(): InternalAxiosRequestConfig | undefined {
         return this._requestConfig;
+    }
+
+    isCancelled(): boolean {
+        return this._error.code === AxiosError.ERR_CANCELED;
+    }
+
+    isRetryable(): boolean {
+        if (this.isCancelled()) {
+            return false;
+        }
+
+        const status = this.getResponseStatus();
+        if (status !== null) {
+            return RETRYABLE_HTTP_STATUS_CODES.has(status);
+        }
+
+        return this._error.code !== undefined && RETRYABLE_ERROR_CODES.has(this._error.code);
+    }
+
+    makeUserFacingMessage(): string {
+        const backendMessage = this._message?.trim();
+        if (backendMessage) {
+            return backendMessage;
+        }
+
+        const status = this.getResponseStatus();
+        if (status !== null) {
+            const message = HTTP_ERROR_MESSAGES[status]?.long;
+            if (message) {
+                return message;
+            }
+            if (status >= 500) {
+                return "The server could not load the requested data.";
+            }
+        }
+
+        if (this._error.code === AxiosError.ERR_NETWORK) {
+            return "Could not reach the server. Check your connection and try again.";
+        }
+        if (this._error.code === AxiosError.ECONNABORTED || this._error.code === AxiosError.ETIMEDOUT) {
+            return TIMEOUT_MESSAGE;
+        }
+
+        return REQUEST_FAILED_MESSAGE;
+    }
+
+    private getResponseStatus(): number | null {
+        return this._error.response?.status ?? this._statusCode ?? null;
     }
 
     makeFullErrorMessage(): string {
