@@ -6,6 +6,7 @@ import type { ColorSet } from "@lib/utils/ColorSet";
 import type { Size2D } from "@lib/utils/geometry";
 import type { Figure } from "@modules/_shared/Figure";
 import { makeSubplots } from "@modules/_shared/Figure";
+import { DIMMED_OPACITY } from "@modules/_shared/utils/plotly/realizationHighlight";
 
 import {
     GroupBy,
@@ -205,8 +206,7 @@ export class PvtPlotBuilder {
                     const isDimmed =
                         activeHighlightedRealization !== null &&
                         tableCollection.realization !== activeHighlightedRealization;
-                    const opacity = isDimmed ? 0.2 : 1;
-                    const lineWidth = activeHighlightedRealization !== null && !isDimmed ? 3 : 2;
+                    const opacity = isDimmed ? DIMMED_OPACITY : 1;
 
                     let i = 0;
                     let color = colors[collectionIndex];
@@ -232,7 +232,6 @@ export class PvtPlotBuilder {
                                 opacity,
                                 line: {
                                     color,
-                                    width: lineWidth,
                                 },
                                 name: "",
                                 showlegend: false,
@@ -259,7 +258,6 @@ export class PvtPlotBuilder {
                             opacity,
                             line: {
                                 color,
-                                width: lineWidth,
                             },
                             showlegend: false,
                             legendgroup: `group-${legendGroupIndex}`,
@@ -290,7 +288,6 @@ export class PvtPlotBuilder {
                                 opacity,
                                 line: {
                                     color,
-                                    width: lineWidth,
                                 },
                                 legendgroup: `group-${legendGroupIndex}`,
                                 showlegend: true,
