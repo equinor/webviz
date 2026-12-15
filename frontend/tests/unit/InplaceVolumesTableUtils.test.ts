@@ -33,6 +33,8 @@ function makeStatisticalTablesData(): InplaceVolumesStatisticalTableData[] {
                                 columnName: "STOIIP",
                                 statisticValues: {
                                     [InplaceVolumesStatistic_api.MEAN]: [10, 20],
+                                    [InplaceVolumesStatistic_api.P90]: [5, 15],
+                                    [InplaceVolumesStatistic_api.P50]: [9, 19],
                                     [InplaceVolumesStatistic_api.P10]: [15, 25],
                                     [InplaceVolumesStatistic_api.MAX]: [30, 40],
                                 },
@@ -50,6 +52,8 @@ describe("createStatisticalTableHeadingsAndRowsFromTablesData", () => {
         const statistics = sortStatisticsForDisplay([
             InplaceVolumesStatistic_api.MAX,
             InplaceVolumesStatistic_api.P10,
+            InplaceVolumesStatistic_api.P50,
+            InplaceVolumesStatistic_api.P90,
             InplaceVolumesStatistic_api.MEAN,
         ]);
 
@@ -61,9 +65,27 @@ describe("createStatisticalTableHeadingsAndRowsFromTablesData", () => {
         const resultLeaves = collectLeafColumns(headings).filter(
             (leaf) => leaf.heading.columnType === ColumnType.RESULT,
         );
-        expect(resultLeaves.map((leaf) => leaf.heading.label)).toEqual(["Mean", "P10", "Max"]);
-        expect(resultLeaves.map((leaf) => leaf.key)).toEqual(["STOIIP-Mean", "STOIIP-P10", "STOIIP-Max"]);
+        expect(resultLeaves.map((leaf) => leaf.heading.label)).toEqual(["Mean", "P90", "P50", "P10", "Max"]);
+        expect(resultLeaves.map((leaf) => leaf.key)).toEqual([
+            "STOIIP-Mean",
+            "STOIIP-P90",
+            "STOIIP-P50",
+            "STOIIP-P10",
+            "STOIIP-Max",
+        ]);
+        expect(rows[0]["STOIIP-P50"]).toBe(9);
         expect(rows[1]["STOIIP-Max"]).toBe(40);
+    });
+
+    test("fills missing statistic values with null instead of throwing", () => {
+        const { rows } = createStatisticalTableHeadingsAndRowsFromTablesData(makeStatisticalTablesData(), [
+            InplaceVolumesStatistic_api.MEAN,
+            InplaceVolumesStatistic_api.STDDEV,
+        ]);
+
+        expect(rows[0]["STOIIP-Mean"]).toBe(10);
+        expect(rows[0]["STOIIP-Stddev"]).toBeNull();
+        expect(rows[1]["STOIIP-Stddev"]).toBeNull();
     });
 });
 

@@ -52,6 +52,7 @@ def test_get_statistical_function_expression() -> None:
     max_func = _get_statistical_function_expression(Statistic.MAX)
     std_dev_func = _get_statistical_function_expression(Statistic.STD_DEV)
     p10_func = _get_statistical_function_expression(Statistic.P10)
+    p50_func = _get_statistical_function_expression(Statistic.P50)
     p90_func = _get_statistical_function_expression(Statistic.P90)
 
     # Assert the functions are not None
@@ -60,6 +61,7 @@ def test_get_statistical_function_expression() -> None:
     assert max_func is not None
     assert std_dev_func is not None
     assert p10_func is not None
+    assert p50_func is not None
     assert p90_func is not None
 
     # Assert the expressions are correct
@@ -68,6 +70,7 @@ def test_get_statistical_function_expression() -> None:
     assert max_func(test_col).meta.eq(test_col.max())
     assert std_dev_func(test_col).meta.eq(test_col.std())
     assert p10_func(test_col).meta.eq(test_col.quantile(0.9, "linear"))
+    assert p50_func(test_col).meta.eq(test_col.quantile(0.5, "linear"))
     assert p90_func(test_col).meta.eq(test_col.quantile(0.1, "linear"))
 
 
@@ -77,6 +80,7 @@ def test_create_statistical_expression_drop_nans() -> None:
     expr_max = pl.col("Test Column").drop_nans().max().alias(f"Test Column_{Statistic.MAX.value}")
     expr_std_dev = pl.col("Test Column").drop_nans().std().alias(f"Test Column_{Statistic.STD_DEV.value}")
     expr_p10 = pl.col("Test Column").drop_nans().quantile(0.9, "linear").alias(f"Test Column_{Statistic.P10.value}")
+    expr_p50 = pl.col("Test Column").drop_nans().quantile(0.5, "linear").alias(f"Test Column_{Statistic.P50.value}")
     expr_p90 = pl.col("Test Column").drop_nans().quantile(0.1, "linear").alias(f"Test Column_{Statistic.P90.value}")
 
     assert _create_statistical_expression(Statistic.MEAN, "Test Column").meta.eq(expr_mean)
@@ -84,6 +88,7 @@ def test_create_statistical_expression_drop_nans() -> None:
     assert _create_statistical_expression(Statistic.MAX, "Test Column").meta.eq(expr_max)
     assert _create_statistical_expression(Statistic.STD_DEV, "Test Column").meta.eq(expr_std_dev)
     assert _create_statistical_expression(Statistic.P10, "Test Column").meta.eq(expr_p10)
+    assert _create_statistical_expression(Statistic.P50, "Test Column").meta.eq(expr_p50)
     assert _create_statistical_expression(Statistic.P90, "Test Column").meta.eq(expr_p90)
 
 
@@ -93,6 +98,7 @@ def test_create_statistical_expression_keep_nans() -> None:
     expr_max = pl.col("Test Column").max().alias(f"Test Column_{Statistic.MAX.value}")
     expr_std_dev = pl.col("Test Column").std().alias(f"Test Column_{Statistic.STD_DEV.value}")
     expr_p10 = pl.col("Test Column").quantile(0.9, "linear").alias(f"Test Column_{Statistic.P10.value}")
+    expr_p50 = pl.col("Test Column").quantile(0.5, "linear").alias(f"Test Column_{Statistic.P50.value}")
     expr_p90 = pl.col("Test Column").quantile(0.1, "linear").alias(f"Test Column_{Statistic.P90.value}")
 
     assert _create_statistical_expression(Statistic.MEAN, "Test Column", False).meta.eq(expr_mean)
@@ -100,6 +106,7 @@ def test_create_statistical_expression_keep_nans() -> None:
     assert _create_statistical_expression(Statistic.MAX, "Test Column", False).meta.eq(expr_max)
     assert _create_statistical_expression(Statistic.STD_DEV, "Test Column", False).meta.eq(expr_std_dev)
     assert _create_statistical_expression(Statistic.P10, "Test Column", False).meta.eq(expr_p10)
+    assert _create_statistical_expression(Statistic.P50, "Test Column", False).meta.eq(expr_p50)
     assert _create_statistical_expression(Statistic.P90, "Test Column", False).meta.eq(expr_p90)
 
 
