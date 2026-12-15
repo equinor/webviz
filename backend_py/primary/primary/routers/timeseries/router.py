@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from webviz_core_utils.text_warning import TextWarning
 from webviz_core_utils.result_with_warning import ResultWithWarning
 from webviz_services.summary_vector_statistics import compute_vector_statistics
-from webviz_services.sumo_access.parameter_access import ParameterAccess
+from webviz_services.ensemble_parameters_assembler.ensemble_parameters_assembler import EnsembleParametersAssembler
 from webviz_services.sumo_access.summary_access import Frequency, SummaryAccess
 from webviz_services.utils.authenticated_user import AuthenticatedUser
 from webviz_services.summary_delta_vectors import (
@@ -499,7 +499,7 @@ async def get_delta_ensemble_statistical_vector_data(
 
 
 @router.get("/statistical_vector_data_per_sensitivity/")
-@cache_time(CacheTime.LONG, result_version=1)
+@cache_time(CacheTime.LONG, result_version=2)
 # pylint: disable-next=too-many-locals
 async def get_statistical_vector_data_per_sensitivity(
     # fmt:off
@@ -522,10 +522,10 @@ async def get_statistical_vector_data_per_sensitivity(
     summmary_access = SummaryAccess.from_ensemble_name(
         authenticated_user.get_sumo_access_token(), case_uuid, ensemble_name
     )
-    parameter_access = ParameterAccess.from_ensemble_name(
+    parameters_assembler = EnsembleParametersAssembler.from_ensemble_name(
         authenticated_user.get_sumo_access_token(), case_uuid, ensemble_name
     )
-    sensitivities = (await parameter_access.get_parameters_and_sensitivities_async()).sensitivities
+    sensitivities = await parameters_assembler.get_sensitivities_async()
 
     service_freq = Frequency.from_string_value(resampling_frequency.value)
     service_stat_funcs_to_compute = converters.to_service_statistic_functions(statistic_functions)
