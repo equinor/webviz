@@ -1,5 +1,6 @@
 import type { RftObservation_api, RftObservations_api, RftRealizationData_api } from "@api";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
+import type { KeyedQueryResult } from "@framework/utils/queryUtils";
 
 export enum RftStatistic {
     MIN = "min",
@@ -73,7 +74,7 @@ export type RftRealizationDataResult = {
     dataAccessor: RftDataAccessorLike | null;
     isFetching: boolean;
     isError: boolean;
-    errors: Error[];
+    queryResults: KeyedQueryResult<any, any>[];
     warnings: string[];
 };
 
@@ -81,5 +82,5 @@ export type RftObservationsResult = {
     observationsData: RftEnsembleObservationsData[];
     isFetching: boolean;
     isError: boolean;
-    errors: Error[];
+    queryResults: KeyedQueryResult<any, any>[];
 };

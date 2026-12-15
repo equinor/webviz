@@ -5,7 +5,8 @@ import type { Config } from "plotly.js";
 
 import type { ModuleViewProps } from "@framework/Module";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
+import { useLogQueries } from "@framework/utils/queryLogging";
 import { timestampUtcMsToCompactIsoString } from "@framework/utils/timestampUtils";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { CircularProgress } from "@lib/components/CircularProgress";
@@ -13,8 +14,7 @@ import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
 import { ContentMessage, ContentMessageType } from "@modules/_shared/components/ContentMessage/contentMessage";
 import { Plot } from "@modules/_shared/components/Plot";
 import { makeDistinguishableEnsembleDisplayName } from "@modules/_shared/ensembleNameUtils";
-import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
-import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import type { Interfaces } from "../interfaces";
 import { dataChannelDepthAtom } from "../settings/atoms/baseAtoms";
@@ -43,8 +43,8 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
     const wrapperDivSize = useElementBoundingRect(wrapperDivRef);
     const ensembleSet = useEnsembleSet(workbenchSession);
 
-    const { value: wellName } = useAtomValue(wellNameAtom);
-    const { value: responseName } = useAtomValue(responseNameAtom);
+    const { value: wellName, isValidInContext: isWellNameValid } = useAtomValue(wellNameAtom);
+    const { value: responseName, isValidInContext: isResponseNameValid } = useAtomValue(responseNameAtom);
     const {
         value: timestampUtcMs,
         isValidInContext: isTimestampValid,
@@ -59,11 +59,14 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
     const observationsData = observationsResult.observationsData;
     const isFetching = realizationDataResult.isFetching || observationsResult.isFetching;
 
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
     statusWriter.setLoading(isFetching);
-    propagateAllApiErrorsToStatusWriter(realizationDataResult.errors, statusWriter);
-    propagateAllApiErrorsToStatusWriter(observationsResult.errors, statusWriter);
-    propagateWarningsToStatusWriter(realizationDataResult.warnings, statusWriter);
+    reportQueryErrors(statusWriter, realizationDataResult.queryResults);
+    reportQueryErrors(statusWriter, observationsResult.queryResults);
+    useLogQueries(viewContext, [...realizationDataResult.queryResults, ...observationsResult.queryResults]);
+    for (const warning of new Set(realizationDataResult.warnings)) {
+        statusWriter.addWarning(warning, { log: true });
+    }
 
     const [dataChannelDepth, setDataChannelDepth] = useAtom(dataChannelDepthAtom);
     const depthLineOverlay = usePlotOverlay();
@@ -150,11 +153,9 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
             );
         }
 
-        if (!isTimestampValid) {
+        if (!isTimestampValid || !isWellNameValid || !isResponseNameValid) {
             return (
-                <ContentMessage type={ContentMessageType.ERROR}>
-                    The selected date ({timestampUtcMsToCompactIsoString(timestampUtcMs)}) is not valid.
-                </ContentMessage>
+                <ContentMessage type={ContentMessageType.INFO}>Invalid selection - see the settings.</ContentMessage>
             );
         }
 
@@ -167,7 +168,7 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
         }
 
         if (!plotContent) {
-            return <ContentMessage type={ContentMessageType.INFO}>No RFT data loaded.</ContentMessage>;
+            return <ContentMessage type={ContentMessageType.INFO}>No RFT data</ContentMessage>;
         }
 
         return (
