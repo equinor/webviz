@@ -379,26 +379,27 @@ export const WithVirtualization: Story = {
     parameters: {
         docs: {
             description: {
-                story: "Table body can be virtualized for large datasets. **Note:** Virtualization is only supported for vertical scrolling, and requires a fixed row height to work correctly.",
+                story: "Table body can be virtualized for large datasets. \n\n**Note:** Virtualization is only supported for vertical scrolling, and requires a fixed row height to work correctly. Additionally, to avoid layout shifts as new content is scrolled into view, a the `fixed` prop should be used, along with reasonable column widths.",
             },
         },
     },
 
     render: function WithVirtualizationComp(args) {
         return (
-            <Table.Root layoutClassName="w-full max-h-[50vh] overflow-auto" {...args}>
+            <Table.Root fixed layoutClassName="w-full max-h-[50vh] overflow-auto" {...args}>
                 <Table.Head sticky>
-                    <Table.Column width={20} colKey="id">
+                    <Table.Column width={60} colKey="id">
                         ID
                     </Table.Column>
-                    <Table.Column width={60} colKey="name">
+                    <Table.Column width={320} colKey="name">
                         Name
                     </Table.Column>
-                    <Table.Column width={60} colKey="email">
+                    <Table.Column width={320} colKey="email">
                         Email
                     </Table.Column>
                 </Table.Head>
                 <Table.Body rows={EXAMPLE_DATA_EXTRA_LARGE}>{renderRow}</Table.Body>
+
                 <Table.Foot sticky>
                     <Table.Row>
                         <Table.Cell colSpan={3}>Total items: {EXAMPLE_DATA_EXTRA_LARGE.length}</Table.Cell>
