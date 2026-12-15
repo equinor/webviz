@@ -29,7 +29,7 @@ class SumoAccessTokenFetcher:
                 self._endpoint,
                 content=encrypted_request_body,
                 headers={"Content-Type": "application/octet-stream"},
-                timeout=10.0,
+                timeout=30.0,
             )
             response.raise_for_status()
 
