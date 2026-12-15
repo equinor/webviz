@@ -3,7 +3,7 @@ import React from "react";
 import { WellCompletionsPlot } from "@webviz/well-completions-plot";
 
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { Banner } from "@lib/components/Banner";
 import { CircularProgress } from "@lib/components/CircularProgress";
 import { ContentError, ContentInfo } from "@modules/_shared/components/ContentMessage";
@@ -13,7 +13,7 @@ import { DataLoadingStatus } from "./typesAndEnums";
 
 export const View = ({ viewContext }: ModuleViewProps<Interfaces>) => {
     const wellCompletionsPlotId = React.useId();
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
 
     const plotData = viewContext.useSettingsToViewInterfaceValue("plotData");
     const sortedCompletionDates = viewContext.useSettingsToViewInterfaceValue("sortedCompletionDates");
@@ -34,7 +34,7 @@ export const View = ({ viewContext }: ModuleViewProps<Interfaces>) => {
                         <CircularProgress />
                     </ContentInfo>
                 ) : (
-                    <ContentInfo>No data to visualize. Check the settings.</ContentInfo>
+                    <ContentInfo>No data to visualize - see the settings.</ContentInfo>
                 )
             ) : (
                 <WellCompletionsPlot
