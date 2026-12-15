@@ -75,6 +75,7 @@ export function BodyComp<TRow>(
 
     const componentSize = useComponentSize();
 
+    const hasHadPointerDownRef = React.useRef(false);
     const innerRef = React.useRef<HTMLTableSectionElement>(null);
     React.useImperativeHandle(ref, () => innerRef.current as HTMLTableSectionElement);
 
@@ -82,7 +83,6 @@ export function BodyComp<TRow>(
     const [selectAnchorIndex, setSelectAnchorIndex] = React.useState(0);
     const [virtualizationStartIndex, setVirtualizationStartIndex] = React.useState(0);
     const [reportedVirtualizationStartIndex, setReportedVirtualizationStartIndex] = React.useState<number>(0);
-
     const [focusVisible, setFocusVisible] = React.useState(false);
 
     const [rowKeys, disabledKeys, disabledIndices] = React.useMemo(() => {
@@ -213,10 +213,19 @@ export function BodyComp<TRow>(
             ref={innerRef}
             className="focus:outline-none"
             tabIndex={isSelectable ? 0 : undefined}
-            onKeyDown={handleKeyDown}
+            // We track mouse interaction to avoid flashing a focus ring when clicking into the table.
+            // Keep event order in mind:
+            //  - pointerDown    -> focus -> click
+            //  - keydown("tab") -> blur
+            onPointerDown={() => (hasHadPointerDownRef.current = true)}
             onClick={() => setFocusVisible(false)}
-            onFocus={() => setFocusVisible(true)}
+            onFocus={() => setFocusVisible(!hasHadPointerDownRef.current)}
             onBlur={() => setFocusVisible(false)}
+            onKeyDown={(evt) => {
+                hasHadPointerDownRef.current = false;
+                setFocusVisible(true);
+                handleKeyDown(evt);
+            }}
         >
             <TableRowFocusContext.Provider
                 value={{
