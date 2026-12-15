@@ -27,12 +27,6 @@ export type ListKeyboardNavigationHandlerArgs<T> = {
 
     /** The length to jump on page-up and page-down */
     pageSize: number;
-
-    /** If true, the focused row is selected as the focus moves */
-    selectOnFocusMove: boolean;
-
-    /** If true, using the selection-key toggles the item on/off  */
-    toggleOnSelect: boolean;
 };
 
 /**
@@ -73,12 +67,6 @@ export function handleListKeyboardNavigation<T>(args: ListKeyboardNavigationHand
                 newSelection,
                 // Anchor stays in previous position
             };
-        } else if (args.selectOnFocusMove && !(args.allowMultiselect && args.event.ctrlKey)) {
-            return {
-                newFocusIndex,
-                newAnchorIndex: newFocusIndex,
-                newSelection: args.listItems.slice(newFocusIndex, newFocusIndex + 1),
-            };
         } else {
             return {
                 newFocusIndex,
@@ -101,7 +89,7 @@ export function handleListKeyboardNavigation<T>(args: ListKeyboardNavigationHand
         return {
             newSelection: [focusedItem],
         };
-    } else if (isListSelectKey(args.event.key) && args.toggleOnSelect) {
+    } else if (isListSelectKey(args.event.key)) {
         args.event.preventDefault();
 
         const focusedItem = args.listItems[args.currentFocusIndex];

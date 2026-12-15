@@ -124,9 +124,6 @@ export function BodyComp<TRow>(
                 currentAnchorIndex: selectAnchorIndex,
                 pageSize: pageSize,
                 disabledIndices: disabledIndices,
-                // TODO: Discuss if select and table should have the same behaviors
-                selectOnFocusMove: false,
-                toggleOnSelect: true,
                 allowMultiselect: isMultiSelect,
             });
 

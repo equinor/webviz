@@ -244,9 +244,6 @@ function SelectComponent<TValue = string>(props: SelectProps<TValue>, ref: React
             disabledIndices: disabledIndices,
 
             allowMultiselect: defaultedProps.multiple,
-
-            selectOnFocusMove: true,
-            toggleOnSelect: true,
         });
 
         if (res.newFocusIndex !== undefined) {
