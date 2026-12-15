@@ -1,4 +1,3 @@
-import type { UseQueryResult } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import type { Getter } from "jotai";
 
@@ -13,7 +12,7 @@ import {
 } from "@api";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { atomWithQueries } from "@framework/utils/atomUtils";
-import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
+import { makeCacheBustingQueryParam, type KeyedQueryResult } from "@framework/utils/queryUtils";
 import { encodeAsUintListStr } from "@lib/utils/queryStringUtils";
 
 import type { RelPermDataAccessorStatus, RelPermEnsembleRealizationData } from "../../typesAndEnums";
@@ -94,9 +93,12 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
                 getRelpermRealizationData,
             );
 
+            const ensembleName = ensembleIdent.getEnsembleName();
+
             return function getRelPermRealizationDataQueryOptions() {
                 return {
                     ...options,
+                    meta: { label: `relperm realization data for ${ensembleName}` },
                     enabled: Boolean(
                         selectedTableName &&
                         selectedSaturationAxisName &&
@@ -110,7 +112,7 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
             };
         }),
         combine: function combineRelPermRealizationDataQueryResults(
-            results: UseQueryResult<ResultWithWarnings<RelpermRealizationDataResponse_api>, RelPermApiError>[],
+            results: KeyedQueryResult<ResultWithWarnings<RelpermRealizationDataResponse_api>, RelPermApiError>[],
         ): RelPermDataAccessorStatus {
             // A disabled query keeps its cached data and error, which may not match the current selections
             // (e.g. relative-permeability curves after switching to capillary pressure)
@@ -119,7 +121,7 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
                     dataAccessor: null,
                     isFetching: false,
                     isError: false,
-                    errors: [],
+                    queryResults: [],
                     warnings: [],
                 };
             }
@@ -142,13 +144,7 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
                 isError: results.some(function isResultError(result) {
                     return result.isError;
                 }),
-                errors: results
-                    .map(function getResultError(result) {
-                        return result.error;
-                    })
-                    .filter(function isNonNullError(error) {
-                        return error !== null;
-                    }) as Error[],
+                queryResults: results,
                 warnings: results.flatMap(getQueryResultWarnings),
             };
         },

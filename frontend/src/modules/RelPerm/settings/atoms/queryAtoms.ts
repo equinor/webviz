@@ -45,8 +45,14 @@ function makeRelPermTableNamesQueryOptions(get: Getter) {
                 },
             });
 
+            const ensembleName = ensembleIdent.getEnsembleName();
+
             return function getRelPermTableNamesQueryOptions() {
-                return { ...options, enabled: Boolean(ensembleIdent) && ensembleIdentsValid };
+                return {
+                    ...options,
+                    meta: { label: `relperm table names for ${ensembleName}` },
+                    enabled: Boolean(ensembleIdent) && ensembleIdentsValid,
+                };
             };
         }),
     };
@@ -67,8 +73,14 @@ function makeRelPermTableDefinitionQueryOptions(get: Getter) {
                 },
             });
 
+            const ensembleName = ensembleIdent.getEnsembleName();
+
             return function getRelPermTableDefinitionQueryOptions() {
-                return { ...options, enabled: Boolean(selectedTableName) && ensembleIdentsValid && tableNameValid };
+                return {
+                    ...options,
+                    meta: { label: `relperm table definition for ${ensembleName}` },
+                    enabled: Boolean(selectedTableName) && ensembleIdentsValid && tableNameValid,
+                };
             };
         }),
     };
