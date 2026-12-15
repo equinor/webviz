@@ -10,7 +10,6 @@ import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/defi
 import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 import type { ModuleSettingsProps } from "@framework/Module";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
 import { SyncSettingKey, useRefStableSyncSettingsHelper } from "@framework/SyncSettings";
 import { useStableAtomGetter } from "@framework/utils/atomUtils";
 import { isoStringToTimestampUtcMs } from "@framework/utils/timestampUtils";
@@ -19,7 +18,6 @@ import { useColorSet } from "@framework/WorkbenchSettings";
 import { Button } from "@lib/components/Button";
 import { Combobox } from "@lib/components/Combobox";
 import { RadioCompositions } from "@lib/components/Radio/compositions";
-import type { SettingAnnotation } from "@lib/components/Setting";
 import { Setting } from "@lib/components/Setting";
 import { Slider } from "@lib/components/Slider";
 import { SwitchCompositions } from "@lib/components/Switch/compositions";
@@ -27,7 +25,6 @@ import { TextInput } from "@lib/components/TextInput";
 import { Tooltip } from "@lib/components/Tooltip";
 import { SortAscendingIcon, SortDescendingIcon } from "@lib/icons";
 import type { ColorSet } from "@lib/utils/ColorSet";
-import { useFlagActionRequiredToStatusWriter } from "@modules/_shared/hooks/useAddStatusWriterMessages";
 import { useMakePersistableFixableAtomAnnotations } from "@modules/_shared/hooks/useMakePersistableFixableAtomAnnotations";
 
 import type { Interfaces } from "../interfaces";
@@ -60,7 +57,6 @@ import { useMakeTimeStepSliderSettingProps } from "./hooks/useMakeTimeStepSettin
 
 export const Settings = (props: ModuleSettingsProps<Interfaces>) => {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
-    const statusWriter = useSettingsStatusWriter(props.settingsContext);
     const stratigraphyColorSet = useColorSet(props.workbenchSettings);
 
     const setSelectedStratigraphyColorSet = useSetAtom(selectedStratigraphyColorSetAtom);
@@ -126,7 +122,7 @@ export const Settings = (props: ModuleSettingsProps<Interfaces>) => {
         }
     }, [prevStratigraphyColorSet, setSelectedStratigraphyColorSet, stratigraphyColorSet]);
 
-    useMakeSettingsStatusWriterMessages(statusWriter);
+    const { handlePanelAnnotationsChange } = useMakeSettingsStatusWriterMessages(props.settingsContext);
 
     function handleEnsembleSelectionChange(newEnsembleIdent: RegularEnsembleIdent | null) {
         setSelectedEnsembleIdent(newEnsembleIdent);
@@ -183,15 +179,6 @@ export const Settings = (props: ModuleSettingsProps<Interfaces>) => {
     // The dashboard realization and time only apply to a single realization and a single time step
     const isRealizationDashboardControlled = isRealizationDashboardSettingActive && isSingleRealizationMode;
     const isTimeDashboardControlled = isTimeDashboardSettingActive && isSingleTimeStepMode;
-
-    const flagActionRequiredToStatusWriter = useFlagActionRequiredToStatusWriter(statusWriter);
-    const handlePanelAnnotationsChange = React.useCallback(
-        function handlePanelAnnotationsChange(annotations: SettingAnnotation[]) {
-            const invalidFieldValueMessages = annotations.filter((a) => a.type === "error").map((a) => a.message);
-            flagActionRequiredToStatusWriter(invalidFieldValueMessages);
-        },
-        [flagActionRequiredToStatusWriter],
-    );
 
     const selectedEnsembleIdentAnnotations = useMakePersistableFixableAtomAnnotations(selectedEnsembleIdentAtom);
     const selectedRealizationAnnotations = useMakePersistableFixableAtomAnnotations(selectedRealizationAtom);

@@ -45,6 +45,7 @@ export const wellCompletionsQueryAtom = atomWithQuery((get) => {
             }),
             getWellCompletionsData,
         ),
+        meta: { label: "well completions data" },
         enabled: Boolean(caseUuid && ensembleName && hasValidRealizations) && ensembleIdentValid,
     };
 
