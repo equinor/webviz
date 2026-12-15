@@ -14,6 +14,14 @@ from primary.middleware.encrypted_redis_session_store import EncryptedRedisSessi
 LOGGER = logging.getLogger(__name__)
 
 
+# SECURITY WARNING:
+# * This endpoint is intentionally excluded from login enforcement in `primary/main.py`.
+# * Keep its public paths blocked in `nginx.conf` so it remains internal-only.
+# * Always decrypt and validate request payloads and encrypt response payloads with `INTERNAL_API_FERNET_KEY`
+# * Never handle plaintext payloads here.
+# * Payload encryption does not replace the nginx access restrictions.
+
+
 def create_router_for_acquire_access_token(
     session_store: EncryptedRedisSessionStore,
 ) -> APIRouter:
