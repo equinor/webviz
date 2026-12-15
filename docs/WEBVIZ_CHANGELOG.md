@@ -15,6 +15,7 @@
 
 - **Design matrix parameters**: Numeric design matrix parameters are now treated as continuous instead of discrete, and are shown on a logarithmic axis when their values resemble a log distribution.
 - **Parameter/Response - Scatter plot**: Logarithmic parameters are now plotted on a logarithmic x-axis.
+- **Settings**: Out-of-range slider settings are now kept as-is and highlighted, instead of being automatically forced within range.
 
 ## November 2026
 
