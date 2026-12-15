@@ -30,11 +30,12 @@ function makePerFluidSelection(
 
 const ALL_STATISTICS = [
     InplaceVolumesStatistic_api.MEAN,
-    InplaceVolumesStatistic_api.STDDEV,
+    InplaceVolumesStatistic_api.P90,
+    InplaceVolumesStatistic_api.P50,
+    InplaceVolumesStatistic_api.P10,
     InplaceVolumesStatistic_api.MIN,
     InplaceVolumesStatistic_api.MAX,
-    InplaceVolumesStatistic_api.P10,
-    InplaceVolumesStatistic_api.P90,
+    InplaceVolumesStatistic_api.STDDEV,
 ];
 
 describe("computeStatisticalTableFromPerRealizationTable", () => {
@@ -59,7 +60,8 @@ describe("computeStatisticalTableFromPerRealizationTable", () => {
         expect(statistics[InplaceVolumesStatistic_api.MAX]).toEqual([40]);
         // Sample standard deviation (ddof=1), matching Polars.
         expect(statistics[InplaceVolumesStatistic_api.STDDEV]![0]).toBeCloseTo(12.909944, 6);
-        // Industry convention: P10 is the high value, P90 the low one.
+        // Industry convention: P10 is the high value, P90 the low one, P50 the median.
+        expect(statistics[InplaceVolumesStatistic_api.P50]).toEqual([25]);
         expect(statistics[InplaceVolumesStatistic_api.P10]![0]).toBeGreaterThan(
             statistics[InplaceVolumesStatistic_api.P90]![0],
         );

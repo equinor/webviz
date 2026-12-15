@@ -33,7 +33,7 @@ export function makeRealizationFixture(numRows: number): InplaceVolumesTableFixt
     return { columnsConfig, rows };
 }
 
-export const ALL_STATISTIC_LABELS = ["Mean", "Stddev", "P10", "P90", "Min", "Max"];
+export const ALL_STATISTIC_LABELS = ["Mean", "P90", "P50", "P10", "Min", "Max", "Stddev"];
 export const FOUR_RESULT_NAMES = ["STOIIP", "GIIP", "BULK", "PORV"];
 
 const TABLE_NAMES = ["geogrid", "simgrid"];

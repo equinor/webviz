@@ -16,11 +16,12 @@ const REAL_COLUMN_NAME = "REAL";
 
 const STATISTIC_TO_FIELD: Record<InplaceVolumesStatistic_api, keyof Statistics> = {
     [InplaceVolumesStatistic_api.MEAN]: "mean",
-    [InplaceVolumesStatistic_api.STDDEV]: "stdDev",
+    [InplaceVolumesStatistic_api.P90]: "p90",
+    [InplaceVolumesStatistic_api.P50]: "p50",
+    [InplaceVolumesStatistic_api.P10]: "p10",
     [InplaceVolumesStatistic_api.MIN]: "min",
     [InplaceVolumesStatistic_api.MAX]: "max",
-    [InplaceVolumesStatistic_api.P10]: "p10",
-    [InplaceVolumesStatistic_api.P90]: "p90",
+    [InplaceVolumesStatistic_api.STDDEV]: "stdDev",
 };
 
 /** Return all statistics, like the backend. The view chooses which ones to show. */

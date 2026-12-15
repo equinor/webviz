@@ -73,11 +73,12 @@ class Statistic(StrEnum):
     """
 
     MEAN = "mean"
-    STD_DEV = "stddev"
-    MAX = "max"
-    MIN = "min"
-    P10 = "p10"
     P90 = "p90"
+    P50 = "p50"
+    P10 = "p10"
+    MIN = "min"
+    MAX = "max"
+    STD_DEV = "stddev"
 
 
 @dataclass
