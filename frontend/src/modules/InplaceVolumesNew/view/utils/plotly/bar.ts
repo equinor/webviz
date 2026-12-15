@@ -3,10 +3,31 @@ import type { BarData, Dash, ScatterData } from "plotly.js";
 
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { BarSortBy } from "@modules/_shared/InplaceVolumes/plotOptions";
-import { computeStatistics } from "@modules/_shared/utils/math/statistics";
+import { computeStatistics, type Statistics } from "@modules/_shared/utils/math/statistics";
+import {
+    orderPlotStatistics,
+    PLOT_STATISTIC_LABELS,
+    PLOT_STATISTICS_DISPLAY_ORDER,
+    PlotStatistic,
+} from "@modules/InplaceVolumesNew/typesAndEnums";
 
 export { BarSortBy };
 export const MAX_LABELS_FOR_BARS = 20;
+
+const STATISTIC_TO_DASH: Record<PlotStatistic, Dash> = {
+    [PlotStatistic.MEAN]: "solid",
+    [PlotStatistic.P90]: "dash",
+    [PlotStatistic.P50]: "dot",
+    [PlotStatistic.P10]: "dash",
+};
+
+const STATISTIC_TO_FIELD: Record<PlotStatistic, keyof Statistics> = {
+    [PlotStatistic.MEAN]: "mean",
+    [PlotStatistic.P90]: "p90",
+    [PlotStatistic.P50]: "p50",
+    [PlotStatistic.P10]: "p10",
+};
+
 export type PlotlyBarTracesOptions = {
     title: string;
     yValues: number[];
@@ -16,6 +37,7 @@ export type PlotlyBarTracesOptions = {
     color: string;
     barSortBy: BarSortBy;
     showStatisticalMarkers: boolean;
+    selectedStatistics?: readonly PlotStatistic[];
 };
 export function makePlotlyBarTraces({
     title,
@@ -26,6 +48,7 @@ export function makePlotlyBarTraces({
     color,
     barSortBy,
     showStatisticalMarkers,
+    selectedStatistics = PLOT_STATISTICS_DISPLAY_ORDER,
 }: PlotlyBarTracesOptions): (Partial<BarData> | Partial<ScatterData>)[] {
     const data: (Partial<BarData> | Partial<ScatterData>)[] = [];
 
@@ -75,8 +98,16 @@ export function makePlotlyBarTraces({
         hovertemplate: hoverText,
     });
 
-    if (showStatisticalMarkers) {
-        const statisticLines = createStatisticLinesForBarPlot(sortedYValues, sortedXValues, title, color, resultName);
+    const activeStatistics = showStatisticalMarkers ? orderPlotStatistics(selectedStatistics) : [];
+    if (activeStatistics.length > 0 && sortedXValues.length > 0) {
+        const statisticLines = createStatisticLinesForBarPlot(
+            sortedYValues,
+            sortedXValues,
+            title,
+            color,
+            resultName,
+            activeStatistics,
+        );
         data.push(...statisticLines);
     }
 
@@ -84,7 +115,7 @@ export function makePlotlyBarTraces({
 }
 
 /**
- * Creates horizontal lines for P10, Mean, and P90 on bar plots
+ * Creates horizontal lines for the selected statistics on bar plots
  */
 function createStatisticLinesForBarPlot(
     yValues: number[],
@@ -92,27 +123,27 @@ function createStatisticLinesForBarPlot(
     title: string,
     color: string,
     resultName: string,
+    selectedStatistics: readonly PlotStatistic[],
 ): Partial<ScatterData>[] {
     const stats = computeStatistics(yValues);
-    const { p10, p90, mean } = stats;
 
     const xStart = xValues[0];
     const xEnd = xValues[xValues.length - 1];
 
-    function createLine(value: number, label: string, dash: Dash): Partial<ScatterData> {
+    return selectedStatistics.map((statistic) => {
+        const value = stats[STATISTIC_TO_FIELD[statistic]];
+        const label = PLOT_STATISTIC_LABELS[statistic];
         return {
             x: [xStart, xEnd],
             y: [value, value],
             type: "scatter" as const,
             mode: "lines" as const,
-            line: { color, width: 3, dash: dash },
+            line: { color, width: 3, dash: STATISTIC_TO_DASH[statistic] },
             showlegend: false,
             name: label,
             hovertemplate: `<b>${title}</b><br><b>${label}</b><br>${resultName}: ${formatInplaceVolumesValue(value)}<extra></extra>`,
         };
-    }
-
-    return [createLine(p10, "P10", "dash"), createLine(mean, "Mean", "solid"), createLine(p90, "P90", "dash")];
+    });
 }
 function sortBarPlotData<T extends { x: string | number; y: string | number }>(
     dataPoints: T[],
