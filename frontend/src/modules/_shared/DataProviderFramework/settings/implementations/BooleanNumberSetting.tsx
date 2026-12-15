@@ -16,9 +16,14 @@ type ValueType = {
 
 type ValueConstraintsType = [number, number] | null;
 
-type StaticProps = { min?: number; max?: number };
+type StaticProps = {
+    min?: number;
+    max?: number;
+    defaultValue?: NonNullable<ValueType>;
+};
 
 export class BooleanNumberSetting implements CustomSettingImplementation<ValueType, ValueType, ValueConstraintsType> {
+    defaultValue: ValueType = null;
     private _staticProps: StaticProps | null;
 
     mapInternalToExternalValue(internalValue: ValueType): ValueType {
@@ -51,9 +56,18 @@ export class BooleanNumberSetting implements CustomSettingImplementation<ValueTy
         },
     };
 
-    constructor(props: StaticProps) {
+    constructor(props?: StaticProps) {
         if (props && props.min != null && props.max != null && props.min > props.max) {
             throw new Error("Min value cannot be greater than max value");
+        }
+
+        if (props?.defaultValue != null) {
+            const min = props.min ?? 0;
+            const max = props.max ?? 100;
+            if (props.defaultValue.value < min || props.defaultValue.value > max) {
+                throw new Error(`Default value (${props.defaultValue.value}) must be within [${min}, ${max}]`);
+            }
+            this.defaultValue = { ...props.defaultValue };
         }
 
         this._staticProps = props ?? null;
@@ -118,6 +132,9 @@ export class BooleanNumberSetting implements CustomSettingImplementation<ValueTy
 
     fixupValue(currentValue: ValueType, valueConstraints: ValueConstraintsType): ValueType {
         if (currentValue === null) {
+            if (this.defaultValue !== null) {
+                return { ...this.defaultValue };
+            }
             // Default: boolean false, number at minimum value or 0
             let defaultNumber = 0;
             if (this._staticProps) {
@@ -161,24 +178,26 @@ export class BooleanNumberSetting implements CustomSettingImplementation<ValueTy
     makeComponent(): (props: SettingComponentProps<ValueType, ValueConstraintsType>) => React.ReactNode {
         const isStatic = this.getIsStatic();
         const staticProps = this._staticProps;
+        const defaultValue = this.defaultValue;
 
         return function BooleanNumberSetting(props: SettingComponentProps<ValueType, ValueConstraintsType>) {
-            const defaultMin = isStatic ? (staticProps?.min ?? 0) : (props.valueConstraints?.[0] ?? 0);
-            const { enabled, value } = props.value ?? { enabled: false, value: defaultMin };
             const min = isStatic ? (staticProps?.min ?? 0) : (props.valueConstraints?.[0] ?? 0);
             const max = isStatic ? (staticProps?.max ?? 100) : (props.valueConstraints?.[1] ?? 100);
+            const fallbackEnabled = defaultValue?.enabled ?? false;
+            const fallbackNumber = defaultValue?.value ?? min;
+            const { enabled, value } = props.value ?? { enabled: fallbackEnabled, value: fallbackNumber };
 
             const [immediateValue, setNumberValue, numberController] = useDebouncedOnChange<number | null>(
                 value,
                 function handleNumberSettle(numValue: number | null) {
-                    props.onValueChange({ enabled, value: numValue ?? min });
+                    props.onValueChange({ enabled, value: numValue ?? fallbackNumber });
                 },
                 600,
             );
 
             function handleBooleanChange(checked: boolean) {
                 numberController.cancel();
-                props.onValueChange({ enabled: checked, value: immediateValue ?? min });
+                props.onValueChange({ enabled: checked, value: immediateValue ?? fallbackNumber });
             }
 
             return (
