@@ -125,6 +125,7 @@ export function BodyComp<TRow>(
                 pageSize: pageSize,
                 disabledIndices: disabledIndices,
                 allowMultiselect: isMultiSelect,
+                selectOnFocusMove: false,
             });
 
             if (res.newFocusIndex !== undefined) {

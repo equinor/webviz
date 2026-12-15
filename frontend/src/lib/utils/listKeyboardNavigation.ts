@@ -27,6 +27,9 @@ export type ListKeyboardNavigationHandlerArgs<T> = {
 
     /** The length to jump on page-up and page-down */
     pageSize: number;
+
+    /** If true, the focused row is selected as the focus moves */
+    selectOnFocusMove: boolean;
 };
 
 /**
@@ -51,7 +54,7 @@ export function handleListKeyboardNavigation<T>(args: ListKeyboardNavigationHand
             pageSize: args.pageSize,
         })!;
 
-        if (newFocusIndex === args.currentFocusIndex) {
+        if (newFocusIndex === args.currentFocusIndex && newFocusIndex === args.currentAnchorIndex) {
             return {};
         }
 
@@ -66,6 +69,12 @@ export function handleListKeyboardNavigation<T>(args: ListKeyboardNavigationHand
                 newFocusIndex,
                 newSelection,
                 // Anchor stays in previous position
+            };
+        } else if (args.selectOnFocusMove && !(args.allowMultiselect && args.event.ctrlKey)) {
+            return {
+                newFocusIndex,
+                newAnchorIndex: newFocusIndex,
+                newSelection: args.listItems.slice(newFocusIndex, newFocusIndex + 1),
             };
         } else {
             return {

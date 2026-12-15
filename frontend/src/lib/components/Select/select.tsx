@@ -242,7 +242,7 @@ function SelectComponent<TValue = string>(props: SelectProps<TValue>, ref: React
             currentAnchorIndex: selectionAnchor ?? 0,
             pageSize: defaultedProps.size,
             disabledIndices: disabledIndices,
-
+            selectOnFocusMove: !defaultedProps.multiple,
             allowMultiselect: defaultedProps.multiple,
         });
 

@@ -103,8 +103,20 @@ test.describe("Select", () => {
         await options.first().click();
         expect(selection.includes(selectOptions1[0].value)).toBeTruthy();
 
-        // Use keyboard to change selection
+        await select.press("Control+a");
+        expect(
+            arrayContainsOtherArray(
+                selection,
+                selectOptions1.map((el) => el.value),
+            ),
+        ).toBeTruthy();
+
+        await select.press("Control+d");
+        expect(selection.length === 0).toBeTruthy();
+
+        // On multi, arrow down should *not* select by default, so we need to hit enter aswell
         await select.press("ArrowDown");
+        await select.press("Space");
         expect(selection.includes(selectOptions1[1].value)).toBeTruthy();
 
         // Make sure SHIFT and CTRL are not working in single select mode
@@ -129,25 +141,34 @@ test.describe("Select", () => {
         ).toBeTruthy();
 
         // Make sure Home is working
+        await select.press("Control+d");
         await select.press("Home");
+        await select.press("Space");
         expect(selection.includes(selectOptions1[0].value)).toBeTruthy();
         await expect(select).toContainText(selectOptions1[0].value);
 
         // Make sure PageDown and PageUp are working
         await select.press("PageDown");
+        await select.press("Space");
         expect(selection.includes(selectOptions1[SIZE].value)).toBeTruthy();
         await expect(select).toContainText(selectOptions1[SIZE].value);
 
+        await select.press("Control+d");
         await select.press("PageUp");
+        await select.press("Space");
         expect(selection.includes(selectOptions1[0].value)).toBeTruthy();
         await expect(select).toContainText(selectOptions1[0].value);
 
+        await select.press("Control+d");
+
         // Make sure End is working
         await select.press("End");
+        await select.press("Space");
         expect(selection.includes(selectOptions1[selectOptions1.length - 1].value)).toBeTruthy();
         await expect(select).toContainText(selectOptions1[selectOptions1.length - 1].value);
 
         await select.press("Home");
+        await select.press("Space");
         expect(selection.includes(selectOptions1[0].value)).toBeTruthy();
         await expect(select).toContainText(selectOptions1[0].value);
 
@@ -160,14 +181,11 @@ test.describe("Select", () => {
         }
 
         // Reset selection and make sure PageUp is working
+        await select.press("Control+d");
         await select.press("Home");
-        expect(selection.includes(selectOptions1[0].value)).toBeTruthy();
         await expect(select).toContainText(selectOptions1[0].value);
 
         await select.press("PageDown");
-        expect(selection.includes(selectOptions1[SIZE].value)).toBeTruthy();
-        await expect(select).toContainText(selectOptions1[SIZE].value);
-
         await select.press("Shift+PageUp");
         expect(arrayContainsOtherArray(selection, expectedSelection)).toBeTruthy();
         for (let i = 0; i < expectedSelection.length; i++) {
@@ -175,11 +193,12 @@ test.describe("Select", () => {
         }
 
         // Reset and make sure End and Home are working
+        await select.press("Control+d");
         await select.press("Home");
-        expect(selection.includes(selectOptions1[0].value)).toBeTruthy();
         await expect(select).toContainText(selectOptions1[0].value);
 
         await select.press("Shift+End");
+
         expect(
             arrayContainsOtherArray(
                 selection,
@@ -190,11 +209,12 @@ test.describe("Select", () => {
             await expect(select).toContainText(selectOptions1[i].value);
         }
 
+        await select.press("Control+d");
         await select.press("End");
-        expect(selection.includes(selectOptions1[selectOptions1.length - 1].value)).toBeTruthy();
-        await expect(select).toContainText(selectOptions1[selectOptions1.length - 1].value);
-
         await select.press("Shift+Home");
+
+        selectOptions1.map((el) => el.value);
+
         expect(
             arrayContainsOtherArray(
                 selection,
@@ -227,6 +247,7 @@ test.describe("Select", () => {
         expect(selection.includes(selectOptions1[0].value)).toBeTruthy();
 
         await select.press("End");
+        await select.press("Space");
         expect(selection.includes(selectOptions2[selectOptions2.length - 1].value)).toBeTruthy();
     });
 
