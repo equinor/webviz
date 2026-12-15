@@ -226,7 +226,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                         label="PVT Num"
                         annotations={selectedPvtNumsAnnotations}
                         loadingOverlay={selectedPvtNums.isLoading}
-                        errorOverlay={selectedPvtNums.depsHaveError ? "Could not be loaded." : undefined}
+                        errorOverlay={selectedPvtNums.depsHaveError ? "Error loading options" : undefined}
                         stacked
                     >
                         <Select
