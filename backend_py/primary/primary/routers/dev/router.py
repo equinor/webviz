@@ -334,9 +334,11 @@ async def get_send_sb_msg(
     request: Request,
     response: Response,
     authenticated_user: Annotated[AuthenticatedUser, Depends(AuthHelper.get_authenticated_user)],
-    msg_text: Annotated[str, Path(description="The string to send")],
-    count: Annotated[int, Query(description="Number of messages to send")] = 1,
+    msg_text: Annotated[str, Path(description="The string to send", min_length=1, max_length=100)],
+    count: Annotated[int, Query(description="Number of messages to send", ge=1, le=10)] = 1,
 ) -> str:
+    if not msg_text.isascii() or not msg_text.isprintable():
+        raise HTTPException(status_code=422, detail="msg_text must contain printable ASCII characters")
 
     tracer = trace.get_tracer(__name__)
     perf_metrics = ResponsePerfMetrics(response)
@@ -415,12 +417,12 @@ async def get_send_sb_msg(
 
 @router.get("/sbu/{msg_text}")
 async def get_send_user_sb_msg(
-    request: Request,
-    response: Response,
     authenticated_user: Annotated[AuthenticatedUser, Depends(AuthHelper.get_authenticated_user)],
-    msg_text: Annotated[str, Path(description="The string to send")],
-    count: Annotated[int, Query(description="Number of messages to send")] = 1,
+    msg_text: Annotated[str, Path(description="The string to send", min_length=1, max_length=100)],
+    count: Annotated[int, Query(description="Number of messages to send", ge=1, le=10)] = 1,
 ) -> HTMLResponse:
+    if not msg_text.isascii() or not msg_text.isprintable():
+        raise HTTPException(status_code=422, detail="msg_text must contain printable ASCII characters")
 
     queue_name = config.SERVICE_BUS_DEFAULT_QUEUE
     LOGGER.info(f"About to send user message on service bus {queue_name=} {msg_text=}")
