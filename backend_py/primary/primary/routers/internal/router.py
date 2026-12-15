@@ -3,6 +3,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Request, Response
 from cryptography.fernet import InvalidToken
 from pydantic_core import ValidationError
+from webviz_core_utils.perf_metrics import PerfMetrics
 from webviz_server_schemas.internal.acquire_access_token import AccessTokenRequest, AccessTokenResponse
 from webviz_services.utils.dispatch_token_store import DispatchTokenStoreSingleton, DispatchTokenStore
 from webviz_services.utils.data_encryption import DataEncryption
@@ -32,6 +33,8 @@ def create_router_for_acquire_access_token(
 
     @router.post("/acquire_access_token")
     async def post_acquire_access_token(http_request: Request) -> Response:
+        perf_metrics = PerfMetrics()
+
         encrypted_body = await http_request.body()
 
         try:
@@ -43,6 +46,7 @@ def create_router_for_acquire_access_token(
         session_id = await dispatch_token_store.get_session_id_async(token_request.dispatch_token)
         if session_id is None:
             raise HTTPException(status_code=401, detail="Invalid or expired dispatch token")
+        perf_metrics.record_lap("get-session")
 
         token_entry: TokenEntry | None = await get_sumo_access_token_for_session_id_async(
             session_id=session_id, session_store=session_store
@@ -50,6 +54,7 @@ def create_router_for_acquire_access_token(
         if token_entry is None:
             # Session gone (user logged out) or token cache invalid — treat as auth failure
             raise HTTPException(status_code=401, detail="Could not acquire Sumo token — session may have expired")
+        perf_metrics.record_lap("get-token")
 
         token_response = AccessTokenResponse(
             request_id=token_request.request_id,
@@ -59,6 +64,9 @@ def create_router_for_acquire_access_token(
         )
 
         encrypted_response_body = data_encryption.encrypt_pydantic_model(token_response)
+
+        LOGGER.info(f"Got access token in: {perf_metrics.to_string()}")
+
         return Response(
             content=encrypted_response_body,
             media_type="application/octet-stream",
