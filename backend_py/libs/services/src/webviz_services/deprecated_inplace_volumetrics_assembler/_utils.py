@@ -74,11 +74,12 @@ def _get_statistical_function_expression(statistic: Statistic) -> Callable[[pl.E
     """
     statistical_function_expression_map: dict[Statistic, Callable[[pl.Expr], pl.Expr]] = {
         Statistic.MEAN: lambda col: col.mean(),
+        Statistic.P90: lambda col: col.quantile(0.1, "linear"),  # Inverted P10 and P90
+        Statistic.P50: lambda col: col.quantile(0.5, "linear"),
+        Statistic.P10: lambda col: col.quantile(0.9, "linear"),  # Inverted P10 and P90
         Statistic.MIN: lambda col: col.min(),
         Statistic.MAX: lambda col: col.max(),
         Statistic.STD_DEV: lambda col: col.std(),
-        Statistic.P10: lambda col: col.quantile(0.9, "linear"),  # Inverted P10 and P90
-        Statistic.P90: lambda col: col.quantile(0.1, "linear"),  # Inverted P10 and P90
     }
 
     return statistical_function_expression_map.get(statistic)
@@ -167,7 +168,7 @@ def create_grouped_statistical_result_table_data_polars(
 
     The order of the arrays in the statistical data lists will match the order of the rows in the selector column data list.
 
-    Statistics: Mean, stddev, min, max, p10, p90
+    Statistics: Mean, p90, p50, p10, min, max, stddev
 
     Parameters:
     - result_df: Dataframe with selector columns and result columns
@@ -186,14 +187,7 @@ def create_grouped_statistical_result_table_data_polars(
     valid_result_names = [elm for elm in result_df.columns if elm not in valid_selector_columns]
 
     # Define statistical aggregation expressions
-    requested_statistics = [
-        Statistic.MEAN,
-        Statistic.STD_DEV,
-        Statistic.MIN,
-        Statistic.MAX,
-        Statistic.P10,
-        Statistic.P90,
-    ]
+    requested_statistics = list(Statistic)
     statistic_aggregation_expressions = _create_statistic_aggregation_expressions(
         valid_result_names, requested_statistics
     )

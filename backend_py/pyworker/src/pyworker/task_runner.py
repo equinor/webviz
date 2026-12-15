@@ -7,12 +7,20 @@ from azure.servicebus import ServiceBusReceivedMessage
 from webviz_services.utils.task_meta_tracker import TaskMetaTracker, TaskState, get_task_meta_tracker_for_user_id
 from webviz_server_schemas.pyworker.messages import UserTaskMsgHeader
 
+from .task_services import TaskServices
 from .task_exceptions import TaskFailedError, TaskDeferredError, MalformedMessageError
 from .task_exceptions import TaskRetryExhaustedError, TaskTrackingError
 from .utils.abort_signal import AbortSignal
 from .utils.worker_logging import LogScope
 
 _logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class UserTaskContext:
+    task_tracker: TaskMetaTracker
+    services: TaskServices
+    abort_signal: AbortSignal
 
 
 @dataclass(frozen=True)
@@ -24,7 +32,7 @@ class TaskSuccess:
 # It receives the task tracker, the raw Service Bus message and an abort signal.
 # On success it returns a TaskSuccess (optionally carrying an end-user status message stored as the final status).
 # It signals other outcomes by raising an exception (see task_exceptions for the full taxonomy):
-UserTaskWorkFn = Callable[[TaskMetaTracker, ServiceBusReceivedMessage, AbortSignal], Awaitable[TaskSuccess]]
+UserTaskWorkFn = Callable[[ServiceBusReceivedMessage, UserTaskContext], Awaitable[TaskSuccess]]
 
 
 class TaskStateWriter:
@@ -45,9 +53,10 @@ class TaskStateWriter:
 
 async def run_tracked_user_task_async(
     sb_msg: ServiceBusReceivedMessage,
-    work_fn: UserTaskWorkFn,
-    abort_signal: AbortSignal,
     max_delivery_count: int,
+    task_services: TaskServices,
+    abort_signal: AbortSignal,
+    work_fn: UserTaskWorkFn,
 ) -> None:
     """
     Owns the task lifecycle and maps the work outcome onto the task state.
@@ -84,7 +93,12 @@ async def run_tracked_user_task_async(
         await task_state_writer.set_state_async(TaskState.RUNNING)
 
         try:
-            success = await work_fn(task_tracker, sb_msg, abort_signal)
+            task_context = UserTaskContext(
+                task_tracker=task_tracker,
+                services=task_services,
+                abort_signal=abort_signal,
+            )
+            success = await work_fn(sb_msg, task_context)
 
         except TaskFailedError as exc:
             # Final, user-facing failure: record FAILED, then re-raise so the message is COMPLETED.

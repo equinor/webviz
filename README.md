@@ -22,13 +22,29 @@ with the following variables:
 ```
 AZURE_TENANT_ID=3aa4a235-b6e2-48d5-9195-7fcf05b459b0
 AZURE_CLIENT_ID=6e4f6e15-5b73-40e7-835e-f563fabd604a
-AZURE_CLIENT_SECRET=...
+AZURE_CLIENT_SECRET=<client secret value>
 
-WEBVIZ_ENTERPRISE_SUBSCRIPTION_KEY=0
-WEBVIZ_REDIS_AUTH_STORE_PASSWORD=0
-WEBVIZ_REDIS_CACHE_PASSWORD=0
-WEBVIZ_SESSION_STORE_FERNET_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+WEBVIZ_SMDA_SUBSCRIPTION_KEY=<SMDA subscription key>
+WEBVIZ_ENTERPRISE_SUBSCRIPTION_KEY=<Enterprise subscription key>
+
+WEBVIZ_VDS_HOST_ADDRESS=https://server-oneseismic-prod.radix.equinor.com
+
+WEBVIZ_REDIS_AUTH_STORE_PASSWORD=<user defined password for redis auth store>
+WEBVIZ_REDIS_CACHE_PASSWORD=<user defined password for redis cache>
+WEBVIZ_SESSION_STORE_FERNET_KEY=<unique Fernet key for session store>
+
+WEBVIZ_LOCAL_DEVELOPER_QUALIFIER=<user name/local part of email>
+WEBVIZ_INTERNAL_API_FERNET_KEY=<unique Fernet key for internal API>
+WEBVIZ_SERVICE_BUS_PAYLOAD_FERNET_KEY=<unique Fernet key for service bus payloads>
+
 ```
+
+One liner to generate Fernet keys:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
 
 If you want to test persistence features locally with Cosmos DB Emulator, use:
 
