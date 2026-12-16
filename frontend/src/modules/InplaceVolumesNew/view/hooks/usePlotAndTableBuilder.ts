@@ -10,14 +10,8 @@ import { TableOriginKey } from "@modules/_shared/InplaceVolumes/types";
 import type { Interfaces } from "@modules/InplaceVolumesNew/interfaces";
 import { PlotType, type InplaceVolumesPlotOptions } from "@modules/InplaceVolumesNew/typesAndEnums";
 
-import {
-    colorByAtom,
-    highlightedRealizationAtom,
-    resultNameAtom,
-    plotTypeAtom,
-    selectorColumnAtom,
-    subplotByAtom,
-} from "../atoms/baseAtoms";
+import { colorByAtom, resultNameAtom, plotTypeAtom, selectorColumnAtom, subplotByAtom } from "../atoms/baseAtoms";
+import { highlightedRealizationAtom } from "../atoms/dashboardSettingAtoms";
 import { selectedEnsembleSensitivitiesAtom, sensitivityCaseLabelOrderAtom } from "../atoms/derivedAtoms";
 import { aggregatedTableDataQueriesAtom } from "../atoms/queryAtoms";
 import { makeInplaceVolumesPlotTitle } from "../utils/createTitle";

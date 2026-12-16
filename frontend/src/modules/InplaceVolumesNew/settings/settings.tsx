@@ -3,7 +3,6 @@ import type React from "react";
 import { useAtom, useAtomValue } from "jotai";
 
 import type { ModuleSettingsProps } from "@framework/Module";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
 import type { InplaceVolumesFilterSettings } from "@framework/types/inplaceVolumesFilterSettings";
 import { FIXUP } from "@framework/utils/atomUtils";
 import { areEnsembleIdentListsEqual } from "@framework/utils/ensembleIdentUtils";
@@ -26,7 +25,6 @@ import { IndexValueCriteria } from "@modules/_shared/InplaceVolumes/TableDefinit
 import { makeTableNamesWarning } from "@modules/_shared/InplaceVolumes/tableNamesWarning";
 import { FLUID_SPECIFIC_RESULT_NAMES, TableOriginKey } from "@modules/_shared/InplaceVolumes/types";
 import { createHoverTextForVolume } from "@modules/_shared/InplaceVolumes/volumeStringUtils";
-import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
 import { PlotType, plotTypeToStringMapping, type InplaceVolumesPlotOptions } from "../typesAndEnums";
@@ -55,13 +53,13 @@ import {
 } from "./atoms/persistableFixableAtoms";
 import { tableDefinitionsQueryAtom } from "./atoms/queryAtoms";
 import { HistogramTypeInfoContent } from "./components/HistogramTypeInfoContent";
+import { useMakeSettingsStatusWriterMessages } from "./hooks/useMakeSettingsStatusWriterMessages";
 import { makeColorByOptions, makeSubplotByOptions } from "./utils/plotDimensionUtils";
 
 const DEBOUNCE_TIME_MS = 1500;
 
 export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNode {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
-    const statusWriter = useSettingsStatusWriter(props.settingsContext);
 
     const tableDefinitionsQueryResult = useAtomValue(tableDefinitionsQueryAtom);
     const tableDefinitionsAccessor = useAtomValue(tableDefinitionsAccessorAtom);
@@ -88,7 +86,9 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
     const [plotOptions, setPlotOptions] = useAtom(plotOptionsAtom);
     const [showTable, setShowTable] = useAtom(showTableAtom);
 
-    propagateAllApiErrorsToStatusWriter(tableDefinitionsQueryResult.errors, statusWriter);
+    const { handlePanelAnnotationsChange, handlePanelBannerMessagesChange } = useMakeSettingsStatusWriterMessages(
+        props.settingsContext,
+    );
 
     function handleFilterChange(newFilter: InplaceVolumesFilterSettings) {
         const haveEnsemblesChanged = !areEnsembleIdentListsEqual(
@@ -355,7 +355,10 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
 
     return (
         <Setting.ScrollArea>
-            <Setting.Panel>
+            <Setting.Panel
+                onAnnotationsChange={handlePanelAnnotationsChange}
+                onBannerMessagesChange={handlePanelBannerMessagesChange}
+            >
                 <InplaceVolumesFilterComponent
                     debounceMs={DEBOUNCE_TIME_MS}
                     ensembleSet={ensembleSet}

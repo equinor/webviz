@@ -1,5 +1,3 @@
-import type { UseQueryResult } from "@tanstack/react-query";
-
 import type {
     ResultWithWarnings,
     InplaceVolumesStatisticalTableDataPerFluidSelection_api,
@@ -15,6 +13,7 @@ import {
 } from "@api";
 import type { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
+import type { KeyedQueryResult } from "@framework/utils/queryUtils";
 import { encodeAsUintListStr } from "@lib/utils/queryStringUtils";
 import { subtractPerRealizationTablesMemoized } from "@modules/_shared/InplaceVolumes/deltaTableUtils";
 import type { SensitivityCaseIdent } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
@@ -54,7 +53,10 @@ export type AggregatedTableDataResults = {
     tablesData: InplaceVolumesTableData[];
     isFetching: boolean;
     allQueriesFailed: boolean;
+    /** TODO: Remove when all inplace modules use `queryResults` for error reporting instead of the legacy status writer */
     errors: Error[];
+    /** The query results, for reporting and logging errors */
+    queryResults: KeyedQueryResult[];
     /** Warnings reported by the back-end, e.g. for requested realizations missing in a table */
     warnings: string[];
 };
@@ -63,7 +65,10 @@ export type AggregatedStatisticalTableDataResults = {
     tablesData: InplaceVolumesStatisticalTableData[];
     isFetching: boolean;
     allQueriesFailed: boolean;
+    /** TODO: Remove when all inplace modules use `queryResults` for error reporting instead of the legacy status writer */
     errors: Error[];
+    /** The query results, for reporting and logging errors */
+    queryResults: KeyedQueryResult[];
     /** Warnings reported by the back-end, e.g. for requested realizations missing in a table */
     warnings: string[];
 };
@@ -86,6 +91,7 @@ type DeltaQuerySpec = {
     caseUuid: string;
     ensembleName: string;
     realizations: readonly number[];
+    deltaRole: "comparison" | "reference";
 };
 
 /** Track the two source queries for each delta table. */
@@ -159,8 +165,10 @@ export function makeAggregatedStatisticalTableDataQueryOptionsFromSources(
             }),
             postGetAggregatedStatisticalInplaceTableData,
         );
+        const label = `inplace volumes table data for ${makeEnsembleDisplayName(source.ensembleIdent)}, table "${source.tableName}"`;
         return () => ({
             ...options,
+            meta: { label },
             enabled: Boolean(
                 allowEnable &&
                 source.ensembleIdent &&
@@ -174,7 +182,7 @@ export function makeAggregatedStatisticalTableDataQueryOptionsFromSources(
     });
 
     function combine(
-        results: UseQueryResult<ResultWithWarnings<InplaceVolumesStatisticalTableDataPerFluidSelection_api>, Error>[],
+        results: KeyedQueryResult<ResultWithWarnings<InplaceVolumesStatisticalTableDataPerFluidSelection_api>, Error>[],
     ): AggregatedStatisticalTableDataResults {
         const tablesData: InplaceVolumesStatisticalTableData[] = [];
         const errors: Error[] = [];
@@ -202,6 +210,7 @@ export function makeAggregatedStatisticalTableDataQueryOptionsFromSources(
             isFetching: results.some((result) => result.isFetching),
             allQueriesFailed: results.length > 0 && results.every((result) => result.isError),
             errors: errors,
+            queryResults: results,
             warnings,
         };
     }
@@ -251,8 +260,10 @@ export function makeAggregatedPerRealizationTableDataQueryOptions(
             }),
             postGetAggregatedPerRealizationInplaceTableData,
         );
+        const label = `inplace volumes table data for ${makeEnsembleDisplayName(source.ensembleIdent)}, table "${source.tableName}"`;
         return () => ({
             ...options,
+            meta: { label },
             enabled: Boolean(
                 allowEnable &&
                 source.ensembleIdent &&
@@ -266,7 +277,7 @@ export function makeAggregatedPerRealizationTableDataQueryOptions(
     });
 
     function combine(
-        results: UseQueryResult<ResultWithWarnings<InplaceVolumesTableDataPerFluidSelection_api>, Error>[],
+        results: KeyedQueryResult<ResultWithWarnings<InplaceVolumesTableDataPerFluidSelection_api>, Error>[],
     ): AggregatedTableDataResults {
         const tablesData: InplaceVolumesTableData[] = [];
         const errors: Error[] = [];
@@ -294,6 +305,7 @@ export function makeAggregatedPerRealizationTableDataQueryOptions(
             isFetching: results.some((result) => result.isFetching),
             allQueriesFailed: results.length > 0 && results.every((result) => result.isError),
             errors: errors,
+            queryResults: results,
             warnings,
         };
     }
@@ -333,6 +345,7 @@ export function makeAggregatedPerRealizationDeltaTableDataQueryOptions(
                 caseUuid: comparisonEnsembleIdent.getCaseUuid(),
                 ensembleName: comparisonEnsembleIdent.getEnsembleName(),
                 realizations: el.realizations,
+                deltaRole: "comparison",
             });
 
             const referenceQueryIndex = querySpecs.length;
@@ -341,6 +354,7 @@ export function makeAggregatedPerRealizationDeltaTableDataQueryOptions(
                 caseUuid: referenceEnsembleIdent.getCaseUuid(),
                 ensembleName: referenceEnsembleIdent.getEnsembleName(),
                 realizations: el.realizations,
+                deltaRole: "reference",
             });
 
             queryPairs.push({
@@ -374,9 +388,11 @@ export function makeAggregatedPerRealizationDeltaTableDataQueryOptions(
             }),
             postGetAggregatedPerRealizationInplaceTableData,
         );
+        const label = `inplace volumes table data for ${spec.deltaRole} ensemble ${spec.ensembleName}, table "${spec.tableName}"`;
         return function getDeltaSourceQueryOptions() {
             return {
                 ...options,
+                meta: { label },
                 enabled: Boolean(
                     allowEnable &&
                     spec.caseUuid &&
@@ -392,7 +408,7 @@ export function makeAggregatedPerRealizationDeltaTableDataQueryOptions(
     });
 
     function combine(
-        results: UseQueryResult<ResultWithWarnings<InplaceVolumesTableDataPerFluidSelection_api>, Error>[],
+        results: KeyedQueryResult<ResultWithWarnings<InplaceVolumesTableDataPerFluidSelection_api>, Error>[],
     ): AggregatedDeltaTableDataResults {
         const tablesData: InplaceVolumesTableData[] = [];
         const errors: Error[] = [];
@@ -462,6 +478,7 @@ export function makeAggregatedPerRealizationDeltaTableDataQueryOptions(
                         results[comparisonQueryIndex]?.isError || results[referenceQueryIndex]?.isError,
                 ),
             errors: errors,
+            queryResults: results,
             warnings,
             droppedFluidSelections,
             unmatchedRows,

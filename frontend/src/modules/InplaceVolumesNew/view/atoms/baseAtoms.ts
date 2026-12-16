@@ -19,4 +19,3 @@ export const colorByAtom = atom<string>(TableOriginKey.TABLE_NAME);
 export const areTableDefinitionSelectionsValidAtom = atom(false);
 export const sensitivitySelectionAtom = atom<SensitivitySelection | null>(null);
 export const isSensitivityEnsembleSelectionBlockedAtom = atom(false);
-export const highlightedRealizationAtom = atom<number | null>(null);

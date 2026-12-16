@@ -5,7 +5,6 @@ import {
     areTableDefinitionSelectionsValidAtom,
     colorByAtom,
     filterAtom,
-    highlightedRealizationAtom,
     isSensitivityEnsembleSelectionBlockedAtom,
     plotTypeAtom,
     resultNameAtom,
@@ -51,8 +50,5 @@ export const settingsToViewInterfaceEffects: InterfaceEffects<SettingsToViewInte
             isSensitivityEnsembleSelectionBlockedAtom,
             getInterfaceValue("isSensitivityEnsembleSelectionBlocked"),
         );
-    },
-    (getInterfaceValue, setAtomValue) => {
-        setAtomValue(highlightedRealizationAtom, getInterfaceValue("highlightedRealization"));
     },
 ];

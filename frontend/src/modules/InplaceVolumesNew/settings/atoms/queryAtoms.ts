@@ -1,12 +1,10 @@
-import type { QueryObserverResult } from "@tanstack/query-core";
-
 import type { InplaceVolumesTableDefinition_api } from "@api";
 import { getInplaceTableDefinitionsOptions } from "@api";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import type { PersistableAtomDependenciesState } from "@framework/utils/atomUtils";
 import { atomWithQueries, computeQueriesDependenciesState } from "@framework/utils/atomUtils";
 import { expandToRegularEnsembleIdents } from "@framework/utils/ensembleIdentUtils";
-import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
+import { makeCacheBustingQueryParam, type KeyedQueryResult } from "@framework/utils/queryUtils";
 
 import { selectedEnsembleIdentsAtom } from "./persistableFixableAtoms";
 
@@ -16,7 +14,7 @@ export type TableDefinitionsQueryResult = {
         tableDefinitions: InplaceVolumesTableDefinition_api[];
     }[];
     isLoading: boolean;
-    errors: Error[];
+    queryResults: KeyedQueryResult[];
     /**
      * For the settings' computeDependenciesState - unlike isLoading, it isn't "loaded" while a query is disabled or
      * has no result yet, so that nothing settles on the empty definitions of that moment.
@@ -37,13 +35,18 @@ export const tableDefinitionsQueryAtom = atomWithQueries((get) => {
                 ...makeCacheBustingQueryParam(ensembleIdent),
             },
         });
-        return () => ({ ...options, enabled: ensembleIdentsValid });
+        const ensembleName = ensembleIdent.getEnsembleName();
+        return () => ({
+            ...options,
+            meta: { label: `inplace volumes table definitions for ${ensembleName}` },
+            enabled: ensembleIdentsValid,
+        });
     });
 
     return {
         queries,
         combine: (
-            results: QueryObserverResult<InplaceVolumesTableDefinition_api[], Error>[],
+            results: KeyedQueryResult<InplaceVolumesTableDefinition_api[], Error>[],
         ): TableDefinitionsQueryResult => {
             const tableDefinitionsPerEnsembleIdent: TableDefinitionsQueryResult["data"] = results.map(
                 (result, index) => ({
@@ -54,7 +57,7 @@ export const tableDefinitionsQueryAtom = atomWithQueries((get) => {
             return {
                 data: tableDefinitionsPerEnsembleIdent,
                 isLoading: results.some((result) => result.isLoading),
-                errors: results.filter((result) => result.isError).map((result) => result.error!),
+                queryResults: results,
                 // Without valid ensembles there are no queries, which would otherwise count as "loaded"
                 dependenciesState:
                     ensembleIdentsValid && regularEnsembleIdents.length > 0

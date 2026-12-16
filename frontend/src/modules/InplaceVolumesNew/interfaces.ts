@@ -2,7 +2,6 @@ import type { InterfaceInitialization } from "@framework/UniDirectionalModuleCom
 import type { SensitivitySelection } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
 
 import { plotOptionsAtom, selectedPlotTypeAtom, showTableAtom } from "./settings/atoms/baseAtoms";
-import { highlightedRealizationAtom } from "./settings/atoms/dashboardSettingAtoms";
 import {
     areSelectedTablesComparableAtom,
     areTableDefinitionSelectionsValidAtom,
@@ -32,7 +31,6 @@ export type SettingsToViewInterface = {
     showTable: boolean;
     sensitivitySelection: SensitivitySelection | null;
     isSensitivityEnsembleSelectionBlocked: boolean;
-    highlightedRealization: number | null;
 };
 
 export type Interfaces = {
@@ -59,5 +57,4 @@ export const settingsToViewInterfaceInitialization: InterfaceInitialization<Sett
     showTable: (get) => get(showTableAtom),
     sensitivitySelection: (get) => get(sensitivitySelectionAtom),
     isSensitivityEnsembleSelectionBlocked: (get) => get(isSensitivityEnsembleSelectionBlockedAtom),
-    highlightedRealization: (get) => get(highlightedRealizationAtom),
 };
