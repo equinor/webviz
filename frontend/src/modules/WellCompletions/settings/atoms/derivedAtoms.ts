@@ -17,6 +17,7 @@ import {
 } from "./baseAtoms";
 import {
     effectiveCompletionDateIndexAtom,
+    effectiveRealizationAtom,
     selectedCompletionDateIndexRangeAtom,
     selectedEnsembleIdentAtom,
 } from "./persistableFixableAtoms";
@@ -32,11 +33,16 @@ export const availableRealizationsAtom = atom<number[]>((get) => {
     return validRealizationNumbers;
 });
 
-
 export const dataLoadingStatusAtom = atom<DataLoadingStatus>((get) => {
     const wellCompletionsQuery = get(wellCompletionsQueryAtom);
 
-    if (wellCompletionsQuery.isFetching) {
+    // The effective atoms are the ones read by the query and the plot data, including dashboard controlled values
+    const isSelectionLoading =
+        get(effectiveRealizationAtom).isLoading ||
+        get(effectiveCompletionDateIndexAtom).isLoading ||
+        get(selectedCompletionDateIndexRangeAtom).isLoading;
+
+    if (wellCompletionsQuery.isFetching || isSelectionLoading) {
         return DataLoadingStatus.LOADING;
     } else if (wellCompletionsQuery.isError && wellCompletionsQuery.isEnabled) {
         // A disabled query's cached error belongs to a selection that may no longer be valid
@@ -87,8 +93,9 @@ export const plotDataAtom = atom<PlotData | null>((get) => {
 
     // An invalid selection is kept as-is (e.g. an out-of-range index or an inverted persisted range) and must not be
     // plotted
-    const completionDateIndexSelection =
-        isTimeAggregationEnabled ? selectedCompletionDateIndexRange : effectiveCompletionDateIndex;
+    const completionDateIndexSelection = isTimeAggregationEnabled
+        ? selectedCompletionDateIndexRange
+        : effectiveCompletionDateIndex;
     if (completionDateIndexSelection.value === null || !completionDateIndexSelection.isValidInContext) {
         return null;
     }
@@ -99,7 +106,8 @@ export const plotDataAtom = atom<PlotData | null>((get) => {
     wellCompletionsDataAccessor.setSortWellsBy(sortWellsBy);
     wellCompletionsDataAccessor.setSortDirection(wellSortDirection);
 
-    return wellCompletionsDataAccessor.createPlotData(completionDateIndexSelection.value,
+    return wellCompletionsDataAccessor.createPlotData(
+        completionDateIndexSelection.value,
         isTimeAggregationEnabled ? timeAggregationFunction : null,
     );
 });
