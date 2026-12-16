@@ -16,13 +16,7 @@ const HOVER_UTC_MS = Date.UTC(2020, 0, 26);
 const HOVER_LABEL = "2020-01-26";
 const ALIGNMENT_TOLERANCE_PX = 2;
 
-const OVERLAY = ".pointer-events-none.absolute.inset-0";
-const MARKER_LINE = {
-    active: `${OVERLAY} > div[style*="2px dotted black"]`,
-    hover: `${OVERLAY} > div[style*="1px dotted"]`,
-};
-
-type MarkerKind = keyof typeof MARKER_LINE;
+type MarkerKind = "active" | "hover";
 type PlotGeometry = {
     left: number;
     width: number;
@@ -64,8 +58,11 @@ function readPlotGeometry(page: Page): Promise<PlotGeometry> {
     });
 }
 
+const overlay = (page: Page) => page.getByTestId("time-markers-overlay");
+const markerLine = (page: Page, kind: MarkerKind) => page.getByTestId(`time-marker-line-${kind}`).first();
+
 async function markerLineCenterX(page: Page, kind: MarkerKind): Promise<number> {
-    const box = await page.locator(MARKER_LINE[kind]).first().boundingBox();
+    const box = await markerLine(page, kind).boundingBox();
     return box ? box.x + box.width / 2 : Number.NaN;
 }
 
@@ -111,9 +108,9 @@ test.describe("TimeSeriesPlotWithMarker", () => {
 
     test("markers stay aligned with the time axis after zoom and pan", async ({ mount, page }) => {
         await mount(<TimeSeriesPlotWithMarkerHarness activeTimestampUtcMs={ACTIVE_UTC_MS} />);
-        await expect(page.locator(OVERLAY).getByText(ACTIVE_LABEL, { exact: true })).toBeVisible();
+        await expect(overlay(page).getByText(ACTIVE_LABEL, { exact: true })).toBeVisible();
         await publishHover(page, HOVER_UTC_MS);
-        await expect(page.locator(OVERLAY).getByText(HOVER_LABEL, { exact: true })).toBeVisible();
+        await expect(overlay(page).getByText(HOVER_LABEL, { exact: true })).toBeVisible();
 
         await expectMarkerAligned(page, "active", ACTIVE_UTC_MS);
         await expectMarkerAligned(page, "hover", HOVER_UTC_MS);
@@ -151,7 +148,7 @@ test.describe("TimeSeriesPlotWithMarker", () => {
 
     test("hover updates move the marker without redrawing the plot", async ({ mount, page }) => {
         const cmp = await mount(<TimeSeriesPlotWithMarkerHarness activeTimestampUtcMs={ACTIVE_UTC_MS} />);
-        await expect(page.locator(OVERLAY).getByText(ACTIVE_LABEL, { exact: true })).toBeVisible();
+        await expect(overlay(page).getByText(ACTIVE_LABEL, { exact: true })).toBeVisible();
 
         // Control: a real data update does bump the counter, so an unchanged count below is meaningful
         const beforeBump = await settledAfterPlotCount(page);
@@ -163,7 +160,7 @@ test.describe("TimeSeriesPlotWithMarker", () => {
         for (let day = 2; day <= 21; day++) {
             await publishHover(page, Date.UTC(2020, 0, day));
         }
-        await expect(page.locator(OVERLAY).getByText("2020-01-21", { exact: true })).toBeVisible();
+        await expect(overlay(page).getByText("2020-01-21", { exact: true })).toBeVisible();
         await expectMarkerAligned(page, "hover", Date.UTC(2020, 0, 21));
 
         expect(await settledAfterPlotCount(page)).toBe(baseline);
@@ -180,16 +177,16 @@ test.describe("TimeSeriesPlotWithMarker", () => {
         page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
 
         const cmp = await mount(<TimeSeriesPlotWithMarkerHarness activeTimestampUtcMs={ACTIVE_UTC_MS} />);
-        await expect(page.locator(OVERLAY).getByText(ACTIVE_LABEL, { exact: true })).toBeVisible();
+        await expect(overlay(page).getByText(ACTIVE_LABEL, { exact: true })).toBeVisible();
 
         for (let i = 0; i < 3; i++) {
             await cmp.getByTestId("toggle-mounted").click(); // unmount: react-plotly purges the plot
             await expect(page.locator(".js-plotly-plot")).toHaveCount(0);
-            await expect(page.locator(OVERLAY)).toHaveCount(0);
+            await expect(overlay(page)).toHaveCount(0);
             await publishHover(page, HOVER_UTC_MS + i * DAY_MS); // nobody listens now
 
             await cmp.getByTestId("toggle-mounted").click(); // remount: a new graph div is handed to the overlay
-            await expect(page.locator(OVERLAY).getByText(ACTIVE_LABEL, { exact: true })).toBeVisible();
+            await expect(overlay(page).getByText(ACTIVE_LABEL, { exact: true })).toBeVisible();
             await expectMarkerAligned(page, "active", ACTIVE_UTC_MS);
         }
 

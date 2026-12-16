@@ -186,10 +186,14 @@ export const TimeMarkersOverlay = React.forwardRef<TimeMarkersOverlayHandle, Tim
 
         // Lines are rendered before badges, so the badges are drawn on top of the lines
         return (
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div
+                data-testid="time-markers-overlay"
+                className="pointer-events-none absolute inset-0 overflow-hidden dark:filter-[invert(85%)_hue-rotate(180deg)]"
+            >
                 {visibleMarkers.map(({ area, marker, px }) => (
                     <div
                         key={`line-${area.key}-${marker.key}`}
+                        data-testid={`time-marker-line-${marker.key}`}
                         className="absolute"
                         style={{
                             left: px - marker.lineWidthPx / 2,
@@ -208,7 +212,7 @@ export const TimeMarkersOverlay = React.forwardRef<TimeMarkersOverlayHandle, Tim
                     return (
                         <div
                             key={`badge-${area.key}-${marker.key}`}
-                            className="absolute flex items-center justify-center whitespace-nowrap text-xs"
+                            className="text-body-xs absolute flex items-center justify-center whitespace-nowrap"
                             style={{
                                 left: centerPx - halfWidthPx,
                                 top: centerYPx - BADGE_HEIGHT_PX / 2,
