@@ -158,6 +158,7 @@ export function useElementBoundingRect(
                 }
 
                 currentRect = rect;
+                // State is tracking a DOM element, so setting it from the effect (and observer callbacks) is intended
                 setRect(rect);
             }
 
