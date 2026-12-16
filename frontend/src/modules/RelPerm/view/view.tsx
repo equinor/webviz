@@ -7,9 +7,8 @@ import { useStatusWriter } from "@framework/StatusWriter";
 import { useLogQueries } from "@framework/utils/queryLogging";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { useColorSet } from "@framework/WorkbenchSettings";
-import { CircularProgress } from "@lib/components/CircularProgress";
 import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
-import { ContentMessage, ContentMessageType } from "@modules/_shared/components/ContentMessage/contentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { Plot } from "@modules/_shared/components/Plot";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
@@ -33,7 +32,7 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
     const ensembleSet = useEnsembleSet(workbenchSession);
     const colorSet = useColorSet(workbenchSettings);
 
-    const { value: ensembleIdents, isValidInContext: ensembleIdentsValid } = useAtomValue(ensembleIdentsAtom);
+    const { isValidInContext: ensembleIdentsValid } = useAtomValue(ensembleIdentsAtom);
     const { isValidInContext: tableNameValid } = useAtomValue(tableNameAtom);
     const { value: saturationAxisName, isValidInContext: saturationAxisNameValid } =
         useAtomValue(saturationAxisNameAtom);
@@ -61,34 +60,14 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
         [instanceTitle, viewContext],
     );
 
-    function makeContent() {
-        if (
-            ensembleIdents.length > 0 &&
-            (!ensembleIdentsValid || !tableNameValid || !saturationAxisNameValid || !curveNamesValid || !satnumsValid)
-        ) {
-            return (
-                <ContentMessage type={ContentMessageType.INFO}>Invalid selection - see the settings.</ContentMessage>
-            );
-        }
+    const hasData = (relPermDataAccessorStatus.dataAccessor?.getEntries().length ?? 0) > 0;
+    const isSelectionInvalid =
+        ensembleSet.hasAnyRegularEnsembles() &&
+        (!ensembleIdentsValid || !tableNameValid || !saturationAxisNameValid || !curveNamesValid || !satnumsValid);
 
-        if (relPermDataAccessorStatus.isFetching) {
-            return (
-                <ContentMessage type={ContentMessageType.INFO}>
-                    <CircularProgress />
-                </ContentMessage>
-            );
-        }
-
-        const hasPartialData = (relPermDataAccessorStatus.dataAccessor?.getEntries().length ?? 0) > 0;
-        if (relPermDataAccessorStatus.isError && !hasPartialData) {
-            return <ContentMessage type={ContentMessageType.ERROR}>Could not load relperm data.</ContentMessage>;
-        }
-
-        if (
-            !relPermDataAccessorStatus.dataAccessor ||
-            relPermDataAccessorStatus.dataAccessor.getEntries().length === 0
-        ) {
-            return <ContentMessage type={ContentMessageType.INFO}>No relperm data loaded.</ContentMessage>;
+    function makePlot(): React.ReactNode {
+        if (isSelectionInvalid || !relPermDataAccessorStatus.dataAccessor || !hasData) {
+            return null;
         }
 
         const selectedEnsembles = relPermDataAccessorStatus.dataAccessor.getEntries().flatMap((entry) => {
@@ -129,10 +108,6 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
                 : []),
         ];
 
-        if (plotData.length === 0) {
-            return <ContentMessage type={ContentMessageType.INFO}>No relperm plot layers selected.</ContentMessage>;
-        }
-
         return (
             <Plot
                 data={plotData}
@@ -148,9 +123,33 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
         );
     }
 
+    // Ordered from lowest to highest priority within each kind, as a later message overrides an earlier one.
+    // While fetching, the wrapper's blocking overlay covers the not yet available content instead.
+    let infoMessage: string | undefined;
+    let errorMessage: string | undefined;
+
+    if (!relPermDataAccessorStatus.isFetching && !hasData) {
+        infoMessage = "No relperm data loaded.";
+    }
+    if (isSelectionInvalid) {
+        infoMessage = "Invalid selection - see the settings.";
+    }
+
+    if (!relPermDataAccessorStatus.isFetching && relPermDataAccessorStatus.isError && !hasData) {
+        errorMessage = "Could not load relperm data.";
+    }
+
     return (
         <div className="h-full w-full overflow-hidden" ref={wrapperDivRef}>
-            <div style={{ height: wrapperDivSize.height }}>{makeContent()}</div>
+            <div style={{ height: wrapperDivSize.height }}>
+                <ContentMessageWrapper
+                    blocking={relPermDataAccessorStatus.isFetching}
+                    infoMessage={infoMessage}
+                    errorMessage={errorMessage}
+                >
+                    {makePlot()}
+                </ContentMessageWrapper>
+            </div>
         </div>
     );
 }
