@@ -194,6 +194,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                             })}
                             value={selectedVfpTableNumber.value}
                             onValueChange={setSelectedVfpTableNumber}
+                            isValueAvailable={selectedVfpTableNumber.isLoading ? () => true : undefined}
                         />
                     </Setting.Field>
                 </Setting.Section>
@@ -219,6 +220,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                             items={makeColorByItems(vfpType, vfpDataAccessor)}
                             value={selectedColorBy.value}
                             onValueChange={(v) => v && setSelectedColorBy(v)}
+                            isValueAvailable={selectedColorBy.isLoading ? () => true : undefined}
                         />
                     </Setting.Field>
                     <Setting.Field
