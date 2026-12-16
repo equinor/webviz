@@ -5,7 +5,6 @@ import logging
 import os
 
 from fastapi import FastAPI
-from fastapi.responses import ORJSONResponse
 from fastapi.routing import APIRoute
 from starsessions import SessionMiddleware
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
@@ -158,7 +157,6 @@ if "WEBVIZ_SKIP_LIFESPAN_GENERATE_API_ONLY" in os.environ:
 app = FastAPI(
     generate_unique_id_function=custom_generate_unique_id,
     root_path="/api",
-    default_response_class=ORJSONResponse,
     lifespan=lifespan_handler_async,
 )
 
