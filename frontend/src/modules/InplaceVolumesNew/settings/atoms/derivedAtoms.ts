@@ -82,6 +82,15 @@ export const offeredSelectedIndicesWithValuesAtom = atom((get) => {
     );
 });
 
+// False when the selected ensembles offer no table sources (none at all, or none in common). The selected table names
+// are retained when they become unavailable, so they cannot tell this.
+export const areTableNamesAvailableAtom = atom<boolean>((get) => {
+    if (get(tableDefinitionsQueryAtom).isLoading) {
+        return true;
+    }
+    return get(tableDefinitionsAccessorAtom).getTableNamesIntersection().length > 0;
+});
+
 export const areTableDefinitionSelectionsValidAtom = atom<boolean>((get) => {
     const tableDefinitionsAccessor = get(tableDefinitionsAccessorAtom);
     const selectedEnsembleIdents = get(selectedEnsembleIdentsAtom);

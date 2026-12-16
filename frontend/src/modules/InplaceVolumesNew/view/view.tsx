@@ -7,17 +7,20 @@ import { HoverTopic, useHoverValue } from "@framework/HoverService";
 import type { ModuleViewProps } from "@framework/Module";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { useColorSet } from "@framework/WorkbenchSettings";
-import { CircularProgress } from "@lib/components/CircularProgress";
 import { Table } from "@lib/components/Table";
 import { TableCompositions } from "@lib/components/Table/compositions";
 import type { TableSortState } from "@lib/components/Table/typesAndEnums";
 import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
-import { ContentMessage, ContentMessageType } from "@modules/_shared/components/ContentMessage/contentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
 
 import type { Interfaces } from "../interfaces";
 
-import { areTableDefinitionSelectionsValidAtom, isSensitivityEnsembleSelectionBlockedAtom } from "./atoms/baseAtoms";
+import {
+    areTableDefinitionSelectionsValidAtom,
+    areTableNamesAvailableAtom,
+    isSensitivityEnsembleSelectionBlockedAtom,
+} from "./atoms/baseAtoms";
 import { areSelectedTablesComparableAtom } from "./atoms/derivedAtoms";
 import { aggregatedTableDataQueriesAtom } from "./atoms/queryAtoms";
 import { useMakeViewStatusWriterMessages } from "./hooks/useMakeViewStatusWriterMessages";
@@ -41,6 +44,7 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const aggregatedTableDataQueries = useAtomValue(aggregatedTableDataQueriesAtom);
     const areSelectedTablesComparable = useAtomValue(areSelectedTablesComparableAtom);
     const areTableDefinitionSelectionsValid = useAtomValue(areTableDefinitionSelectionsValidAtom);
+    const areTableNamesAvailable = useAtomValue(areTableNamesAvailableAtom);
     const isSensitivityEnsembleSelectionBlocked = useAtomValue(isSensitivityEnsembleSelectionBlockedAtom);
     const showStatisticsTable = props.viewContext.useSettingsToViewInterfaceValue("showTable");
     const filter = props.viewContext.useSettingsToViewInterfaceValue("filter");
@@ -88,104 +92,91 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
         );
     }, [statisticsTableData, tableSortState]);
 
-    function makeStatusContent(): React.ReactNode | null {
-        // E.g. the selected ensemble has no inplace volumes tables, which the settings warn about on the ensemble field
-        if (filter.ensembleIdents.length > 0 && filter.tableNames.length === 0) {
-            return (
-                <ContentMessage type={ContentMessageType.INFO}>
-                    No inplace volumes tables available for the selected ensemble(s).
-                </ContentMessage>
-            );
-        }
+    // Ordered from lowest to highest priority within each kind, as a later message overrides an earlier one.
+    // An error message takes precedence over an info message in the wrapper.
+    function makeStatusMessage(): { infoMessage?: string; warningMessage?: string; errorMessage?: string } | null {
+        let infoMessage: string | undefined;
+        let warningMessage: string | undefined;
+        let errorMessage: string | undefined;
+
         if (!areTableDefinitionSelectionsValid) {
-            return (
-                <ContentMessage type={ContentMessageType.INFO}>Invalid selection - see the settings.</ContentMessage>
-            );
+            infoMessage = "Invalid selection - see the settings.";
         }
-        if (isSensitivityEnsembleSelectionBlocked) {
-            return (
-                <ContentMessage type={ContentMessageType.ERROR}>
-                    {SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE}
-                </ContentMessage>
-            );
+
+        if (filter.ensembleIdents.length > 0 && !areTableNamesAvailable) {
+            warningMessage = `No inplace volumes tables available for the selected ensemble${filter.ensembleIdents.length > 1 ? "s" : ""}.`;
+        }
+
+        if (!areSelectedTablesComparable) {
+            errorMessage =
+                "Selected inplace volumes tables are not comparable due to mismatching fluids, result names or index columns";
         }
         if (aggregatedTableDataQueries.allQueriesFailed) {
-            return (
-                <ContentMessage type={ContentMessageType.ERROR}>
-                    Failed to load inplace volumes table data
-                </ContentMessage>
-            );
+            errorMessage = "Failed to load inplace volumes table data";
         }
-        if (!areSelectedTablesComparable) {
-            return (
-                <ContentMessage type={ContentMessageType.ERROR}>
-                    Selected inplace volumes tables are not comparable due to mismatching fluids, result names or index
-                    columns
-                </ContentMessage>
-            );
-        }
-        // Not shown for tables that are not comparable: a fetch started before the selection changed is irrelevant
-        if (aggregatedTableDataQueries.isFetching) {
-            return (
-                <ContentMessage type={ContentMessageType.INFO}>
-                    <CircularProgress />
-                </ContentMessage>
-            );
+        if (isSensitivityEnsembleSelectionBlocked) {
+            errorMessage = SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE;
         }
 
-        return null;
+        return infoMessage || warningMessage || errorMessage ? { infoMessage, warningMessage, errorMessage } : null;
     }
 
-    const statusContent = makeStatusContent();
+    const statusMessage = makeStatusMessage();
 
-    // The plot div stays mounted, as its size is only measured once
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <div ref={plotDivRef} className="flex-1 overflow-hidden">
-                {statusContent ?? plots}
-            </div>
-            {!statusContent && showStatisticsTable && statisticsTableData && tableColumns && (
-                <div className="px-sm py-xs max-h-1/4 min-h-0 flex-none overflow-auto">
-                    <Table.Root
-                        fixed
-                        compact
-                        size="small"
-                        height="100%"
-                        sortable="multiple"
-                        columnSorting={tableSortState}
-                        onChangeColumnSort={setTableSortState}
-                    >
-                        <Table.Head sticky>
-                            {tableColumns.map((col) => (
-                                <Table.Column
-                                    key={col.columnId}
-                                    colKey={col.columnId}
-                                    widthInPercent={col.sizeInPercent}
-                                >
-                                    {col.label}
-                                </Table.Column>
-                            ))}
-                        </Table.Head>
-                        <Table.Body>
-                            <TableCompositions.VirtualizedRows rows={collatedTableRows}>
-                                {(row) => (
-                                    <Table.Row key={row.id}>
-                                        {tableColumns.map((col) => (
-                                            <TableCell
-                                                key={col.columnId}
-                                                row={row}
-                                                value={row[col.columnId]}
-                                                columnId={col.columnId}
-                                                colorMap={statisticsTableData.colorMap}
-                                            />
-                                        ))}
-                                    </Table.Row>
-                                )}
-                            </TableCompositions.VirtualizedRows>
-                        </Table.Body>
-                    </Table.Root>
+            <ContentMessageWrapper
+                blocking={aggregatedTableDataQueries.isFetching}
+                infoMessage={statusMessage?.infoMessage}
+                warningMessage={statusMessage?.warningMessage}
+                errorMessage={statusMessage?.errorMessage}
+            >
+                <div ref={plotDivRef} className="flex-1 overflow-hidden">
+                    {plots}
                 </div>
-            )}
+                {!statusMessage && showStatisticsTable && statisticsTableData && tableColumns && (
+                    <div className="px-sm py-xs max-h-1/4 min-h-0 flex-none overflow-auto">
+                        <Table.Root
+                            fixed
+                            compact
+                            size="small"
+                            height="100%"
+                            sortable="multiple"
+                            columnSorting={tableSortState}
+                            onChangeColumnSort={setTableSortState}
+                        >
+                            <Table.Head sticky>
+                                {tableColumns.map((col) => (
+                                    <Table.Column
+                                        key={col.columnId}
+                                        colKey={col.columnId}
+                                        widthInPercent={col.sizeInPercent}
+                                    >
+                                        {col.label}
+                                    </Table.Column>
+                                ))}
+                            </Table.Head>
+                            <Table.Body>
+                                <TableCompositions.VirtualizedRows rows={collatedTableRows}>
+                                    {(row) => (
+                                        <Table.Row key={row.id}>
+                                            {tableColumns.map((col) => (
+                                                <TableCell
+                                                    key={col.columnId}
+                                                    row={row}
+                                                    value={row[col.columnId]}
+                                                    columnId={col.columnId}
+                                                    colorMap={statisticsTableData.colorMap}
+                                                />
+                                            ))}
+                                        </Table.Row>
+                                    )}
+                                </TableCompositions.VirtualizedRows>
+                            </Table.Body>
+                        </Table.Root>
+                    </div>
+                )}
+            </ContentMessageWrapper>
         </div>
     );
 }
