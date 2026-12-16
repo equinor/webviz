@@ -5,9 +5,8 @@ import { useAtomValue } from "jotai";
 import type { ModuleViewProps } from "@framework/Module";
 import { useViewStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
-import { StatusWrapper } from "@lib/components/StatusWrapper";
 import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
-import { ContentInfo } from "@modules/_shared/components/ContentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
@@ -39,10 +38,14 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const errorMessage = waterfall.message?.reason === "failure" ? waterfall.message.text : undefined;
 
     return (
-        <StatusWrapper className="h-full" isPending={waterfall.isFetching} errorMessage={errorMessage}>
+        <ContentMessageWrapper
+            blocking={waterfall.isFetching}
+            infoMessage={infoMessage ?? undefined}
+            errorMessage={errorMessage}
+        >
             <div className="flex h-full min-h-0 flex-col">
                 <div ref={plotDivRef} className="min-h-0 flex-1 overflow-hidden">
-                    {infoMessage ? <ContentInfo>{infoMessage}</ContentInfo> : waterfall.plots}
+                    {waterfall.plots}
                 </div>
                 {showTable && waterfall.endpointLabels && waterfall.groups.length > 0 && (
                     <div className="px-sm py-xs max-h-1/3 min-h-0 flex-none overflow-auto">
@@ -54,6 +57,6 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
                     </div>
                 )}
             </div>
-        </StatusWrapper>
+        </ContentMessageWrapper>
     );
 }
