@@ -8,7 +8,7 @@ import { useViewStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { useColorSet } from "@framework/WorkbenchSettings";
 import { StatusWrapper } from "@lib/components/StatusWrapper";
-import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
+import { useElementSize } from "@lib/hooks/useElementSize";
 
 import type { Interfaces } from "../interfaces";
 
@@ -30,7 +30,7 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const hoveredFacies = useHoverValue(HoverTopic.FACIES, props.hoverService, moduleInstanceId);
 
     const divRef = React.useRef<HTMLDivElement>(null);
-    const divBoundingRect = useElementBoundingRect(divRef);
+    const divSize = useElementSize(divRef);
 
     const resultName = useAtomValue(firstResultNameAtom);
     const aggregatedTableDataQueries = useAtomValue(aggregatedTableDataQueriesAtom);
@@ -43,8 +43,8 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
         props.viewContext,
         ensembleSet,
         colorSet,
-        divBoundingRect.width,
-        divBoundingRect.height,
+        divSize.width,
+        divSize.height,
         hoveredRegion,
         hoveredZone,
         hoveredFacies,
@@ -74,7 +74,7 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     return (
         <div ref={divRef} className="relative h-full w-full">
             <StatusWrapper isPending={isPending} errorMessage={createErrorMessage() ?? undefined}>
-                {plots ?? <div style={{ height: divBoundingRect.height }} />}
+                {plots ?? <div style={{ height: divSize.height }} />}
             </StatusWrapper>
         </div>
     );

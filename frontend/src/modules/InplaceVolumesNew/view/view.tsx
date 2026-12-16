@@ -12,7 +12,7 @@ import { StatusWrapper } from "@lib/components/StatusWrapper";
 import { Table } from "@lib/components/Table";
 import { TableCompositions } from "@lib/components/Table/compositions";
 import type { TableSortState } from "@lib/components/Table/typesAndEnums";
-import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
+import { useElementSize } from "@lib/hooks/useElementSize";
 import { SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
 
 import type { Interfaces } from "../interfaces";
@@ -37,7 +37,7 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const hoveredFacies = useHoverValue(HoverTopic.FACIES, props.hoverService, moduleInstanceId);
 
     const plotDivRef = React.useRef<HTMLDivElement>(null);
-    const plotDivBoundingRect = useElementBoundingRect(plotDivRef);
+    const plotDivSize = useElementSize(plotDivRef);
 
     const aggregatedTableDataQueries = useAtomValue(aggregatedTableDataQueriesAtom);
     const areSelectedTablesComparable = useAtomValue(areSelectedTablesComparableAtom);
@@ -56,8 +56,8 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
         props.viewContext,
         ensembleSet,
         colorSet,
-        plotDivBoundingRect.width,
-        plotDivBoundingRect.height,
+        plotDivSize.width,
+        plotDivSize.height,
         hoveredRegion,
         hoveredZone,
         hoveredFacies,
