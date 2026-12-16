@@ -42,7 +42,7 @@ function getActiveMessage(props: ContentMessageWrapperProps): { type: ContentMes
  */
 export function ContentMessageWrapper(props: ContentMessageWrapperProps): React.ReactNode {
     const message = getActiveMessage(props);
-    const isBlocking = Boolean(props.blocking) && !message;
+    const isBlocking = Boolean(props.blocking);
 
     return (
         <div className={resolveClassNames("relative h-full w-full", props.className)}>
@@ -51,7 +51,11 @@ export function ContentMessageWrapper(props: ContentMessageWrapperProps): React.
             ) : (
                 <>
                     {isBlocking && (
-                        <div className="z-overlay bg-surface/80 absolute inset-0 flex items-center justify-center backdrop-blur-xs" />
+                        <div
+                            role="status"
+                            aria-label="Content is blocked"
+                            className="z-overlay bg-surface/80 absolute inset-0 flex cursor-not-allowed items-center justify-center backdrop-blur-xs"
+                        />
                     )}
                     <div
                         className="contents"
