@@ -3,46 +3,49 @@ import React from "react";
 import { WellCompletionsPlot } from "@webviz/well-completions-plot";
 
 import type { ModuleViewProps } from "@framework/Module";
-import { useStatusWriter } from "@framework/StatusWriter";
 import { Banner } from "@lib/components/Banner";
-import { CircularProgress } from "@lib/components/CircularProgress";
-import { ContentError, ContentInfo } from "@modules/_shared/components/ContentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 
 import type { Interfaces } from "./interfaces";
 import { DataLoadingStatus } from "./typesAndEnums";
 
 export const View = ({ viewContext }: ModuleViewProps<Interfaces>) => {
     const wellCompletionsPlotId = React.useId();
-    const statusWriter = useStatusWriter(viewContext);
 
     const plotData = viewContext.useSettingsToViewInterfaceValue("plotData");
     const sortedCompletionDates = viewContext.useSettingsToViewInterfaceValue("sortedCompletionDates");
     const dataLoadingStatus = viewContext.useSettingsToViewInterfaceValue("dataLoadingStatus");
 
-    statusWriter.setLoading(dataLoadingStatus === DataLoadingStatus.LOADING);
+    const isLoading = dataLoadingStatus === DataLoadingStatus.LOADING;
+
+    let infoMessage: string | undefined;
+    let errorMessage: string | undefined;
+    if (!plotData && !isLoading) {
+        infoMessage = "No data to visualize - see the settings.";
+    }
+    if (!plotData && dataLoadingStatus === DataLoadingStatus.ERROR) {
+        errorMessage = "Error loading well completions data";
+    }
 
     return (
         <div className="flex h-full w-full flex-col">
             <Banner tone="warning" layoutClassName="text-center">
                 Zones/Layers are out of order in visualization while waiting for relevant metadata in SUMO
             </Banner>
-            {!plotData ? (
-                dataLoadingStatus === DataLoadingStatus.ERROR ? (
-                    <ContentError>Error loading well completions data</ContentError>
-                ) : dataLoadingStatus === DataLoadingStatus.LOADING ? (
-                    <ContentInfo>
-                        <CircularProgress />
-                    </ContentInfo>
-                ) : (
-                    <ContentInfo>No data to visualize - see the settings.</ContentInfo>
-                )
-            ) : (
-                <WellCompletionsPlot
-                    id={wellCompletionsPlotId}
-                    sortedCompletionDates={sortedCompletionDates || []}
-                    plotData={plotData}
-                />
-            )}
+            <ContentMessageWrapper
+                className="min-h-0 grow"
+                infoMessage={infoMessage}
+                errorMessage={errorMessage}
+                blocking={isLoading}
+            >
+                {plotData && (
+                    <WellCompletionsPlot
+                        id={wellCompletionsPlotId}
+                        sortedCompletionDates={sortedCompletionDates || []}
+                        plotData={plotData}
+                    />
+                )}
+            </ContentMessageWrapper>
         </div>
     );
 };
