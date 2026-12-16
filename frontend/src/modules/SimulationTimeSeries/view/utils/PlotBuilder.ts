@@ -1,4 +1,4 @@
-import type { Annotation, Data, Layout, ScatterData, Shape } from "plotly.js";
+import type { Data, Layout, ScatterData } from "plotly.js";
 
 import type {
     DerivedVectorInfo_api,
@@ -10,12 +10,9 @@ import type {
 } from "@api";
 import type { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { timestampUtcMsToCompactIsoString } from "@framework/utils/timestampUtils";
 import type { Figure } from "@modules/_shared/Figure";
-import { CoordinateDomain, makeSubplots } from "@modules/_shared/Figure";
+import { makeSubplots } from "@modules/_shared/Figure";
 import { simulationUnitReformat, simulationVectorDescription } from "@modules/_shared/reservoirSimulationStringUtils";
-import type { BadgeColors } from "@modules/_shared/utils/plotlyBadge";
-import { getNumericXExtent, makeRoundedBadge } from "@modules/_shared/utils/plotlyBadge";
 import {
     createHistoricalVectorTrace,
     createVectorFanchartTraces,
@@ -83,10 +80,6 @@ export class PlotBuilder {
     private _traceFallbackColor = "#000000";
 
     private _vectorNameSubplotTitleMap: VectorNameSubplotTitleMap = {};
-
-    private _timeAnnotationTimestamps: number[] = [];
-    private _hoveredTimestampUtcMs: number | null = null;
-    private _hoveredTimestampIsExternal = false;
 
     private _figure: Figure;
     private _numRows = 1;
@@ -309,32 +302,12 @@ export class PlotBuilder {
         this.updateSubplotTitles();
     }
 
-    prepareAnnotations(): void {
-        // Add time annotations and shapes
-        const xExtent = getNumericXExtent(this._figure.makeData());
-        const timeShapes = this.createTimeShapes();
-        const badges = this.createTimeBadges(xExtent);
-        for (let index = 0; index < this._numberOfSubplots; index++) {
-            const { row, col } = this.getSubplotRowAndColFromIndex(index);
-            // Lines are added before badges, so the badges are drawn on top of the lines
-            for (const timeShape of timeShapes) {
-                this._figure.addShape(timeShape, row, col, CoordinateDomain.DATA, CoordinateDomain.SCENE);
-            }
-            for (const badgeShape of badges.shapes) {
-                this._figure.addShape(badgeShape, row, col, CoordinateDomain.DATA, CoordinateDomain.SCENE);
-            }
-            for (const badgeAnnotation of badges.annotations) {
-                this._figure.addAnnotation(badgeAnnotation, row, col, CoordinateDomain.DATA, CoordinateDomain.SCENE);
-            }
-        }
-    }
-
     makePlotData(): Data[] {
         return this._figure.makeData();
     }
 
     makePlotLayout(): Partial<Layout> {
-        return this._figure.makeLayout();
+        return { ...this._figure.makeLayout(), hoveranywhere: true };
     }
 
     addRealizationTracesColoredByParameter(
@@ -655,104 +628,6 @@ export class PlotBuilder {
 
             this._hasObservationTraces = true;
         }
-    }
-
-    addTimeAnnotation(timestampUtcMs: number): void {
-        this._timeAnnotationTimestamps.push(timestampUtcMs);
-    }
-
-    setHoveredTimestamp(timestampUtcMs: number | null, isExternal = false): void {
-        this._hoveredTimestampUtcMs = timestampUtcMs;
-        this._hoveredTimestampIsExternal = isExternal;
-    }
-
-    private getHoverBadgeColors(): BadgeColors {
-        const color = this.getHoverColor();
-        return this._hoveredTimestampIsExternal
-            ? { bgColor: "white", textColor: color, borderColor: color }
-            : { bgColor: color, textColor: "white", borderColor: color };
-    }
-
-    private getHoverColor(): string {
-        return this._hoveredTimestampIsExternal ? "rgba(220, 38, 38, 0.9)" : "rgba(107, 114, 128, 0.8)";
-    }
-
-    private createTimeBadges(xExtent: [number, number] | null): {
-        shapes: Partial<Shape>[];
-        annotations: Partial<Annotation>[];
-    } {
-        const shapes: Partial<Shape>[] = [];
-        const annotations: Partial<Annotation>[] = [];
-
-        for (const timestampUtcMs of this._timeAnnotationTimestamps) {
-            // y is in domain coordinates [0, 1]
-            const badge = makeRoundedBadge(
-                timestampUtcMsToCompactIsoString(timestampUtcMs),
-                timestampUtcMs,
-                -0.02,
-                {
-                    bgColor: "black",
-                    textColor: "white",
-                    borderColor: "black",
-                },
-                xExtent,
-            );
-            shapes.push(badge.shape);
-            annotations.push(badge.annotation);
-        }
-
-        if (
-            this._hoveredTimestampUtcMs !== null &&
-            !this._timeAnnotationTimestamps.includes(this._hoveredTimestampUtcMs)
-        ) {
-            const badge = makeRoundedBadge(
-                timestampUtcMsToCompactIsoString(this._hoveredTimestampUtcMs),
-                this._hoveredTimestampUtcMs,
-                -0.02,
-                this.getHoverBadgeColors(),
-                xExtent,
-            );
-            shapes.push(badge.shape);
-            annotations.push(badge.annotation);
-        }
-
-        return { shapes, annotations };
-    }
-
-    private createTimeShapes(): Partial<Shape>[] {
-        const timeShapes: Partial<Shape>[] = [];
-
-        for (const timestampUtcMs of this._timeAnnotationTimestamps) {
-            timeShapes.push({
-                type: "line",
-                x0: timestampUtcMs, // Data coordinate
-                x1: timestampUtcMs, // Data coordinate
-                y0: 0, // Domain coordinate
-                y1: 1, // Domain coordinate
-                line: {
-                    color: "black",
-                    width: 2,
-                    dash: "dot",
-                },
-            });
-        }
-
-        if (this._hoveredTimestampUtcMs !== null) {
-            timeShapes.push({
-                type: "line",
-                x0: this._hoveredTimestampUtcMs,
-                x1: this._hoveredTimestampUtcMs,
-                y0: 0,
-                y1: 1,
-                line: {
-                    color: this.getHoverColor(),
-                    width: 1,
-                    dash: "dot",
-                },
-            });
-        }
-
-        return timeShapes;
     }
 
     /**
