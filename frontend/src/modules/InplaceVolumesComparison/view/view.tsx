@@ -37,26 +37,28 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const infoMessage = waterfall.message?.reason === "incomplete-selection" ? waterfall.message.text : null;
     const errorMessage = waterfall.message?.reason === "failure" ? waterfall.message.text : undefined;
 
+    const hideTable = Boolean(infoMessage || errorMessage) || waterfall.isFetching;
+
     return (
-        <ContentMessageWrapper
-            blocking={waterfall.isFetching}
-            infoMessage={infoMessage ?? undefined}
-            errorMessage={errorMessage}
-        >
-            <div className="flex h-full min-h-0 flex-col">
-                <div ref={plotDivRef} className="min-h-0 flex-1 overflow-hidden">
+        <div className="flex h-full min-h-0 flex-col">
+            <div ref={plotDivRef} className="min-h-0 flex-1 overflow-hidden">
+                <ContentMessageWrapper
+                    blocking={waterfall.isFetching}
+                    infoMessage={infoMessage ?? undefined}
+                    errorMessage={errorMessage}
+                >
                     {waterfall.plots}
-                </div>
-                {showTable && waterfall.endpointLabels && waterfall.groups.length > 0 && (
-                    <div className="px-sm py-xs max-h-1/3 min-h-0 flex-none overflow-auto">
-                        <WaterfallTable
-                            groups={waterfall.groups}
-                            referenceLabel={waterfall.endpointLabels.referenceLabel}
-                            comparisonLabel={waterfall.endpointLabels.comparisonLabel}
-                        />
-                    </div>
-                )}
+                </ContentMessageWrapper>
             </div>
-        </ContentMessageWrapper>
+            {!hideTable && showTable && waterfall.endpointLabels && waterfall.groups.length > 0 && (
+                <div className="px-sm py-xs max-h-1/3 min-h-0 flex-none overflow-auto">
+                    <WaterfallTable
+                        groups={waterfall.groups}
+                        referenceLabel={waterfall.endpointLabels.referenceLabel}
+                        comparisonLabel={waterfall.endpointLabels.comparisonLabel}
+                    />
+                </div>
+            )}
+        </div>
     );
 }
