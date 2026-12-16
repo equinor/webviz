@@ -4,7 +4,7 @@ import { Warning } from "@mui/icons-material";
 import { useAtomValue } from "jotai";
 
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { useColorSet } from "@framework/WorkbenchSettings";
 import { useElementSize } from "@lib/hooks/useElementSize";
 import { ContentWarning } from "@modules/_shared/components/ContentMessage/contentMessage";
@@ -51,7 +51,7 @@ export const View = ({ viewContext, workbenchSession, workbenchSettings }: Modul
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
     const wrapperDivSize = useElementSize(wrapperDivRef);
     const colorSet = useColorSet(workbenchSettings);
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
 
     const responseChannelData = useResponseChannel(viewContext, workbenchSession);
 
@@ -102,11 +102,14 @@ export const View = ({ viewContext, workbenchSession, workbenchSettings }: Modul
 
     const referenceMissingMessage = `The reference sensitivity ${missingReferenceSensitivity} has no data in the received response. Include it in the sending module's selection.`;
     if (responsesWithoutReferenceData.length > 0 && computedResponses.length > 0) {
-        statusWriter.addWarning(`${referenceMissingMessage} Not shown: ${responsesWithoutReferenceData.join(", ")}`);
+        statusWriter.addWarning(`${referenceMissingMessage} Not shown: ${responsesWithoutReferenceData.join(", ")}`, {
+            log: true,
+        });
     }
     if (sensitivitiesWithoutData.size > 0) {
         statusWriter.addWarning(
             `Sensitivities not in the received data are not shown: ${Array.from(sensitivitiesWithoutData).join(", ")}`,
+            { log: true },
         );
     }
 
