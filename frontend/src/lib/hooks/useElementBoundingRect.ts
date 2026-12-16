@@ -3,7 +3,28 @@ import React from "react";
 import { domRectsAreEqual } from "@lib/utils/geometry";
 import { elementIsVisible } from "@lib/utils/htmlElementUtils";
 
-export function useElementBoundingRect(ref: React.RefObject<HTMLElement | SVGSVGElement>): DOMRect {
+/**
+ * How often a clipped element is checked for moves that no observer reports (e.g. a sibling moving it by less than its
+ * clipped amount): every animation frame, every 250 ms, every 1000 ms, or not at all. With "off", such a move is only
+ * picked up by the next scroll, resize or style change.
+ */
+export type ClippedMoveCheckInterval = "frame" | "fast" | "normal" | "off";
+
+export type UseElementBoundingRectOptions = {
+    /** @default "normal" */
+    clippedMoveCheckInterval?: ClippedMoveCheckInterval;
+};
+
+const CLIPPED_MOVE_CHECK_INTERVAL_MS = { fast: 250, normal: 1000 } as const;
+
+// Observing a fully clipped element with this threshold reports as soon as any part of it becomes visible
+const FULLY_CLIPPED_THRESHOLD = 1e-7;
+
+export function useElementBoundingRect(
+    ref: React.RefObject<HTMLElement | SVGSVGElement>,
+    options?: UseElementBoundingRectOptions,
+): DOMRect {
+    const clippedMoveCheckInterval = options?.clippedMoveCheckInterval ?? "normal";
     const [rect, setRect] = React.useState<DOMRect>(() => new DOMRect(0, 0, 0, 0));
 
     React.useEffect(
@@ -11,18 +32,53 @@ export function useElementBoundingRect(ref: React.RefObject<HTMLElement | SVGSVG
             let isHidden = false;
             let currentRect = new DOMRect(0, 0, 0, 0);
             let intersectionObserver: IntersectionObserver | null = null;
-            let clippedRetryTimeout: ReturnType<typeof setTimeout> | undefined;
+            let clippedMoveCheckTimeout: ReturnType<typeof setTimeout> | undefined;
+            let clippedMoveCheckFrame: number | undefined;
+
+            function stopClippedMoveCheck() {
+                clearTimeout(clippedMoveCheckTimeout);
+                if (clippedMoveCheckFrame !== undefined) {
+                    cancelAnimationFrame(clippedMoveCheckFrame);
+                }
+                clippedMoveCheckTimeout = undefined;
+                clippedMoveCheckFrame = undefined;
+            }
 
             function disconnectMoveObserver() {
-                clearTimeout(clippedRetryTimeout);
+                stopClippedMoveCheck();
                 intersectionObserver?.disconnect();
                 intersectionObserver = null;
+            }
+
+            // A clipped element can move without its visible part changing, which no observer reports. While clipped,
+            // its rect is therefore re-read periodically, and it is only re-measured (with a new observer) on change.
+            function startClippedMoveCheck(element: HTMLElement | SVGSVGElement, observedRect: DOMRect) {
+                function checkForMove() {
+                    if (!domRectsAreEqual(observedRect, element.getBoundingClientRect())) {
+                        measureAndObserveMoves();
+                        return;
+                    }
+                    scheduleCheck();
+                }
+
+                function scheduleCheck() {
+                    if (clippedMoveCheckInterval === "frame") {
+                        clippedMoveCheckFrame = requestAnimationFrame(checkForMove);
+                    } else if (clippedMoveCheckInterval !== "off") {
+                        clippedMoveCheckTimeout = setTimeout(
+                            checkForMove,
+                            CLIPPED_MOVE_CHECK_INTERVAL_MS[clippedMoveCheckInterval],
+                        );
+                    }
+                }
+
+                scheduleCheck();
             }
 
             // Detects the element moving away from `observedRect`, also when the move is caused by other elements
             // (e.g. a sibling growing). The root (the viewport) is shrunk to the element's own rect, so any move lowers
             // the visible ratio below the threshold and triggers a new measurement. Same technique as floating-ui's
-            // `autoUpdate` with `layoutShift`.
+            // `autoUpdate` with `layoutShift`. For a clipped element this does not hold, see `startClippedMoveCheck`.
             function observeMoves(element: HTMLElement | SVGSVGElement, observedRect: DOMRect, threshold: number) {
                 if (!observedRect.width || !observedRect.height) {
                     return;
@@ -47,9 +103,13 @@ export function useElementBoundingRect(ref: React.RefObject<HTMLElement | SVGSVG
                             if (!wasInitialNotification) {
                                 measureAndObserveMoves();
                             } else if (ratio === 0) {
-                                // Entirely clipped (e.g. scrolled out of its container), so a move cannot be observed.
-                                // Retry later rather than on every frame.
-                                clippedRetryTimeout = setTimeout(() => measureAndObserveMoves(1e-7), 1000);
+                                if (threshold === FULLY_CLIPPED_THRESHOLD) {
+                                    // Entirely clipped (e.g. scrolled out of its container): this observer reports
+                                    // when it becomes visible
+                                    startClippedMoveCheck(element, observedRect);
+                                } else {
+                                    measureAndObserveMoves(FULLY_CLIPPED_THRESHOLD);
+                                }
                             } else {
                                 // Partly clipped: watch for changes of the currently visible part instead
                                 measureAndObserveMoves(ratio);
@@ -57,8 +117,13 @@ export function useElementBoundingRect(ref: React.RefObject<HTMLElement | SVGSVG
                             return;
                         }
 
-                        if (ratio === 1 && !domRectsAreEqual(observedRect, element.getBoundingClientRect())) {
-                            measureAndObserveMoves();
+                        if (ratio === 1) {
+                            if (!domRectsAreEqual(observedRect, element.getBoundingClientRect())) {
+                                measureAndObserveMoves();
+                            }
+                        } else if (wasInitialNotification) {
+                            // Partly clipped, observing the currently visible part
+                            startClippedMoveCheck(element, observedRect);
                         }
                     },
                     {
@@ -127,7 +192,7 @@ export function useElementBoundingRect(ref: React.RefObject<HTMLElement | SVGSVG
                 window.removeEventListener("scroll", handlePotentialRectChange, true);
             };
         },
-        [ref],
+        [ref, clippedMoveCheckInterval],
     );
 
     return rect;
