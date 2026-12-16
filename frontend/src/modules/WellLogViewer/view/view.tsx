@@ -4,7 +4,7 @@ import { useAtomValue } from "jotai";
 
 import type { ModuleViewProps } from "@framework/Module";
 import { useViewStatusWriter } from "@framework/StatusWriter";
-import { StatusWrapper } from "@lib/components/StatusWrapper";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { propagateQueryErrorToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
 
 import type { InterfaceTypes } from "../interfaces";
@@ -61,7 +61,7 @@ export function View(props: ModuleViewProps<InterfaceTypes>) {
     }
 
     return (
-        <StatusWrapper className="h-full" isPending={isLoading} infoMessage={infoMessage} errorMessage={errorMessage}>
+        <ContentMessageWrapper blocking={isLoading} infoMessage={infoMessage} errorMessage={errorMessage}>
             {providerManager && selectedWellboreHeader && wellboreTrajectoryDataQuery.data && (
                 <ProviderVisualizationWrapper
                     providerManager={providerManager}
@@ -72,6 +72,6 @@ export function View(props: ModuleViewProps<InterfaceTypes>) {
                     moduleProps={props}
                 />
             )}
-        </StatusWrapper>
+        </ContentMessageWrapper>
     );
 }
