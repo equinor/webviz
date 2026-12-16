@@ -1,4 +1,3 @@
-import type React from "react";
 import { useMemo } from "react";
 
 import { useAtomValue } from "jotai";
@@ -29,7 +28,7 @@ import {
 } from "../atoms/baseAtoms";
 import { isWaterfallComputableAtom, sensitivityCasesWithoutRealizationsAtom } from "../atoms/derivedAtoms";
 import { waterfallStatisticalDataQueriesAtom } from "../atoms/queryAtoms";
-import { buildWaterfallPlot, type WaterfallGroupDecomposition } from "../utils/buildWaterfallPlot";
+import type { WaterfallGroupDecomposition } from "../utils/buildWaterfallPlot";
 import {
     computeVolumeChangeDecomposition,
     getRequiredFluidForWaterfallTarget,
@@ -37,8 +36,7 @@ import {
 } from "../utils/computeVolumeChangeDecomposition";
 import { findTableDataForSource, makeSourceLabels, type WaterfallSource } from "../utils/waterfallSources";
 
-export interface UseBuildWaterfallPlotResult {
-    plots: React.ReactNode | null;
+export interface UseWaterfallComputationResult {
     isFetching: boolean;
     /** User-facing message when the waterfall cannot be shown. */
     message: {
@@ -48,43 +46,43 @@ export interface UseBuildWaterfallPlotResult {
     } | null;
     /** Non-blocking notes shown alongside a rendered plot. */
     nonBlockingWarnings: string[];
-    /** The plotted decompositions, for rendering the same numbers as a table. */
-    groups: WaterfallGroupDecomposition[];
-    endpointLabels: { referenceLabel: string; comparisonLabel: string } | null;
+    /** The plotted decompositions with labels, shared by the plot and the table. Empty until the waterfall is ready. */
+    plotData: WaterfallPlotData;
 }
 
-function makeInfoResult(text: string): UseBuildWaterfallPlotResult {
+export type WaterfallPlotData = {
+    groups: WaterfallGroupDecomposition[];
+    title: string;
+    referenceLabel: string;
+    comparisonLabel: string;
+};
+
+const EMPTY_PLOT_DATA: WaterfallPlotData = { groups: [], title: "", referenceLabel: "", comparisonLabel: "" };
+
+function makeInfoResult(text: string): UseWaterfallComputationResult {
     return {
-        plots: null,
         isFetching: false,
         message: { text, reason: "incomplete-selection" },
         nonBlockingWarnings: [],
-        groups: [],
-        endpointLabels: null,
+        plotData: EMPTY_PLOT_DATA,
     };
 }
 
-function makeErrorResult(text: string): UseBuildWaterfallPlotResult {
+function makeErrorResult(text: string): UseWaterfallComputationResult {
     return {
-        plots: null,
         isFetching: false,
         message: { text, reason: "failure" },
         nonBlockingWarnings: [],
-        groups: [],
-        endpointLabels: null,
+        plotData: EMPTY_PLOT_DATA,
     };
 }
 
-function makePendingResult(isFetching: boolean): UseBuildWaterfallPlotResult {
-    return { plots: null, isFetching, message: null, nonBlockingWarnings: [], groups: [], endpointLabels: null };
+function makePendingResult(isFetching: boolean): UseWaterfallComputationResult {
+    return { isFetching, message: null, nonBlockingWarnings: [], plotData: EMPTY_PLOT_DATA };
 }
 
-/**
- * The width/height-independent part of the hook's work, memoized separately from `buildWaterfallPlot`
- * so a resize does not redo the statistics extraction and decomposition.
- */
 type ComputationResult =
-    | { kind: "message"; result: UseBuildWaterfallPlotResult }
+    | { kind: "message"; result: UseWaterfallComputationResult }
     | {
           kind: "ready";
           groupDecompositions: WaterfallGroupDecomposition[];
@@ -226,14 +224,10 @@ function extractRequiredStatisticsByGroup(
 }
 
 /**
- * Build the volume-change waterfall plot for the selected ensemble pair, or a user-facing message
- * explaining why it cannot be shown.
+ * Compute the volume-change waterfall data for the selected ensemble pair, or a user-facing message
+ * explaining why it cannot be shown. Independent of the plot size.
  */
-export function useBuildWaterfallPlot(
-    ensembleSet: EnsembleSet,
-    width: number,
-    height: number,
-): UseBuildWaterfallPlotResult {
+export function useWaterfallComputation(ensembleSet: EnsembleSet): UseWaterfallComputationResult {
     const referenceEnsembleIdent = useAtomValue(referenceEnsembleIdentAtom);
     const comparisonEnsembleIdent = useAtomValue(comparisonEnsembleIdentAtom);
     const resultName = useAtomValue(resultNameAtom);
@@ -251,8 +245,6 @@ export function useBuildWaterfallPlot(
     const isIndexValueIntersectionActive = useAtomValue(isIndexValueIntersectionActiveAtom);
     const indexColumnsWithNoSelectedValues = useAtomValue(indexColumnsWithNoSelectedValuesAtom);
 
-    // Everything below is independent of width/height, so it is memoized to avoid redoing the
-    // per-group statistics extraction and decomposition on every resize.
     const computation = useMemo(
         function computeWaterfallGroups(): ComputationResult {
             if (!referenceEnsembleIdent || !comparisonEnsembleIdent) {
@@ -510,20 +502,15 @@ export function useBuildWaterfallPlot(
         return computation.result;
     }
 
-    const plots = buildWaterfallPlot(computation.groupDecompositions, {
-        height,
-        width,
-        title: computation.title,
-        referenceLabel: computation.referenceLabel,
-        comparisonLabel: computation.comparisonLabel,
-    });
-
     return {
-        plots,
         isFetching: false,
         message: null,
         nonBlockingWarnings: computation.nonBlockingWarnings,
-        groups: computation.groupDecompositions,
-        endpointLabels: { referenceLabel: computation.referenceLabel, comparisonLabel: computation.comparisonLabel },
+        plotData: {
+            groups: computation.groupDecompositions,
+            title: computation.title,
+            referenceLabel: computation.referenceLabel,
+            comparisonLabel: computation.comparisonLabel,
+        },
     };
 }

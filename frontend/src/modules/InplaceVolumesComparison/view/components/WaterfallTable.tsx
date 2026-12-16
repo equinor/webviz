@@ -46,6 +46,9 @@ function makeRows(props: WaterfallTableProps): WaterfallTableRow[] {
 /** The waterfall bars as numbers, so the contributions can be read off and copied. */
 export function WaterfallTable(props: WaterfallTableProps): React.ReactNode {
     const rows = makeRows(props);
+    if (rows.length === 0) {
+        return null;
+    }
     const hasGroupColumn = props.groups.some((group) => group.groupLabel !== "");
 
     return (
