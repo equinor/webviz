@@ -4,6 +4,7 @@ import type { SettingsToViewInterface } from "@modules/InplaceVolumesTable/inter
 import {
     groupByIndicesAtom,
     areTableDefinitionSelectionsValidAtom,
+    areTableNamesAvailableAtom,
     filterAtom,
     isSensitivityEnsembleSelectionBlockedAtom,
     resultNamesAtom,
@@ -41,6 +42,9 @@ export const settingsToViewInterfaceEffects: InterfaceEffects<SettingsToViewInte
     (getInterfaceValue, setAtomValue) => {
         const areTableDefinitionSelectionsValid = getInterfaceValue("areTableDefinitionSelectionsValid");
         setAtomValue(areTableDefinitionSelectionsValidAtom, areTableDefinitionSelectionsValid);
+    },
+    (getInterfaceValue, setAtomValue) => {
+        setAtomValue(areTableNamesAvailableAtom, getInterfaceValue("areTableNamesAvailable"));
     },
     (getInterfaceValue, setAtomValue) => {
         setAtomValue(sensitivitySelectionAtom, getInterfaceValue("sensitivitySelection"));

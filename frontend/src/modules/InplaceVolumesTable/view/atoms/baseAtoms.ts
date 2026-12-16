@@ -18,5 +18,6 @@ export const tableTypeAtom = atom<TableType>(TableType.STATISTICAL);
 export const statisticOptionsAtom = atom<InplaceVolumesStatistic_api[]>([]);
 export const statisticsLayoutAtom = atom<StatisticsLayout>(StatisticsLayout.RESPONSES_AS_COLUMNS);
 export const areTableDefinitionSelectionsValidAtom = atom<boolean>(false);
+export const areTableNamesAvailableAtom = atom<boolean>(true);
 export const sensitivitySelectionAtom = atom<SensitivitySelection | null>(null);
 export const isSensitivityEnsembleSelectionBlockedAtom = atom<boolean>(false);

@@ -6,8 +6,7 @@ import type { HoverData } from "@framework/HoverService";
 import { HoverTopic, usePublishHoverValues } from "@framework/HoverService";
 import type { ModuleViewProps } from "@framework/Module";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
-import { CircularProgress } from "@lib/components/CircularProgress";
-import { ContentMessage, ContentMessageType } from "@modules/_shared/components/ContentMessage/contentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
 import { ColumnType } from "@modules/_shared/InplaceVolumes/Table";
 
@@ -15,6 +14,7 @@ import type { Interfaces } from "../interfaces";
 
 import {
     areTableDefinitionSelectionsValidAtom,
+    areTableNamesAvailableAtom,
     filterAtom,
     isSensitivityEnsembleSelectionBlockedAtom,
 } from "./atoms/baseAtoms";
@@ -34,6 +34,7 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const areSelectedTablesComparable = useAtomValue(areSelectedTablesComparableAtom);
     const isSensitivityEnsembleSelectionBlocked = useAtomValue(isSensitivityEnsembleSelectionBlockedAtom);
     const areTableDefinitionSelectionsValid = useAtomValue(areTableDefinitionSelectionsValidAtom);
+    const areTableNamesAvailable = useAtomValue(areTableNamesAvailableAtom);
     const filter = useAtomValue(filterAtom);
 
     useMakeViewStatusWriterMessages(props.viewContext, ensembleSet);
@@ -96,57 +97,38 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
         [publishHoverValues],
     );
 
-    function makeStatusContent(): React.ReactNode | null {
-        // E.g. the selected ensemble has no inplace volumes tables, which the settings warn about on the ensemble field
-        if (filter.ensembleIdents.length > 0 && filter.tableNames.length === 0) {
-            return (
-                <ContentMessage type={ContentMessageType.INFO}>
-                    No inplace volumes tables available for the selected ensemble(s).
-                </ContentMessage>
-            );
-        }
-        if (!areTableDefinitionSelectionsValid) {
-            return (
-                <ContentMessage type={ContentMessageType.INFO}>Invalid selection - see the settings.</ContentMessage>
-            );
-        }
-        if (isSensitivityEnsembleSelectionBlocked) {
-            return (
-                <ContentMessage type={ContentMessageType.ERROR}>
-                    {SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE}
-                </ContentMessage>
-            );
-        }
-        if (haveAllQueriesFailed) {
-            return (
-                <ContentMessage type={ContentMessageType.ERROR}>
-                    Failed to load inplace volumes table data
-                </ContentMessage>
-            );
-        }
-        if (!areSelectedTablesComparable) {
-            return (
-                <ContentMessage type={ContentMessageType.ERROR}>
-                    Selected inplace volumes tables are not comparable due to mismatching fluids, result names or index
-                    columns
-                </ContentMessage>
-            );
-        }
-        // If a user selects a single table first and initiates a fetch but then selects a set of tables that are not comparable,
-        // the pending state is not shown: the query is still fetching, but the tables are not comparable.
-        if (isQueryFetching) {
-            return (
-                <ContentMessage type={ContentMessageType.INFO}>
-                    <CircularProgress />
-                </ContentMessage>
-            );
-        }
+    // Ordered from lowest to highest priority within each kind, as a later message overrides an earlier one.
+    // An error message takes precedence over an info message in the wrapper.
+    let infoMessage: string | undefined;
+    let warningMessage: string | undefined;
+    let errorMessage: string | undefined;
 
-        return null;
+    if (!areTableDefinitionSelectionsValid) {
+        infoMessage = "Invalid selection - see the settings.";
+    }
+
+    if (filter.ensembleIdents.length > 0 && !areTableNamesAvailable) {
+        warningMessage = `No inplace volumes tables available for the selected ensemble${filter.ensembleIdents.length > 1 ? "s" : ""}.`;
+    }
+
+    if (!areSelectedTablesComparable) {
+        errorMessage =
+            "Selected inplace volumes tables are not comparable due to mismatching fluids, result names or index columns";
+    }
+    if (haveAllQueriesFailed) {
+        errorMessage = "Failed to load inplace volumes table data";
+    }
+    if (isSensitivityEnsembleSelectionBlocked) {
+        errorMessage = SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE;
     }
 
     return (
-        makeStatusContent() ?? (
+        <ContentMessageWrapper
+            blocking={isQueryFetching}
+            infoMessage={infoMessage}
+            warningMessage={warningMessage}
+            errorMessage={errorMessage}
+        >
             <InplaceVolumesTable
                 columnsConfig={tableColumnConfig}
                 rows={tableRows}
@@ -156,6 +138,6 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
                 onDownload={handleDownloadCsv}
                 ensembleSet={ensembleSet}
             />
-        )
+        </ContentMessageWrapper>
     );
 }
