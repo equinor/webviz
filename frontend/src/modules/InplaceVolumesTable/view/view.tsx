@@ -5,15 +5,19 @@ import { useAtomValue } from "jotai";
 import type { HoverData } from "@framework/HoverService";
 import { HoverTopic, usePublishHoverValues } from "@framework/HoverService";
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
-import { StatusWrapper } from "@lib/components/StatusWrapper";
+import { CircularProgress } from "@lib/components/CircularProgress";
+import { ContentMessage, ContentMessageType } from "@modules/_shared/components/ContentMessage/contentMessage";
 import { SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
 import { ColumnType } from "@modules/_shared/InplaceVolumes/Table";
 
 import type { Interfaces } from "../interfaces";
 
-import { isSensitivityEnsembleSelectionBlockedAtom } from "./atoms/baseAtoms";
+import {
+    areTableDefinitionSelectionsValidAtom,
+    filterAtom,
+    isSensitivityEnsembleSelectionBlockedAtom,
+} from "./atoms/baseAtoms";
 import { highlightedRealizationAtom } from "./atoms/dashboardSettingAtoms";
 import { areSelectedTablesComparableAtom, haveAllQueriesFailedAtom, isQueryFetchingAtom } from "./atoms/derivedAtoms";
 import { InplaceVolumesTable } from "./components/inplaceVolumesTable";
@@ -24,15 +28,15 @@ import type { TableColumnsConfig, TableRow } from "./types";
 
 export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
-    const statusWriter = useViewStatusWriter(props.viewContext);
 
     const haveAllQueriesFailed = useAtomValue(haveAllQueriesFailedAtom);
     const isQueryFetching = useAtomValue(isQueryFetchingAtom);
     const areSelectedTablesComparable = useAtomValue(areSelectedTablesComparableAtom);
     const isSensitivityEnsembleSelectionBlocked = useAtomValue(isSensitivityEnsembleSelectionBlockedAtom);
+    const areTableDefinitionSelectionsValid = useAtomValue(areTableDefinitionSelectionsValidAtom);
+    const filter = useAtomValue(filterAtom);
 
-    useMakeViewStatusWriterMessages(statusWriter, ensembleSet);
-    statusWriter.setLoading(isQueryFetching);
+    useMakeViewStatusWriterMessages(props.viewContext, ensembleSet);
 
     // Build table headings and rows
     const { headings: tableColumnConfig, tableRows, sortScopeColumnKey } = useTableBuilder();
@@ -92,27 +96,57 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
         [publishHoverValues],
     );
 
-    function createErrorMessage(): string | null {
+    function makeStatusContent(): React.ReactNode | null {
+        // E.g. the selected ensemble has no inplace volumes tables, which the settings warn about on the ensemble field
+        if (filter.ensembleIdents.length > 0 && filter.tableNames.length === 0) {
+            return (
+                <ContentMessage type={ContentMessageType.INFO}>
+                    No inplace volumes tables available for the selected ensemble(s).
+                </ContentMessage>
+            );
+        }
+        if (!areTableDefinitionSelectionsValid) {
+            return (
+                <ContentMessage type={ContentMessageType.INFO}>Invalid selection - see the settings.</ContentMessage>
+            );
+        }
         if (isSensitivityEnsembleSelectionBlocked) {
-            return SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE;
+            return (
+                <ContentMessage type={ContentMessageType.ERROR}>
+                    {SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE}
+                </ContentMessage>
+            );
         }
         if (haveAllQueriesFailed) {
-            return "Failed to load inplace volumes table data";
+            return (
+                <ContentMessage type={ContentMessageType.ERROR}>
+                    Failed to load inplace volumes table data
+                </ContentMessage>
+            );
         }
         if (!areSelectedTablesComparable) {
-            return "Selected inplace volumes tables are not comparable due to mismatching fluids, result names or index columns";
+            return (
+                <ContentMessage type={ContentMessageType.ERROR}>
+                    Selected inplace volumes tables are not comparable due to mismatching fluids, result names or index
+                    columns
+                </ContentMessage>
+            );
+        }
+        // If a user selects a single table first and initiates a fetch but then selects a set of tables that are not comparable,
+        // the pending state is not shown: the query is still fetching, but the tables are not comparable.
+        if (isQueryFetching) {
+            return (
+                <ContentMessage type={ContentMessageType.INFO}>
+                    <CircularProgress />
+                </ContentMessage>
+            );
         }
 
         return null;
     }
 
-    // If a user selects a single table first and initiates a fetch but then selects a set of tables that are not comparable,
-    // we don't want to show that the module is pending, but rather immediately show the error message that the tables are not comparable.
-    // The query is still fetching, but we don't want to show the pending state.
-    const isPending = isQueryFetching && areSelectedTablesComparable;
-
     return (
-        <StatusWrapper className="h-full" isPending={isPending} errorMessage={createErrorMessage() ?? undefined}>
+        makeStatusContent() ?? (
             <InplaceVolumesTable
                 columnsConfig={tableColumnConfig}
                 rows={tableRows}
@@ -122,6 +156,6 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
                 onDownload={handleDownloadCsv}
                 ensembleSet={ensembleSet}
             />
-        </StatusWrapper>
+        )
     );
 }
