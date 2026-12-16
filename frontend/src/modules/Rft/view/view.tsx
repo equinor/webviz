@@ -8,9 +8,8 @@ import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { useStatusWriter } from "@framework/StatusWriter";
 import { useLogQueries } from "@framework/utils/queryLogging";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
-import { CircularProgress } from "@lib/components/CircularProgress";
 import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
-import { ContentMessage, ContentMessageType } from "@modules/_shared/components/ContentMessage/contentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { Plot } from "@modules/_shared/components/Plot";
 import { makeDistinguishableEnsembleDisplayName } from "@modules/_shared/ensembleNameUtils";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
@@ -139,63 +138,47 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
         [instanceTitle, viewContext],
     );
 
-    function makeContent() {
-        if (!wellName || !responseName || timestampUtcMs === null) {
-            return <ContentMessage type={ContentMessageType.INFO}>No RFT selection.</ContentMessage>;
-        }
+    // Ordered from lowest to highest priority, as a later message overrides an earlier one.
+    // While fetching, the wrapper's blocking overlay covers the not yet available content instead.
+    let infoMessage: string | undefined;
 
-        if (isTimestampLoading) {
-            return (
-                <ContentMessage type={ContentMessageType.INFO}>
-                    <CircularProgress />
-                </ContentMessage>
-            );
-        }
-
-        if (!isTimestampValid || !isWellNameValid || !isResponseNameValid) {
-            return (
-                <ContentMessage type={ContentMessageType.INFO}>Invalid selection - see the settings.</ContentMessage>
-            );
-        }
-
-        if (isFetching) {
-            return (
-                <ContentMessage type={ContentMessageType.INFO}>
-                    <CircularProgress />
-                </ContentMessage>
-            );
-        }
-
-        if (!plotContent) {
-            return <ContentMessage type={ContentMessageType.INFO}>No RFT data</ContentMessage>;
-        }
-
-        return (
-            <>
-                <Plot
-                    data={plotContent.plotData}
-                    layout={plotContent.layout}
-                    config={PLOT_CONFIG}
-                    onInitialized={depthLineOverlay.handlePlotRendered}
-                    onUpdate={depthLineOverlay.handlePlotRendered}
-                />
-                {showDepthLine && (
-                    <DepthLineOverlay
-                        graphDiv={depthLineOverlay.graphDiv}
-                        depth={selectedDepth}
-                        depthRange={depthRange}
-                        isOutOfRange={isDepthOutOfRange}
-                        onChange={setDataChannelDepth}
-                        revision={depthLineOverlay.revision}
-                    />
-                )}
-            </>
-        );
+    if (!isFetching && !plotContent) {
+        infoMessage = "No RFT data";
+    }
+    if (!isTimestampLoading && (!isTimestampValid || !isWellNameValid || !isResponseNameValid)) {
+        infoMessage = "Invalid selection - see the settings.";
+    }
+    if (!wellName || !responseName || timestampUtcMs === null) {
+        infoMessage = "No RFT selection.";
     }
 
     return (
         <div className="relative h-full w-full overflow-hidden" ref={wrapperDivRef}>
-            <div style={{ height: wrapperDivSize.height }}>{makeContent()}</div>
+            <div style={{ height: wrapperDivSize.height }}>
+                <ContentMessageWrapper blocking={isFetching || isTimestampLoading} infoMessage={infoMessage}>
+                    {plotContent && (
+                        <>
+                            <Plot
+                                data={plotContent.plotData}
+                                layout={plotContent.layout}
+                                config={PLOT_CONFIG}
+                                onInitialized={depthLineOverlay.handlePlotRendered}
+                                onUpdate={depthLineOverlay.handlePlotRendered}
+                            />
+                            {showDepthLine && (
+                                <DepthLineOverlay
+                                    graphDiv={depthLineOverlay.graphDiv}
+                                    depth={selectedDepth}
+                                    depthRange={depthRange}
+                                    isOutOfRange={isDepthOutOfRange}
+                                    onChange={setDataChannelDepth}
+                                    revision={depthLineOverlay.revision}
+                                />
+                            )}
+                        </>
+                    )}
+                </ContentMessageWrapper>
+            </div>
         </div>
     );
 }
