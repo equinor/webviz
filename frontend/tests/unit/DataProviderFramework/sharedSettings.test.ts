@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { ContextBoundary } from "@modules/_shared/DataProviderFramework/framework/ContextBoundary/ContextBoundary";
 import { DataProviderStatus } from "@modules/_shared/DataProviderFramework/framework/DataProvider/DataProvider";
+import { ExternalSettingController } from "@modules/_shared/DataProviderFramework/framework/ExternalSettingController/ExternalSettingController";
 import {
     type SettingManager,
     SettingTopic,
 } from "@modules/_shared/DataProviderFramework/framework/SettingManager/SettingManager";
 import type { SharedSetting } from "@modules/_shared/DataProviderFramework/framework/SharedSetting/SharedSetting";
+import { SettingRegistry } from "@modules/_shared/DataProviderFramework/settings/SettingRegistry";
 import { Setting } from "@modules/_shared/DataProviderFramework/settings/settingsDefinitions";
 
 import {
@@ -51,6 +53,30 @@ function isControlled(setting: SettingManager<any>): boolean {
 }
 
 describe("Shared settings", () => {
+    test.each([
+        [Setting.TIME_POINT, "2018-01-01T00:00:00", "2020-01-01T00:00:00"],
+        [Setting.TIME_INTERVAL, "2018-01-01T00:00:00/2020-01-01T00:00:00", "2020-01-01T00:00:00/2022-01-01T00:00:00"],
+    ] as const)("invalidates a previously shared %s when the overlap disappears", (key, first, second) => {
+        const shared = SettingRegistry.makeSetting(key, null);
+        const controller = new ExternalSettingController(makeDataProviderManager(), shared);
+        const grid = SettingRegistry.makeSetting(key, null);
+        const seismic = SettingRegistry.makeSetting(key, null);
+        controller.registerSetting(grid);
+        controller.registerSetting(seismic);
+        grid.setValueConstraints([first, second]);
+        seismic.setValueConstraints([first]);
+        expect(shared.getValue()).toBe(first);
+
+        grid.setValueConstraints([second]);
+        expect(grid.isValueValid()).toBe(false);
+        expect(seismic.isValueValid()).toBe(false);
+
+        grid.updateAttributes({ visible: false });
+        expect(shared.getValue()).toBe(first);
+        expect(seismic.isValueValid()).toBe(true);
+        controller.beforeDestroy();
+    });
+
     test("allow the values all controlled providers allow, and the providers load with the shared value - once", async () => {
         const manager = await restore(
             sharedSetting("Shared surface name", Setting.SURFACE_NAME),

@@ -21,7 +21,6 @@ import type {
 import type { SetupBindingsContext } from "../../interfacesAndTypes/customSettingsHandler";
 import type { MakeSettingTypesMap } from "../../interfacesAndTypes/utils";
 import {
-    getAvailableTimeTypes,
     getGridTimeOrIntervalStr,
     isGridTimeSelectionValid,
     isoDateTimeToGridTime,
@@ -37,6 +36,7 @@ import {
     getAvailableEnsembleIdentsForField,
     getAvailableRealizationsForEnsembleIdent,
 } from "../dependencyFunctions/sharedSettingUpdaterFunctions";
+import { getAvailableTimeTypes } from "../dependencyFunctions/timeSelectionFunctions";
 
 const intersectionRealizationGridSettings = [
     Setting.INTERSECTION,
@@ -305,7 +305,7 @@ export class IntersectionRealizationGridProvider implements CustomDataProviderIm
                 return { timeInfo: read.sharedResult(timeInfoDep) };
             },
             resolve({ timeInfo }) {
-                return timeInfo ? getAvailableTimeTypes(timeInfo) : [];
+                return timeInfo ? getAvailableTimeTypes(timeInfo, { supportsComputedInterval: true }) : [];
             },
         });
 

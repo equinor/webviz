@@ -1,9 +1,9 @@
 import { isEqual } from "lodash-es";
 
-import { type SeismicCubeMeta_api, getSeismicCubeMetaListOptions, getSeismicSlicesOptions } from "@api";
+import { type SeismicCubeMeta_api, getSeismicSlicesOptions } from "@api";
 import { defaultContinuousDivergingColorPalettes } from "@framework/utils/colorPalettes";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
-import { sortTimeOrIntervalArray } from "@lib/utils/arrays";
+import { assertNonNull } from "@lib/utils/assertNonNull";
 import { ColorScale, ColorScaleGradientType, ColorScaleType } from "@lib/utils/ColorScale";
 import { NO_UPDATE } from "@modules/_shared/DataProviderFramework/delegates/_utils/Dependency";
 import type {
@@ -12,25 +12,15 @@ import type {
     FetchDataParams,
 } from "@modules/_shared/DataProviderFramework/interfacesAndTypes/customDataProviderImplementation";
 import type { SetupBindingsContext } from "@modules/_shared/DataProviderFramework/interfacesAndTypes/customSettingsHandler";
-import type { NullableStoredData } from "@modules/_shared/DataProviderFramework/interfacesAndTypes/sharedTypes";
 import type { MakeSettingTypesMap } from "@modules/_shared/DataProviderFramework/interfacesAndTypes/utils";
-import { Representation } from "@modules/_shared/DataProviderFramework/settings/implementations/RepresentationSetting";
+import { areSliceCoordinatesValid } from "@modules/_shared/DataProviderFramework/settings/implementations/SeismicSliceSetting";
 import { Setting } from "@modules/_shared/DataProviderFramework/settings/settingsDefinitions";
 
-import {
-    getAvailableEnsembleIdentsForField,
-    getAvailableRealizationsForEnsembleIdent,
-} from "../../dependencyFunctions/sharedSettingUpdaterFunctions";
-
-import { representationToApiRepresentation } from "./representationUtils";
+import { bindSeismicCube, seismicCubeSettings } from "./seismicCubeBindings";
 import { type SeismicSliceData_trans, transformSeismicSlice } from "./transformSeismicSlice";
 
 const seismicSlicesSettings = [
-    Setting.ENSEMBLE,
-    Setting.REPRESENTATION,
-    Setting.REALIZATION,
-    Setting.ATTRIBUTE,
-    Setting.TIME_OR_INTERVAL,
+    ...seismicCubeSettings,
     Setting.SEISMIC_SLICES,
     Setting.COLOR_SCALE,
     Setting.OPACITY_PERCENT,
@@ -90,7 +80,6 @@ export class SeismicSlicesProvider implements CustomDataProviderImplementation<
             !isEqual(prevSettings[Setting.ENSEMBLE], newSettings[Setting.ENSEMBLE]) ||
             !isEqual(prevSettings[Setting.REALIZATION], newSettings[Setting.REALIZATION]) ||
             !isEqual(prevSettings[Setting.ATTRIBUTE], newSettings[Setting.ATTRIBUTE]) ||
-            !isEqual(prevSettings[Setting.TIME_OR_INTERVAL], newSettings[Setting.TIME_OR_INTERVAL]) ||
             !isEqual(prevSettings[Setting.REPRESENTATION], newSettings[Setting.REPRESENTATION])
         );
     }
@@ -98,23 +87,20 @@ export class SeismicSlicesProvider implements CustomDataProviderImplementation<
     areCurrentSettingsValid({
         getStoredData,
         getSetting,
+        getSettingValueConstraints,
     }: DataProviderAccessors<SeismicSlicesSettings, SeismicSlicesData, SeismicSlicesStoredData>): boolean {
+        const appliedSlices = getStoredData("seismicSlices");
+        const bounds = getSettingValueConstraints(Setting.SEISMIC_SLICES);
         return (
             getSetting(Setting.ENSEMBLE) !== null &&
             getSetting(Setting.REALIZATION) !== null &&
             getSetting(Setting.ATTRIBUTE) !== null &&
-            getSetting(Setting.TIME_OR_INTERVAL) !== null &&
             getSetting(Setting.REPRESENTATION) !== null &&
-            getStoredData("seismicSlices") !== null &&
+            appliedSlices !== null &&
+            bounds !== null &&
+            areSliceCoordinatesValid(appliedSlices, bounds) &&
             getStoredData("seismicCubeMeta") !== null
         );
-    }
-
-    doStoredDataChangesRequireDataRefetch(
-        prevStoredData: NullableStoredData<SeismicSlicesStoredData> | null,
-        newStoredData: NullableStoredData<SeismicSlicesStoredData>,
-    ): boolean {
-        return !prevStoredData || !isEqual(prevStoredData.seismicSlices, newStoredData.seismicSlices);
     }
 
     makeValueRange(
@@ -135,13 +121,12 @@ export class SeismicSlicesProvider implements CustomDataProviderImplementation<
         getSetting,
         getStoredData,
         fetchQuery,
-    }: FetchDataParams<SeismicSlicesSettings, SeismicSlicesData>): Promise<SeismicSlicesData> {
+    }: FetchDataParams<SeismicSlicesSettings, SeismicSlicesData, SeismicSlicesStoredData>): Promise<SeismicSlicesData> {
         const ensembleIdent = getSetting(Setting.ENSEMBLE);
         const realizationNum = getSetting(Setting.REALIZATION);
         const attribute = getSetting(Setting.ATTRIBUTE);
-        const timeOrInterval = getSetting(Setting.TIME_OR_INTERVAL);
-        const representation = getSetting(Setting.REPRESENTATION);
-        const slices = getStoredData("seismicSlices");
+        const cube = assertNonNull(getStoredData("seismicCubeMeta"), "No seismic cube selected");
+        const slices = assertNonNull(getStoredData("seismicSlices"), "No seismic slices applied");
 
         const queryOptions = getSeismicSlicesOptions({
             query: {
@@ -149,11 +134,11 @@ export class SeismicSlicesProvider implements CustomDataProviderImplementation<
                 ensemble_name: ensembleIdent?.getEnsembleName() ?? "",
                 realization_num: realizationNum ?? 0,
                 seismic_attribute: attribute ?? "",
-                time_or_interval_str: timeOrInterval ?? "",
-                representation: representationToApiRepresentation(representation ?? Representation.REALIZATION),
-                inline_number: slices?.[0] ?? 0,
-                crossline_number: slices?.[1] ?? 0,
-                depth_slice_number: slices?.[2] ?? 0,
+                time_or_interval_str: cube.isoDateOrInterval,
+                representation: cube.representation,
+                inline_number: slices[0],
+                crossline_number: slices[1],
+                depth_slice_number: slices[2],
                 ...makeCacheBustingQueryParam(ensembleIdent ?? null),
             },
         });
@@ -167,180 +152,31 @@ export class SeismicSlicesProvider implements CustomDataProviderImplementation<
         }));
     }
 
-    setupBindings({
-        setting,
-        storedData,
-        makeSharedResult,
-        queryClient,
-    }: SetupBindingsContext<SeismicSlicesSettings, SeismicSlicesStoredData>): void {
-        setting(Setting.REALIZATION).bindAttributes({
-            read(read) {
-                return {
-                    representation: read.localSetting(Setting.REPRESENTATION),
-                };
-            },
-            resolve({ representation }) {
-                const enabled =
-                    representation === Representation.REALIZATION ||
-                    representation === Representation.OBSERVATION_PER_REALIZATION;
-                return { enabled, visible: enabled };
-            },
-        });
-
-        setting(Setting.ENSEMBLE).bindValueConstraints({
-            read(read) {
-                return {
-                    fieldId: read.globalSetting("fieldId"),
-                    ensembles: read.globalSetting("ensembles"),
-                };
-            },
-            resolve({ fieldId, ensembles }) {
-                return getAvailableEnsembleIdentsForField(fieldId, ensembles);
-            },
-        });
-
-        setting(Setting.REALIZATION).bindValueConstraints({
-            read(read) {
-                return {
-                    ensembleIdent: read.localSetting(Setting.ENSEMBLE),
-                    realizationFilterFunction: read.globalSetting("realizationFilterFunction"),
-                };
-            },
-            resolve({ ensembleIdent, realizationFilterFunction }) {
-                return getAvailableRealizationsForEnsembleIdent(ensembleIdent, realizationFilterFunction);
-            },
-        });
-
-        setting(Setting.REPRESENTATION).bindValueConstraints({
-            resolve() {
-                return [
-                    Representation.REALIZATION,
-                    Representation.OBSERVATION,
-                    Representation.OBSERVATION_PER_REALIZATION,
-                ];
-            },
-        });
-
-        const seismicCubeMetaList = makeSharedResult({
-            debugName: "seismicCubeMetaList",
-            read(read) {
-                return {
-                    ensembleIdent: read.localSetting(Setting.ENSEMBLE),
-                };
-            },
-            async resolve({ ensembleIdent }, { abortSignal }) {
-                if (!ensembleIdent) {
-                    return null;
-                }
-
-                return await queryClient.fetchQuery({
-                    ...getSeismicCubeMetaListOptions({
-                        query: {
-                            case_uuid: ensembleIdent.getCaseUuid() ?? "",
-                            ensemble_name: ensembleIdent.getEnsembleName() ?? "",
-                            ...makeCacheBustingQueryParam(ensembleIdent ?? null),
-                        },
-
-                        signal: abortSignal,
-                    }),
-                });
-            },
-        });
-
-        setting(Setting.ATTRIBUTE).bindValueConstraints({
-            read(read) {
-                return {
-                    seismicCubeMetaList: read.sharedResult(seismicCubeMetaList),
-                    representation: read.localSetting(Setting.REPRESENTATION),
-                };
-            },
-            resolve({ seismicCubeMetaList, representation }) {
-                if (!seismicCubeMetaList) {
-                    return [];
-                }
-
-                const apiRepresentation = representationToApiRepresentation(
-                    representation ?? Representation.REALIZATION,
-                );
-
-                return Array.from(
-                    new Set(
-                        seismicCubeMetaList
-                            .filter((el) => el.isDepth && el.representation === apiRepresentation)
-                            .map((el) => el.seismicAttribute),
-                    ),
-                ).sort();
-            },
-        });
+    setupBindings(context: SetupBindingsContext<SeismicSlicesSettings, SeismicSlicesStoredData>): void {
+        const { setting, storedData } = context;
+        const selectedCube = bindSeismicCube(context);
 
         storedData("seismicCubeMeta").bindValue({
             read(read) {
-                return {
-                    seismicCubeMetaList: read.sharedResult(seismicCubeMetaList),
-                    attribute: read.localSetting(Setting.ATTRIBUTE),
-                    timeOrInterval: read.localSetting(Setting.TIME_OR_INTERVAL),
-                };
+                return { cube: read.sharedResult(selectedCube) };
             },
-            resolve({ seismicCubeMetaList, attribute, timeOrInterval }) {
-                if (!seismicCubeMetaList || !attribute || !timeOrInterval) {
-                    return null;
-                }
-
-                return (
-                    seismicCubeMetaList.find(
-                        (seismicCubeMeta) =>
-                            seismicCubeMeta.seismicAttribute === attribute &&
-                            seismicCubeMeta.isoDateOrInterval === timeOrInterval,
-                    ) ?? null
-                );
-            },
-        });
-
-        setting(Setting.TIME_OR_INTERVAL).bindValueConstraints({
-            read(read) {
-                return {
-                    seismicAttribute: read.localSetting(Setting.ATTRIBUTE),
-                    seismicCubeMetaList: read.sharedResult(seismicCubeMetaList),
-                };
-            },
-            resolve({ seismicAttribute, seismicCubeMetaList }) {
-                if (!seismicAttribute || !seismicCubeMetaList) {
-                    return [];
-                }
-
-                return sortTimeOrIntervalArray(
-                    Array.from(
-                        new Set(
-                            seismicCubeMetaList
-                                .filter((surface) => surface.seismicAttribute === seismicAttribute)
-                                .map((el) => el.isoDateOrInterval),
-                        ),
-                    ),
-                );
+            resolve({ cube }) {
+                return cube;
             },
         });
 
         setting(Setting.SEISMIC_SLICES).bindValueConstraints({
             read(read) {
-                return {
-                    seismicAttribute: read.localSetting(Setting.ATTRIBUTE),
-                    timeOrInterval: read.localSetting(Setting.TIME_OR_INTERVAL),
-                    seismicCubeMetaList: read.sharedResult(seismicCubeMetaList),
-                };
+                return { seismicInfo: read.sharedResult(selectedCube) };
             },
-            resolve({ seismicAttribute, timeOrInterval, seismicCubeMetaList }) {
-                if (!seismicAttribute || !timeOrInterval || !seismicCubeMetaList) {
+            resolve({ seismicInfo }) {
+                if (!seismicInfo) {
                     return [
                         [0, 0, 1],
                         [0, 0, 1],
                         [0, 0, 1],
                     ];
                 }
-                const seismicInfo = seismicCubeMetaList.filter(
-                    (seismicInfos) =>
-                        seismicInfos.seismicAttribute === seismicAttribute &&
-                        seismicInfos.isoDateOrInterval === timeOrInterval,
-                )[0];
 
                 const xMin = 0;
                 const xMax = seismicInfo.spec.numCols - 1;

@@ -29,12 +29,8 @@ type ValueConstraintsType = string[];
 export class TimeOrIntervalSetting implements CustomSettingImplementation<ValueType, ValueType, ValueConstraintsType> {
     defaultValue: ValueType = null;
 
-    valueConstraintsIntersectionReducerDefinition = {
-        ...makeValueConstraintsIntersectionReducerDefinition<ValueConstraintsType>(),
-        isValid: (): boolean => {
-            return true;
-        },
-    };
+    valueConstraintsIntersectionReducerDefinition =
+        makeValueConstraintsIntersectionReducerDefinition<ValueConstraintsType>();
 
     mapInternalToExternalValue(internalValue: ValueType): ValueType {
         return internalValue;

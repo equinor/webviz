@@ -1,0 +1,300 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { type SeismicCubeMeta_api, SeismicRepresentation_api } from "@api";
+import { EnsembleFingerprintStore } from "@framework/EnsembleFingerprintStore";
+import { RegularEnsemble } from "@framework/RegularEnsemble";
+import { IntersectionType } from "@framework/types/intersection";
+import { ScopedQueryController } from "@lib/utils/ScopedQueryController";
+import { CustomDataProviderType } from "@modules/3DViewer/DataProviderFramework/customDataProviderTypes";
+import { DataProviderRegistry } from "@modules/_shared/DataProviderFramework/dataProviders/DataProviderRegistry";
+import { DataProviderType } from "@modules/_shared/DataProviderFramework/dataProviders/dataProviderTypes";
+import * as intersectionHelpers from "@modules/_shared/DataProviderFramework/dataProviders/dependencyFunctions/sharedHelperDependencyFunctions";
+import { SeismicSlicesProvider } from "@modules/_shared/DataProviderFramework/dataProviders/implementations/seismicProviders/SeismicSlicesProvider";
+import type { SharedSetting } from "@modules/_shared/DataProviderFramework/framework/SharedSetting/SharedSetting";
+import { SerializedType } from "@modules/_shared/DataProviderFramework/interfacesAndTypes/serialization";
+import { TimeType } from "@modules/_shared/DataProviderFramework/settings/implementations/TimeTypeSetting";
+import { Setting } from "@modules/_shared/DataProviderFramework/settings/settingsDefinitions";
+
+import {
+    findItem,
+    findProvider,
+    getProviderSetting,
+    makeDataProviderManager,
+    managerState,
+    settle,
+    sharedSetting,
+} from "../../utils/dataProviderFramework";
+
+DataProviderRegistry.registerDataProvider(CustomDataProviderType.SEISMIC_SLICES, SeismicSlicesProvider);
+
+const first = "2018-01-01";
+const second = "2020-01-01T12:00:00";
+const interval = `${first}/${second}`;
+const commonInterval = `${first}T00:00:00/2019-01-01T00:00:00`;
+const polyline = {
+    id: "line",
+    name: "Line",
+    color: "red",
+    path: [
+        [0, 0],
+        [20, 0],
+    ],
+    fieldId: "field",
+};
+const intersection = JSON.stringify({ type: IntersectionType.CUSTOM_POLYLINE, uuid: polyline.id, name: polyline.name });
+const traces = { element_type: "float32", data_b64str: "AAAAAA==" };
+
+function cube(isoDateOrInterval: string, increment = 10): SeismicCubeMeta_api {
+    return {
+        seismicAttribute: "Amplitude",
+        isoDateOrInterval,
+        isDepth: true,
+        representation: SeismicRepresentation_api.MODELLED,
+        unit: "",
+        bbox: { xmin: 0, xmax: 20, ymin: 0, ymax: 20, zmin: 0, zmax: 20 },
+        spec: {
+            numCols: 20 / increment + 1,
+            numRows: 3,
+            numLayers: 3,
+            xOrigin: 0,
+            yOrigin: 0,
+            zOrigin: 0,
+            xInc: increment,
+            yInc: 20,
+            zInc: 10,
+            yFlip: 1,
+            zFlip: 1,
+            rotationDeg: 0,
+        },
+    };
+}
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(EnsembleFingerprintStore, "getFingerprintFromEnsembleIdentString").mockReturnValue("fingerprint");
+    vi.spyOn(intersectionHelpers, "fetchWellboreHeaders").mockResolvedValue([]);
+    vi.spyOn(intersectionHelpers, "fetchPlannedWellboreHeaders").mockResolvedValue([]);
+    vi.spyOn(intersectionHelpers, "createIntersectionPolylineWithSectionLengthsForField").mockResolvedValue({
+        polylineUtmXy: [0, 0, 20, 0],
+        actualSectionLengths: [20],
+    });
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+});
+
+function createManager() {
+    const ensemble = new RegularEnsemble(
+        "asset",
+        ["field"],
+        "11111111-1111-4111-8111-111111111111",
+        "case",
+        "ens",
+        "sc",
+        [0],
+        [],
+        null,
+        null,
+        "",
+    );
+    const manager = makeDataProviderManager({
+        fieldId: "field",
+        ensembles: [ensemble],
+        realizationFilterFunction: () => [0],
+        intersectionPolylines: [polyline],
+    });
+    const cubes = [
+        { ...cube("2017-01-01"), isDepth: false },
+        { ...cube("2019-01-01"), representation: SeismicRepresentation_api.OBSERVED_CASE },
+        { ...cube(first, 2), representation: SeismicRepresentation_api.OBSERVED_REALIZATION },
+        cube(second),
+        cube(first),
+        cube(interval, 20),
+        cube(commonInterval),
+    ];
+    vi.spyOn(manager.getQueryClient(), "fetchQuery").mockImplementation(async ({ queryKey }) => {
+        if (
+            queryKey[0] &&
+            typeof queryKey[0] === "object" &&
+            "_id" in queryKey[0] &&
+            queryKey[0]._id === "getGridModelsInfo"
+        ) {
+            return [
+                {
+                    grid_name: "Grid",
+                    property_info_arr: [
+                        { property_name: "PRESSURE", iso_date_or_interval: first },
+                        { property_name: "PRESSURE", iso_date_or_interval: "2019-01-01" },
+                        { property_name: "PRESSURE", iso_date_or_interval: "2018-01-01/2019-01-01" },
+                        { property_name: "SWAT", iso_date_or_interval: "2019-01-01/2020-01-01" },
+                    ],
+                },
+            ];
+        }
+        return cubes;
+    });
+    return manager;
+}
+
+function layerState(dataProviderType: string, settings: Record<string, string>) {
+    return {
+        id: dataProviderType,
+        type: SerializedType.DATA_PROVIDER,
+        name: dataProviderType,
+        visible: true,
+        expanded: true,
+        dataProviderType,
+        settings,
+    } as const;
+}
+
+test("grid and seismic share only matching surveys and stop fetching when intervals are disjoint", async () => {
+    const manager = createManager();
+    const fetchData = vi.spyOn(ScopedQueryController.prototype, "fetchQuery").mockResolvedValue({
+        fence_mesh_sections: [],
+        fence_traces_b64arr: traces,
+    });
+    manager.deserializeState(
+        managerState([
+            sharedSetting("Mode", Setting.TIME_TYPE, TimeType.COMPUTED_INTERVAL),
+            sharedSetting("Point", Setting.TIME_POINT, `${first}T00:00:00`),
+            sharedSetting("Interval", Setting.TIME_INTERVAL),
+            layerState(DataProviderType.INTERSECTION_REALIZATION_GRID, { intersection }),
+            layerState(DataProviderType.INTERSECTION_SEISMIC, { intersection }),
+        ]),
+    );
+    await settle(manager);
+    const mode = findItem<SharedSetting<Setting.TIME_TYPE>>(manager, "Mode").getWrappedSetting();
+    const point = findItem<SharedSetting<Setting.TIME_POINT>>(manager, "Point").getWrappedSetting();
+    const range = findItem<SharedSetting<Setting.TIME_INTERVAL>>(manager, "Interval").getWrappedSetting();
+    expect(mode.getValueConstraints()).toEqual([TimeType.TIME_POINT, TimeType.INTERVAL]);
+    expect(mode.isValueValid()).toBe(false);
+    expect(fetchData).not.toHaveBeenCalled();
+
+    mode.setValue(TimeType.TIME_POINT);
+    await settle(manager);
+    expect(point.getValueConstraints()).toEqual([`${first}T00:00:00`]);
+    expect(fetchData).toHaveBeenCalledTimes(2);
+    expect(fetchData.mock.calls.map(([options]) => options.queryKey[0])).toEqual(
+        expect.arrayContaining([
+            expect.objectContaining({ query: expect.objectContaining({ parameter_time_or_interval_str: first }) }),
+            expect.objectContaining({ query: expect.objectContaining({ time_or_interval_str: first }) }),
+        ]),
+    );
+
+    mode.setValue(TimeType.INTERVAL);
+    await settle(manager);
+    expect(range.getValue()).toBe(commonInterval);
+    expect(fetchData).toHaveBeenCalledTimes(4);
+    expect(fetchData.mock.calls.slice(2).map(([options]) => options.queryKey[0])).toEqual(
+        expect.arrayContaining([
+            expect.objectContaining({
+                query: expect.objectContaining({ parameter_time_or_interval_str: "2018-01-01/2019-01-01" }),
+            }),
+            expect.objectContaining({ query: expect.objectContaining({ time_or_interval_str: commonInterval }) }),
+        ]),
+    );
+
+    const grid = findProvider(manager, DataProviderType.INTERSECTION_REALIZATION_GRID);
+    getProviderSetting(grid, Setting.ATTRIBUTE).setValue("SWAT");
+    await settle(manager);
+    expect(range.isValueValid()).toBe(false);
+    expect(fetchData).toHaveBeenCalledTimes(4);
+});
+
+test("a smaller survey does not fetch out-of-range applied slices or apply pending coordinates", async () => {
+    const manager = createManager();
+    const fetchData = vi
+        .spyOn(ScopedQueryController.prototype, "fetchQuery")
+        .mockResolvedValue(Array(3).fill({ slice_traces_b64arr: traces }));
+    const type = CustomDataProviderType.SEISMIC_SLICES;
+    const applied = { value: [2, 0, 0], visible: [true, true, true], applied: true };
+    manager.deserializeState(
+        managerState([
+            layerState(type, {
+                [Setting.TIME_TYPE]: JSON.stringify(TimeType.TIME_POINT),
+                [Setting.TIME_INTERVAL]: JSON.stringify(`${first}T00:00:00/${second}`),
+                [Setting.SEISMIC_SLICES]: JSON.stringify(applied),
+            }),
+        ]),
+    );
+    await settle(manager);
+    expect(fetchData).toHaveBeenCalledTimes(1);
+    const layer = findProvider(manager, type);
+    const slices = getProviderSetting(layer, Setting.SEISMIC_SLICES);
+    const pending = { ...applied, value: [1, 0, 0], applied: false };
+    slices.setValue(pending);
+    await settle(manager);
+    getProviderSetting(layer, Setting.TIME_TYPE).setValue(TimeType.INTERVAL);
+    await settle(manager);
+    expect(fetchData).toHaveBeenCalledTimes(1);
+    slices.setValue({ ...pending, applied: true });
+    await settle(manager);
+    expect(fetchData).toHaveBeenCalledTimes(2);
+    expect(fetchData.mock.calls[1][0].queryKey[0]).toMatchObject({
+        query: { time_or_interval_str: interval, inline_number: 1 },
+    });
+});
+
+test.each([DataProviderType.INTERSECTION_SEISMIC, CustomDataProviderType.SEISMIC_SLICES])(
+    "%s uses the shared mode, original survey timestamp and matching cube geometry",
+    async (dataProviderType) => {
+        const fence = dataProviderType === DataProviderType.INTERSECTION_SEISMIC;
+        const fetchData = vi
+            .spyOn(ScopedQueryController.prototype, "fetchQuery")
+            .mockResolvedValue(
+                fence ? { fence_traces_b64arr: traces } : Array(3).fill({ slice_traces_b64arr: traces }),
+            );
+        const manager = createManager();
+        const settings: Record<string, string> = { timeOrInterval: JSON.stringify(first) };
+        if (fence) {
+            settings.intersection = intersection;
+        }
+        manager.deserializeState(
+            managerState([
+                sharedSetting("Mode", Setting.TIME_TYPE, TimeType.TIME_POINT),
+                sharedSetting("Date", Setting.TIME_OR_INTERVAL, first),
+                layerState(dataProviderType, settings),
+            ]),
+        );
+        await settle(manager);
+        const layer = findProvider(manager, dataProviderType);
+        const mode = findItem<SharedSetting<Setting.TIME_TYPE>>(manager, "Mode").getWrappedSetting();
+        const point = getProviderSetting(layer, Setting.TIME_POINT);
+        const range = getProviderSetting(layer, Setting.TIME_INTERVAL);
+        expect(mode.getValueConstraints()).toEqual([TimeType.TIME_POINT, TimeType.INTERVAL]);
+        expect(point.getValueConstraints()).toEqual([`${first}T00:00:00`, second]);
+        expect(range.getAttributes().visible).toBe(false);
+        expect(fetchData.mock.calls[0][0].queryKey[0]).toMatchObject({
+            query: { time_or_interval_str: first, representation: SeismicRepresentation_api.MODELLED },
+            ...(fence && { body: { polyline: { x_points: [0, 5, 10, 15, 20] } } }),
+        });
+
+        point.setValue(second);
+        await settle(manager);
+        expect(fetchData.mock.calls[1][0].queryKey[0]).toMatchObject({ query: { time_or_interval_str: second } });
+        range.setValue(`${first}T00:00:00/${second}`);
+        await settle(manager);
+        expect(fetchData).toHaveBeenCalledTimes(2);
+        mode.setValue(TimeType.INTERVAL);
+        await settle(manager);
+        expect(point.getAttributes().visible).toBe(false);
+        expect(range.getValue()).toBe(`${first}T00:00:00/${second}`);
+        expect(fetchData).toHaveBeenCalledTimes(3);
+        expect(fetchData.mock.calls[2][0].queryKey[0]).toMatchObject({
+            query: { time_or_interval_str: interval },
+            ...(fence && { body: { polyline: { x_points: [0, 10, 20] } } }),
+        });
+        if (!fence) {
+            expect(getProviderSetting(layer, Setting.SEISMIC_SLICES).getValueConstraints()[0]).toEqual([0, 1, 1]);
+        }
+
+        const restored = createManager();
+        restored.deserializeState(manager.serializeState());
+        await settle(restored);
+        expect(fetchData).toHaveBeenCalledTimes(4);
+        expect(fetchData.mock.calls[3][0].queryKey[0]).toMatchObject({ query: { time_or_interval_str: interval } });
+    },
+);

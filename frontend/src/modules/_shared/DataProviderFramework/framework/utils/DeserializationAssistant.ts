@@ -1,6 +1,6 @@
 import { DataProviderRegistry } from "../../dataProviders/DataProviderRegistry";
 import { DataProviderType } from "../../dataProviders/dataProviderTypes";
-import { gridTimeToIsoDateTime } from "../../dataProviders/dependencyFunctions/gridPropertyTimeFunctions";
+import { normalizeTimeOrInterval } from "../../dataProviders/dependencyFunctions/timeSelectionFunctions";
 import { GroupRegistry } from "../../groups/GroupRegistry";
 import type { Item } from "../../interfacesAndTypes/entities";
 import type {
@@ -33,7 +33,7 @@ function renameSettingKey(legacyKey: string, currentKey: string): LegacySettings
     };
 }
 
-// Grid providers replaced the combined time-or-interval setting with a time type plus one value setting per type.
+// Grid and seismic providers split the combined date into a time type and its corresponding value.
 function splitLegacyTimeOrInterval(settings: Record<string, string>): void {
     if (!(Setting.TIME_OR_INTERVAL in settings)) {
         return;
@@ -50,10 +50,10 @@ function splitLegacyTimeOrInterval(settings: Record<string, string>): void {
         settings[Setting.TIME_TYPE] = JSON.stringify(TimeType.NO_TIME);
     } else if (legacyValue.includes("/")) {
         settings[Setting.TIME_TYPE] = JSON.stringify(TimeType.INTERVAL);
-        settings[Setting.TIME_INTERVAL] = JSON.stringify(gridTimeToIsoDateTime(legacyValue));
+        settings[Setting.TIME_INTERVAL] = JSON.stringify(normalizeTimeOrInterval(legacyValue));
     } else {
         settings[Setting.TIME_TYPE] = JSON.stringify(TimeType.TIME_POINT);
-        settings[Setting.TIME_POINT] = JSON.stringify(gridTimeToIsoDateTime(legacyValue));
+        settings[Setting.TIME_POINT] = JSON.stringify(normalizeTimeOrInterval(legacyValue));
     }
 }
 
@@ -65,6 +65,8 @@ const LEGACY_SETTINGS_MIGRATIONS_BY_PROVIDER_TYPE: Record<string, LegacySettings
     REALIZATION_SURFACES: renameSettingKey(Setting.ATTRIBUTE, Setting.DEPTH_ATTRIBUTE),
     SURFACES_REALIZATIONS_UNCERTAINTY: renameSettingKey(Setting.ATTRIBUTE, Setting.DEPTH_ATTRIBUTE),
     [DataProviderType.INTERSECTION_REALIZATION_GRID]: splitLegacyTimeOrInterval,
+    [DataProviderType.INTERSECTION_SEISMIC]: splitLegacyTimeOrInterval,
+    SEISMIC_SLICES: splitLegacyTimeOrInterval,
     [DataProviderType.INTERSECTION_WITH_WELLBORE_EXTENSION_REALIZATION_GRID]: splitLegacyTimeOrInterval,
     REALIZATION_GRID_2D: splitLegacyTimeOrInterval,
     REALIZATION_GRID_3D: splitLegacyTimeOrInterval,

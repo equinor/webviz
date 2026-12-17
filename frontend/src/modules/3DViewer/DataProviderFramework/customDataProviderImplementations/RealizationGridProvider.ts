@@ -8,7 +8,6 @@ import {
 } from "@api";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 import {
-    getAvailableTimeTypes,
     getGridTimeOrIntervalStr,
     isGridTimeSelectionValid,
     isoDateTimeToGridTime,
@@ -18,6 +17,7 @@ import {
     getAvailableEnsembleIdentsForField,
     getAvailableRealizationsForEnsembleIdent,
 } from "@modules/_shared/DataProviderFramework/dataProviders/dependencyFunctions/sharedSettingUpdaterFunctions";
+import { getAvailableTimeTypes } from "@modules/_shared/DataProviderFramework/dataProviders/dependencyFunctions/timeSelectionFunctions";
 import { NO_UPDATE } from "@modules/_shared/DataProviderFramework/delegates/_utils/Dependency";
 import type {
     CustomDataProviderImplementation,
@@ -339,7 +339,7 @@ export class RealizationGridProvider implements CustomDataProviderImplementation
                 return { timeInfo: read.sharedResult(timeInfo) };
             },
             resolve({ timeInfo }) {
-                return timeInfo ? getAvailableTimeTypes(timeInfo) : [];
+                return timeInfo ? getAvailableTimeTypes(timeInfo, { supportsComputedInterval: true }) : [];
             },
         });
 

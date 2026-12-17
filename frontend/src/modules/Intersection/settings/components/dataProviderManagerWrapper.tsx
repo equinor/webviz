@@ -136,9 +136,6 @@ export function DataProviderManagerWrapper(props: DataProviderManagerWrapperProp
             case "depth-attribute":
                 groupDelegate.appendChild(new SharedSetting(Setting.DEPTH_ATTRIBUTE, null, props.dataProviderManager));
                 return;
-            case "date":
-                groupDelegate.appendChild(new SharedSetting(Setting.TIME_OR_INTERVAL, null, props.dataProviderManager));
-                return;
             case "time-type":
                 groupDelegate.appendChild(new SharedSetting(Setting.TIME_TYPE, null, props.dataProviderManager));
                 return;
@@ -273,11 +270,6 @@ const SHARED_SETTINGS_CHILDREN = [
         identifier: "depth-attribute",
         icon: <Icon data={settings} size={16} />,
         label: "Depth Attribute",
-    },
-    {
-        identifier: "date",
-        icon: <Icon data={settings} size={16} />,
-        label: "Date",
     },
     {
         identifier: "time-type",

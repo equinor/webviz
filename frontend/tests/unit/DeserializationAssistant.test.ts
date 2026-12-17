@@ -350,7 +350,7 @@ const GRID_PROVIDER_TYPES: string[] = [
     DataProviderType.INTERSECTION_WITH_WELLBORE_EXTENSION_REALIZATION_GRID,
 ];
 
-describe("DeserializationAssistant - legacy grid timeOrInterval migration", () => {
+describe("DeserializationAssistant - legacy grid and seismic timeOrInterval migration", () => {
     let makeDataProviderSpy: MockInstance<typeof DataProviderRegistry.makeDataProvider>;
 
     beforeEach(() => {
@@ -421,11 +421,20 @@ describe("DeserializationAssistant - legacy grid timeOrInterval migration", () =
         expect(settings).toEqual(current);
     });
 
-    test("seismic providers keep their timeOrInterval setting", () => {
-        const settings = { timeOrInterval: JSON.stringify("2018-01-01") };
-
-        expect(migrate(DataProviderType.INTERSECTION_SEISMIC, settings)).toEqual(settings);
-    });
+    test.each([DataProviderType.INTERSECTION_SEISMIC, ThreeDViewerCustomDataProviderType.SEISMIC_SLICES])(
+        "migrates seismic surveys and stored intervals for %s",
+        (type) => {
+            const survey = "2018-01-01T12:30:00";
+            expect(migrate(type, { timeOrInterval: JSON.stringify(survey) })).toEqual({
+                timeType: JSON.stringify(TimeType.TIME_POINT),
+                timePoint: JSON.stringify(survey),
+            });
+            expect(migrate(type, { timeOrInterval: JSON.stringify(`${survey}/2020-07-01`) })).toEqual({
+                timeType: JSON.stringify(TimeType.INTERVAL),
+                timeInterval: JSON.stringify(`${survey}/2020-07-01T00:00:00`),
+            });
+        },
+    );
 
     test("a malformed legacy value yields an ErrorPlaceholder retaining the original payload", () => {
         const serialized = makeSerializedDataProvider(ThreeDViewerCustomDataProviderType.REALIZATION_GRID_3D, {

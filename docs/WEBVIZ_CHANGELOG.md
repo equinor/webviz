@@ -13,6 +13,7 @@
 
 ### Changed
 
+- **3D and Intersection viewers**: Seismic and grid layers can now share a time step or stored time interval. In older sessions, replace a shared "Date" with "Time step" or "Time interval" and keep "Time type" separate if a grid needs a computed interval.
 - **Design matrix parameters**: Numeric design matrix parameters are now treated as continuous instead of discrete, and are shown on a logarithmic axis when their values resemble a log distribution.
 - **Parameter/Response - Scatter plot**: Logarithmic parameters are now plotted on a logarithmic x-axis.
 - **Settings**: Out-of-range slider settings are now kept as-is and highlighted, instead of being automatically forced within range.

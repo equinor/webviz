@@ -165,9 +165,6 @@ export function DataProviderManagerWrapper(props: LayerManagerComponentWrapperPr
             case "attribute":
                 groupDelegate.appendChild(new SharedSetting(Setting.ATTRIBUTE, null, props.dataProviderManager));
                 return;
-            case "Date":
-                groupDelegate.appendChild(new SharedSetting(Setting.TIME_OR_INTERVAL, null, props.dataProviderManager));
-                return;
             case "time-type":
                 groupDelegate.appendChild(new SharedSetting(Setting.TIME_TYPE, null, props.dataProviderManager));
                 return;
@@ -389,11 +386,6 @@ const ACTIONS: ActionGroup[] = [
                 identifier: "attribute",
                 icon: <Icon data={settings} fontSize="small" />,
                 label: "Attribute",
-            },
-            {
-                identifier: "Date",
-                icon: <Icon data={settings} fontSize="small" />,
-                label: "Date",
             },
             {
                 identifier: "time-type",

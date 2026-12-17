@@ -2,13 +2,16 @@ import { describe, expect, test } from "vitest";
 
 import type { Grid3dInfo_api } from "@api";
 import {
-    getAvailableTimeTypes,
     getGridTimeOrIntervalStr,
-    gridTimeToIsoDateTime,
     isGridTimeSelectionValid,
     isoDateTimeToGridTime,
     makeGridPropertyTimeInfo,
 } from "@modules/_shared/DataProviderFramework/dataProviders/dependencyFunctions/gridPropertyTimeFunctions";
+import {
+    classifyTimes,
+    getAvailableTimeTypes,
+    normalizeTimeOrInterval,
+} from "@modules/_shared/DataProviderFramework/dataProviders/dependencyFunctions/timeSelectionFunctions";
 import { TimeType } from "@modules/_shared/DataProviderFramework/settings/implementations/TimeTypeSetting";
 
 const TIME_POINT = "2018-01-01T00:00:00";
@@ -20,12 +23,12 @@ describe("grid time format conversion", () => {
         ["2018-01-01", "2018-01-01T00:00:00"],
         ["2018-01-01/2020-07-01", "2018-01-01T00:00:00/2020-07-01T00:00:00"],
     ])("%s round-trips through %s", (gridTime, isoDateTime) => {
-        expect(gridTimeToIsoDateTime(gridTime)).toBe(isoDateTime);
+        expect(normalizeTimeOrInterval(gridTime)).toBe(isoDateTime);
         expect(isoDateTimeToGridTime(isoDateTime)).toBe(gridTime);
     });
 
     test("an already converted value is left unchanged", () => {
-        expect(gridTimeToIsoDateTime("2018-01-01T00:00:00")).toBe("2018-01-01T00:00:00");
+        expect(normalizeTimeOrInterval("2018-01-01T00:00:00")).toBe("2018-01-01T00:00:00");
     });
 });
 
@@ -54,11 +57,13 @@ describe("makeGridPropertyTimeInfo", () => {
 
 describe("getAvailableTimeTypes", () => {
     test("offers a computed interval only with at least two time points", () => {
-        expect(getAvailableTimeTypes({ hasStatic: false, timePoints: [TIME_POINT], intervals: [] })).toEqual([
-            TimeType.TIME_POINT,
-        ]);
         expect(
-            getAvailableTimeTypes({ hasStatic: true, timePoints: TIME_POINT_PAIR, intervals: [TIME_INTERVAL] }),
+            getAvailableTimeTypes(classifyTimes([TIME_POINT, "2018-01-01"]), { supportsComputedInterval: true }),
+        ).toEqual([TimeType.TIME_POINT]);
+        expect(
+            getAvailableTimeTypes(classifyTimes([null, ...TIME_POINT_PAIR, TIME_INTERVAL]), {
+                supportsComputedInterval: true,
+            }),
         ).toEqual([TimeType.NO_TIME, TimeType.TIME_POINT, TimeType.INTERVAL, TimeType.COMPUTED_INTERVAL]);
     });
 });

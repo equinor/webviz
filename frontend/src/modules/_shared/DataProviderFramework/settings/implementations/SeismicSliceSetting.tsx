@@ -26,6 +26,10 @@ function isAxisValueValid(val: number, [min, max, step]: [number, number, number
     return val >= min && val <= max && (val - min) % step === 0;
 }
 
+export function areSliceCoordinatesValid(coordinates: [number, number, number], bounds: ValueConstraintsType): boolean {
+    return coordinates.every((val, index) => isAxisValueValid(val, bounds[index]));
+}
+
 export class SeismicSliceSetting implements CustomSettingImplementation<ValueType, ValueType, ValueConstraintsType> {
     valueConstraintsIntersectionReducerDefinition = {
         reducer: (accumulator: ValueConstraintsType, valueConstraints: ValueConstraintsType) => {
@@ -122,7 +126,7 @@ export class SeismicSliceSetting implements CustomSettingImplementation<ValueTyp
         if (!value || !Array.isArray(value.value) || value.value.length !== 3) {
             return false;
         }
-        return value.value.every((val, index) => isAxisValueValid(val, valueConstraints[index]));
+        return areSliceCoordinatesValid(value.value, valueConstraints);
     }
 
     makeComponent(): (props: SettingComponentProps<ValueType, ValueConstraintsType>) => React.ReactNode {
