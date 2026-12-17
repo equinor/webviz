@@ -1,4 +1,39 @@
+import { parseHex } from "culori";
+
 import type { SeismicFencePolyline_api } from "@api";
+import { type ColorScale, ColorScaleType } from "@lib/utils/ColorScale";
+
+// Sample in palette space so both sides of an asymmetric diverging scale get equal resolution.
+const CONTINUOUS_COLOR_INTERVALS = 4096;
+
+export function makeSeismicPixelLookup(colorScale: ColorScale, opacityPercent: number): (value: number) => number {
+    const discrete = colorScale.getType() === ColorScaleType.Discrete;
+    const steps = colorScale.getNumSteps();
+    const discreteColors = discrete ? colorScale.sampleColors(steps) : null;
+    const palette = colorScale.getColorPalette();
+    const count = discreteColors ? discreteColors.length : CONTINUOUS_COLOR_INTERVALS + 1;
+    const rgba = new Uint8ClampedArray(count * 4);
+    const alpha = (opacityPercent / 100) * 255;
+
+    for (let i = 0; i < count; i++) {
+        const hex = discreteColors ? discreteColors[i] : palette.getInterpolatedColor(i / CONTINUOUS_COLOR_INTERVALS);
+        const rgb = parseHex(hex);
+        if (!rgb) {
+            throw new Error(`Invalid seismic color: ${hex}`);
+        }
+        rgba.set([rgb.r * 255, rgb.g * 255, rgb.b * 255, alpha], i * 4);
+    }
+
+    // Read and write the same four bytes per pixel without assuming a byte order.
+    const pixels = new Uint32Array(rgba.buffer);
+    return (value) => {
+        const normalized = colorScale.getNormalizedValue(value);
+        const index = discrete
+            ? Math.min(Math.floor(normalized * steps), count - 1)
+            : Math.round(normalized * CONTINUOUS_COLOR_INTERVALS);
+        return pixels[index];
+    };
+}
 
 /**
  * Create seismic fence polyline object from polyline XY coordinates.

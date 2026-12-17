@@ -7,13 +7,12 @@ import type {
     SeismicInfo,
 } from "@equinor/esv-intersection";
 import { CanvasLayer, findIndexOfSample, getSeismicInfo, getSeismicOptions } from "@equinor/esv-intersection";
-import type { Rgb } from "culori";
-import { parse } from "culori";
 
 import type { ColorScale } from "@lib/utils/ColorScale";
 import {
     createSeismicSliceImageDatapointsArrayFromFenceTracesArray,
     createSeismicSliceImageYAxisValuesArrayForFence,
+    makeSeismicPixelLookup,
 } from "@modules/_shared/Intersection/seismicIntersectionUtils";
 
 // Options for generating seismic slice image using generateSeismicSliceImage
@@ -244,12 +243,12 @@ export class SeismicLayer extends CanvasLayer<SeismicLayerData> {
 
         // Generate image
         const imageDataUint8Arr = new Uint8ClampedArray(width * height * 4);
+        const pixels = new Uint32Array(imageDataUint8Arr.buffer);
+        const pixelForValue = makeSeismicPixelLookup(colorScale, opacityPercent);
 
         let pos = options?.isLeftToRight ? trajectory[0][0] : trajectory[trajectory.length - 1][0];
 
         const step = (length / width) * (options?.isLeftToRight ? -1 : 1);
-
-        const black: [number, number, number] = [0, 0, 0];
 
         for (let x = 0; x < width; x++) {
             const index = findIndexOfSample(trajectory, pos);
@@ -264,32 +263,12 @@ export class SeismicLayer extends CanvasLayer<SeismicLayerData> {
             const dx = pos - x1;
             const ratio = dx / span;
 
-            let val1: number;
-            let val2: number;
-            let val: number;
-            let color: [number, number, number];
-            let opacity: number;
-
-            let offset = x * 4;
-
             for (let y = 0; y < height; y++) {
-                val1 = dp[y]?.[index];
-                val2 = dp[y]?.[index + 1];
-                color = black;
-                opacity = 0;
+                const val1 = dp[y]?.[index];
+                const val2 = dp[y]?.[index + 1];
                 if (val1 !== undefined && val2 !== undefined) {
-                    val = val1 * (1 - ratio) + val2 * ratio;
-                    const hexColor = colorScale.getColorForValue(val);
-                    const rgbColor = parse(hexColor) as Rgb | undefined;
-                    if (rgbColor) {
-                        color = [rgbColor.r * 255, rgbColor.g * 255, rgbColor.b * 255];
-                        opacity = (opacityPercent / 100.0) * 255.0;
-                    }
+                    pixels[y * width + x] = pixelForValue(val1 * (1 - ratio) + val2 * ratio);
                 }
-
-                imageDataUint8Arr.set([color[0], color[1], color[2], opacity], offset);
-
-                offset += width * 4;
             }
             pos += step;
         }

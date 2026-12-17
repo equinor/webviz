@@ -81,7 +81,11 @@ export class ColorScale {
         this._steps = options.steps;
     }
 
-    private calcNormalizedValue(value: number, min: number, max: number): number {
+    getNormalizedValue(value: number): number {
+        const min = this._min;
+        const max = this._max;
+        value = Math.min(Math.max(value, min), max);
+
         if (this._gradientType === ColorScaleGradientType.Sequential) {
             if (max === min) {
                 return 1;
@@ -111,21 +115,12 @@ export class ColorScale {
     }
 
     getColorForValue(value: number): string {
-        // Clamp colors
-        if (value < this._min) {
-            value = this._min;
-        }
-        if (value > this._max) {
-            value = this._max;
-        }
-
+        const normalizedValue = this.getNormalizedValue(value);
         if (this._type === ColorScaleType.Discrete) {
             const colors = this.sampleColors(this._steps);
-            const normalizedValue = this.calcNormalizedValue(value, this._min, this._max);
             const colorIndex = Math.min(Math.floor(normalizedValue * this._steps), colors.length - 1);
             return colors[colorIndex];
         } else {
-            const normalizedValue = this.calcNormalizedValue(value, this._min, this._max);
             // Clamp normalized value to [0,1] to avoid out of bounds errors
             const clampedNormalizedValue = Math.min(Math.max(normalizedValue, 0), 1);
             return this._colorPalette.getInterpolatedColor(clampedNormalizedValue);
