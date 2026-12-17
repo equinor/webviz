@@ -42,7 +42,11 @@ import { WellboreDepthFilterSetting } from "../implementations/WellboreDepthFilt
 import { Setting } from "../settingsDefinitions";
 
 import { SettingRegistry } from "./_SettingRegistry";
-import { makeIdentityDpfDashboardSettingAdapter, makeTimePointDpfDashboardSettingAdapter } from "./dashboardSettingAdapters";
+import {
+    makeIdentityDpfDashboardSettingAdapter,
+    makeTimeIntervalDpfDashboardSettingAdapter,
+    makeTimePointDpfDashboardSettingAdapter,
+} from "./dashboardSettingAdapters";
 
 const FLUID_CONTACT_LABELS: Record<InitialFluidContactType_api, string> = {
     [InitialFluidContactType_api.FGL]: "Free gas level",
@@ -161,7 +165,9 @@ SettingRegistry.registerSetting(Setting.TIME_OR_INTERVAL, "Time or Interval", Ti
 SettingRegistry.registerSetting(Setting.TIME_POINT, "Time Point", TimeOrIntervalSetting, {
     dashboardSettingAdapter: makeTimePointDpfDashboardSettingAdapter(),
 });
-SettingRegistry.registerSetting(Setting.TIME_INTERVAL, "Time Interval", TimeOrIntervalSetting);
+SettingRegistry.registerSetting(Setting.TIME_INTERVAL, "Time Interval", TimeOrIntervalSetting, {
+    dashboardSettingAdapter: makeTimeIntervalDpfDashboardSettingAdapter(),
+});
 SettingRegistry.registerSetting(Setting.TIME_POINT_PAIR, "Time Steps", TimePointPairSetting);
 
 SettingRegistry.registerSetting(Setting.WELLBORE_PICKS, "Wellbore Picks", DrilledWellborePicksSetting);

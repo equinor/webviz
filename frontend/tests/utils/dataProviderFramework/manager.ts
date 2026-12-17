@@ -15,7 +15,7 @@ export const GROUP_COLORS = ["#group-color-1", "#group-color-2", "#group-color-3
 function makeFakeWorkbenchSession(): WorkbenchSession {
     return {
         getPublishSubscribeDelegate: () => new PublishSubscribeDelegate(),
-        getEnsembleSet: () => ({ getRegularEnsembleArray: () => [] }),
+        getEnsembleSet: () => ({ getRegularEnsembleArray: () => [], findEnsemble: () => undefined }),
         getUserCreatedItems: () => ({
             getIntersectionPolylines: () => ({ subscribe: () => () => {}, getPolylines: () => [] }),
         }),
@@ -29,13 +29,16 @@ function makeFakeWorkbenchSettings(): WorkbenchSettings {
     } as unknown as WorkbenchSettings;
 }
 
-export function makeDataProviderManager(globalSettings: Partial<GlobalSettings> = {}): DataProviderManager {
+export function makeDataProviderManager(
+    globalSettings: Partial<GlobalSettings> = {},
+    dashboardSettingsService = new DashboardSettingsService(),
+): DataProviderManager {
     // Without retries, a failing request fails right away instead of after TanStack's retry delays
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const manager = new DataProviderManager(
         makeFakeWorkbenchSession(),
         makeFakeWorkbenchSettings(),
-        new DashboardSettingsService(),
+        dashboardSettingsService,
         queryClient,
     );
     for (const [key, value] of Object.entries(globalSettings)) {

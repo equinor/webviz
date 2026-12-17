@@ -2,15 +2,39 @@ import { describe, expect, test, vi } from "vitest";
 
 import { DashboardSettingsService } from "@framework/DashboardSettings/DashboardSettingsService";
 import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
+import { TIME_INTERVAL_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/timeInterval";
 import {
     SettingManager,
     SettingTopic,
 } from "@modules/_shared/DataProviderFramework/framework/SettingManager/SettingManager";
 import { TimeOrIntervalSetting } from "@modules/_shared/DataProviderFramework/settings/implementations/TimeOrIntervalSetting";
+import { SettingRegistry } from "@modules/_shared/DataProviderFramework/settings/SettingRegistry";
 import { makeTimePointDpfDashboardSettingAdapter } from "@modules/_shared/DataProviderFramework/settings/SettingRegistry/dashboardSettingAdapters";
 import { Setting } from "@modules/_shared/DataProviderFramework/settings/settingsDefinitions";
 
 describe("Dashboard setting contributions", () => {
+    test("an interval offered by only one layer is unavailable elsewhere, not replaced by a local interval", () => {
+        const service = new DashboardSettingsService();
+        const interval = service.addSetting(TIME_INTERVAL_DASHBOARD_SETTING);
+        const fence = SettingRegistry.makeSetting(Setting.TIME_INTERVAL);
+        const surface = SettingRegistry.makeSetting(Setting.TIME_INTERVAL);
+        fence.setValueConstraints(["2018-01-01/2019-01-01"]);
+        surface.setValueConstraints(["2018-01-01/2020-01-01"]);
+        fence.connectDashboardSettingsService(service);
+        surface.connectDashboardSettingsService(service);
+
+        interval.setValue("2018-01-01/2020-01-01");
+        expect(surface.getValue()).toBe("2018-01-01/2020-01-01");
+        expect(fence.getValue()).toBeNull();
+        expect(fence.isValueValid()).toBe(false);
+
+        fence.updateAttributes({ visible: false });
+        expect(interval.getConstraints()).toEqual(["2018-01-01/2020-01-01"]);
+        surface.setValueConstraints(["NO_TIME"]);
+        expect(interval.getConstraints()).toEqual([]);
+        expect(surface.isDashboardControlled()).toBe(false);
+    });
+
     test("are withdrawn while the setting is hidden, and restored once it is shown again", () => {
         const dashboardSettingsService = new DashboardSettingsService();
         const time = dashboardSettingsService.addSetting(TIME_DASHBOARD_SETTING);

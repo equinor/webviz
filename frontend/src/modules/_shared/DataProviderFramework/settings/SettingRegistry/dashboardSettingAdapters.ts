@@ -1,6 +1,7 @@
 import type { DashboardSettingDefinition } from "@framework/DashboardSettings/DashboardSettingDefinition";
 import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
-import { isoStringToTimestampUtcMs } from "@framework/utils/timestampUtils";
+import { TIME_INTERVAL_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/timeInterval";
+import { isoStringToTimestampUtcMs, timestampUtcMsToCompactIsoString } from "@framework/utils/timestampUtils";
 
 /**
  * Connects a DPF setting type to a dashboard setting. While the dashboard setting is active on the
@@ -50,6 +51,38 @@ export function makeIdentityDpfDashboardSettingAdapter<TValue, TConstraints>(
 // parse to a timestamp.
 function isTimePoint(option: string): boolean {
     return !Number.isNaN(isoStringToTimestampUtcMs(option));
+}
+
+// Compare both endpoints in UTC, but keep the provider's original spelling for its API request.
+function dashboardInterval(option: string): string | null {
+    const parts = option.split("/");
+    if (parts.length !== 2) {
+        return null;
+    }
+    const [start, end] = parts.map(isoStringToTimestampUtcMs);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) {
+        return null;
+    }
+    return `${timestampUtcMsToCompactIsoString(start)}/${timestampUtcMsToCompactIsoString(end)}`;
+}
+
+export function makeTimeIntervalDpfDashboardSettingAdapter(): DpfDashboardSettingAdapter<
+    string | null,
+    string[],
+    string | null,
+    readonly string[]
+> {
+    return {
+        definition: TIME_INTERVAL_DASHBOARD_SETTING,
+        mapValueConstraintsToDashboardConstraints: (options) => {
+            const intervals = options.map(dashboardInterval).filter((interval) => interval !== null);
+            return intervals.length > 0 ? intervals : null;
+        },
+        followsDashboardValue: (_dashboardValue, _localValue, options) =>
+            options === null || options.some((option) => dashboardInterval(option) !== null),
+        mapDashboardValueToInternalValue: (value, options) =>
+            value === null ? null : options.find((option) => dashboardInterval(option) === value) ?? null,
+    };
 }
 
 // For settings with ISO time string options (`TIME_POINT`, `TIME_OR_INTERVAL`): contributes the time

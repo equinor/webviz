@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { type SeismicCubeMeta_api, SeismicRepresentation_api } from "@api";
+import {
+    type SeismicCubeMeta_api,
+    SeismicRepresentation_api,
+    SurfaceAttributeType_api,
+    SurfaceTimeType_api,
+} from "@api";
+import { DashboardSettingsService } from "@framework/DashboardSettings/DashboardSettingsService";
+import { TIME_INTERVAL_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/timeInterval";
 import { EnsembleFingerprintStore } from "@framework/EnsembleFingerprintStore";
 import { RegularEnsemble } from "@framework/RegularEnsemble";
 import { IntersectionType } from "@framework/types/intersection";
@@ -85,7 +92,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-function createManager() {
+function createManager(dashboardSettingsService?: DashboardSettingsService) {
     const ensemble = new RegularEnsemble(
         "asset",
         ["field"],
@@ -99,12 +106,15 @@ function createManager() {
         null,
         "",
     );
-    const manager = makeDataProviderManager({
-        fieldId: "field",
-        ensembles: [ensemble],
-        realizationFilterFunction: () => [0],
-        intersectionPolylines: [polyline],
-    });
+    const manager = makeDataProviderManager(
+        {
+            fieldId: "field",
+            ensembles: [ensemble],
+            realizationFilterFunction: () => [0],
+            intersectionPolylines: [polyline],
+        },
+        dashboardSettingsService,
+    );
     const cubes = [
         { ...cube("2017-01-01"), isDepth: false },
         { ...cube("2019-01-01"), representation: SeismicRepresentation_api.OBSERVED_CASE },
@@ -115,12 +125,25 @@ function createManager() {
         cube(commonInterval),
     ];
     vi.spyOn(manager.getQueryClient(), "fetchQuery").mockImplementation(async ({ queryKey }) => {
-        if (
-            queryKey[0] &&
-            typeof queryKey[0] === "object" &&
-            "_id" in queryKey[0] &&
-            queryKey[0]._id === "getGridModelsInfo"
-        ) {
+        const [key] = queryKey;
+        if (!key || typeof key !== "object" || !("_id" in key)) {
+            throw new Error("Missing metadata query id");
+        }
+        if (key._id === "getObservedSurfacesMetadata") {
+            return {
+                surfaces: [
+                    {
+                        name: "Top reservoir",
+                        attribute: { kind: "TAGNAME", tag_name: "Amplitude" },
+                        attribute_type: SurfaceAttributeType_api.SEISMIC,
+                        time_type: SurfaceTimeType_api.INTERVAL,
+                    },
+                ],
+                surface_names_in_strat_order: ["Top reservoir"],
+                time_intervals_iso_str: [commonInterval, `${first}T00:00:00Z/${second}Z`],
+            };
+        }
+        if (key._id === "getGridModelsInfo") {
             return [
                 {
                     grid_name: "Grid",
@@ -133,7 +156,10 @@ function createManager() {
                 },
             ];
         }
-        return cubes;
+        if (key._id === "getSeismicCubeMetaList") {
+            return cubes;
+        }
+        throw new Error(`Unexpected metadata query: ${key._id}`);
     });
     return manager;
 }
@@ -149,6 +175,69 @@ function layerState(dataProviderType: string, settings: Record<string, string>) 
         settings,
     } as const;
 }
+
+test("one dashboard interval controls an Intersection fence and a 2D Viewer Seismic 4D surface", async () => {
+    const service = new DashboardSettingsService();
+    const fence = createManager(service);
+    const map = createManager(service);
+    const fetchData = vi.spyOn(ScopedQueryController.prototype, "fetchQuery").mockResolvedValue({
+        fence_traces_b64arr: traces,
+        values_b64arr: traces,
+    });
+    const dashboardInterval = service.addSetting(TIME_INTERVAL_DASHBOARD_SETTING);
+    fence.deserializeState(
+        managerState([
+            sharedSetting("Shared interval", Setting.TIME_INTERVAL, commonInterval),
+            layerState(DataProviderType.INTERSECTION_SEISMIC, {
+                intersection,
+                [Setting.TIME_TYPE]: JSON.stringify(TimeType.INTERVAL),
+            }),
+        ]),
+    );
+    map.deserializeState(
+        managerState([
+            layerState(DataProviderType.SEISMIC_4D_SURFACE, {
+                [Setting.TIME_INTERVAL]: JSON.stringify(commonInterval),
+            }),
+        ]),
+    );
+    await settle(fence);
+    await settle(map);
+
+    const fenceTime = getProviderSetting(
+        findProvider(fence, DataProviderType.INTERSECTION_SEISMIC),
+        Setting.TIME_INTERVAL,
+    );
+    const mapTime = getProviderSetting(findProvider(map, DataProviderType.SEISMIC_4D_SURFACE), Setting.TIME_INTERVAL);
+    expect(dashboardInterval.getConstraints()).toEqual([`${first}/2019-01-01`, `${interval}Z`]);
+    expect(fenceTime.getValue()).toBe(commonInterval);
+    expect(mapTime.getValue()).toBe(commonInterval);
+    fetchData.mockClear();
+    dashboardInterval.setValue(`${interval}Z`);
+    await settle(fence);
+    await settle(map);
+
+    expect(fetchData).toHaveBeenCalledTimes(2);
+    expect(fetchData.mock.calls.map(([options]) => options.queryKey[0])).toEqual(
+        expect.arrayContaining([
+            expect.objectContaining({ query: expect.objectContaining({ time_or_interval_str: interval }) }),
+            expect.objectContaining({
+                query: expect.objectContaining({
+                    surf_addr_str: expect.stringContaining(`${first}T00:00:00Z/${second}Z`),
+                }),
+            }),
+        ]),
+    );
+    const saved = service.serializeState();
+    service.removeSetting(TIME_INTERVAL_DASHBOARD_SETTING);
+    await settle(map);
+    expect(fenceTime.getValue()).toBe(commonInterval);
+    expect(mapTime.getValue()).toBe(commonInterval);
+    service.deserializeState(saved);
+    await settle(fence);
+    expect(mapTime.getValue()).toBe(`${first}T00:00:00Z/${second}Z`);
+    expect(fenceTime.getValue()).toBe(`${first}T00:00:00/${second}`);
+});
 
 test("grid and seismic share only matching surveys and stop fetching when intervals are disjoint", async () => {
     const manager = createManager();

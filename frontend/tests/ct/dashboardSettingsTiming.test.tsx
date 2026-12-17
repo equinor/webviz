@@ -117,6 +117,15 @@ test.describe("Dashboard-controlled DPF setting", () => {
 });
 
 test.describe("Dashboard settings panel", () => {
+    test("adds a time interval and browses stored pairs independently of the time slider", async ({ mount, page }) => {
+        const panel = await mount(<DashboardSettingsPanelHarness />);
+        await panel.getByRole("button", { name: "Add a dashboard setting" }).click();
+        await page.getByRole("menuitem", { name: "Time interval" }).click();
+        await expect(panel.getByRole("combobox")).toHaveValue("2018-01-01/2019-01-01");
+        await panel.getByRole("button", { name: "Next option" }).click();
+        await expect(panel.getByRole("combobox")).toHaveValue("2019-01-01/2020-01-01");
+    });
+
     test("keeps a setting that never settles removable, while its value can't be changed", async ({ mount }) => {
         const component = await mount(<DashboardSettingsPanelHarness />);
 

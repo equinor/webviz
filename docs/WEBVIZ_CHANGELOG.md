@@ -9,6 +9,7 @@
 
 ### Added
 
+- **Dashboard settings**: Use "Time interval" to browse stored intervals across layers, for example a Seismic 4D surface in the 2D Viewer and a seismic fence set to Interval in Intersection.
 - **Connection status**: A notification now appears when your browser loses its network connection and updates when the connection returns.
 - **Inplace Volumes Table**: Added P50 as a statistic (included by default in new tables). Statistics in Inplace Volumes tables and selectors are now ordered Mean, P90, P50, P10, Min, Max, Stddev.
 
