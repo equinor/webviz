@@ -58,9 +58,10 @@ export function createSeismicLayerItemsMaker({
     any
 >): EsvLayerItemsMaker | null {
     const fenceData = getData();
-    const colorScale = getSetting(Setting.COLOR_SCALE)?.colorScale;
+    const colorScaleSpec = getSetting(Setting.SEISMIC_COLOR_SCALE);
+    const colorScale = colorScaleSpec?.colorScale;
     const colorOpacityPercent = getSetting(Setting.OPACITY_PERCENT) ?? 100;
-    const useCustomColorScaleBoundaries = getSetting(Setting.COLOR_SCALE)?.areBoundariesUserDefined ?? false;
+    const useCustomColorScaleBoundaries = colorScaleSpec?.areBoundariesUserDefined ?? false;
     const attribute = getSetting(Setting.ATTRIBUTE);
     const valueRange = getDataValueRange();
 

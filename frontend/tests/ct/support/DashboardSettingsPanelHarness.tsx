@@ -7,6 +7,7 @@ import { ActiveDashboardContext } from "@framework/internal/components/ActiveDas
 import { ActiveSessionContext } from "@framework/internal/components/ActiveSessionBoundary";
 import { DashboardSettingsPanel } from "@framework/internal/components/LeftSettingsPanel/private-components/dashboardSettingsPanel";
 import type { Dashboard } from "@framework/internal/Dashboard";
+import { PrivateWorkbenchSettings } from "@framework/internal/PrivateWorkbenchSettings";
 import type { PrivateWorkbenchSession } from "@framework/internal/WorkbenchSession/PrivateWorkbenchSession";
 import { PublishSubscribeDelegate } from "@lib/utils/PublishSubscribeDelegate";
 import { SettingRegistry } from "@modules/_shared/DataProviderFramework/settings/SettingRegistry";
@@ -32,8 +33,10 @@ export function DashboardSettingsPanelHarness(): React.JSX.Element {
         interval.connectDashboardSettingsService(dashboardSettingsService);
 
         const dashboard = { getDashboardSettingsService: () => dashboardSettingsService } as unknown as Dashboard;
+        const workbenchSettings = new PrivateWorkbenchSettings();
         // Not in snapshot mode
         const session = {
+            getWorkbenchSettings: () => workbenchSettings,
             getPublishSubscribeDelegate: () => new PublishSubscribeDelegate(),
             makeSnapshotGetter: () => () => false,
         } as unknown as PrivateWorkbenchSession;

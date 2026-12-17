@@ -18,7 +18,9 @@ function toIndex(sliderValue: number | readonly number[]): number {
  * A discrete slider over the available time points (one step per time point), for the dashboard time
  * setting.
  */
-export function DashboardTimeSlider(props: DashboardSettingComponentProps<number | null, readonly number[]>) {
+export function DashboardTimeSlider(
+    props: Omit<DashboardSettingComponentProps<number | null, readonly number[]>, "workbenchSettings">,
+) {
     const timestamps = props.constraints;
 
     // Follows the slider right away, while the commit to the dashboard is debounced

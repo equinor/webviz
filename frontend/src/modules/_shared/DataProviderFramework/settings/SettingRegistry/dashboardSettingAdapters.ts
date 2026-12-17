@@ -39,12 +39,12 @@ export type DpfDashboardSettingAdapter<TInternalValue, TValueConstraints, TDashb
 // For settings whose internal value and constraints already have the dashboard setting's shape.
 export function makeIdentityDpfDashboardSettingAdapter<TValue, TConstraints>(
     definition: DashboardSettingDefinition<TValue, TConstraints>,
-): DpfDashboardSettingAdapter<TValue, TConstraints, TValue, TConstraints> {
+) {
     return {
         definition,
         mapValueConstraintsToDashboardConstraints: (valueConstraints) => valueConstraints,
         mapDashboardValueToInternalValue: (dashboardValue) => dashboardValue,
-    };
+    } satisfies DpfDashboardSettingAdapter<TValue, TConstraints, TValue, TConstraints>;
 }
 
 // Time options are ISO strings, possibly mixed with intervals or "NO_TIME" - only actual time points
@@ -81,7 +81,7 @@ export function makeTimeIntervalDpfDashboardSettingAdapter(): DpfDashboardSettin
         followsDashboardValue: (_dashboardValue, _localValue, options) =>
             options === null || options.some((option) => dashboardInterval(option) !== null),
         mapDashboardValueToInternalValue: (value, options) =>
-            value === null ? null : options.find((option) => dashboardInterval(option) === value) ?? null,
+            value === null ? null : (options.find((option) => dashboardInterval(option) === value) ?? null),
     };
 }
 

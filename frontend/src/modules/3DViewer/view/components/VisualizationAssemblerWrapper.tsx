@@ -45,6 +45,7 @@ import type { DataProviderManager } from "@modules/_shared/DataProviderFramework
 import { useVisualizationAssemblerProduct } from "@modules/_shared/DataProviderFramework/hooks/useVisualizationProduct";
 import { makeColorScaleAnnotation } from "@modules/_shared/DataProviderFramework/visualization/annotations/makeColorScaleAnnotation";
 import { makeDepthColorScaleAnnotation } from "@modules/_shared/DataProviderFramework/visualization/annotations/makeDepthColorScaleAnnotation";
+import { makeSeismicColorScaleAnnotation } from "@modules/_shared/DataProviderFramework/visualization/annotations/makeSeismicColorScaleAnnotation";
 import { makePolygonDataBoundingBox } from "@modules/_shared/DataProviderFramework/visualization/boundingBoxes/makePolygonDataBoundingBox";
 import { makeRealizationGridBoundingBox } from "@modules/_shared/DataProviderFramework/visualization/boundingBoxes/makeRealizationGridBoundingBox";
 import { makeSurfaceLayerBoundingBox } from "@modules/_shared/DataProviderFramework/visualization/boundingBoxes/makeSurfaceLayerBoundingBox";
@@ -132,7 +133,7 @@ VISUALIZATION_ASSEMBLER.registerDataProviderTransformers(
 );
 VISUALIZATION_ASSEMBLER.registerDataProviderTransformers(CustomDataProviderType.SEISMIC_SLICES, SeismicSlicesProvider, {
     transformToVisualization: makeSeismicSlicesLayer,
-    transformToAnnotations: makeColorScaleAnnotation,
+    transformToAnnotations: (args) => makeSeismicColorScaleAnnotation(args, 0),
     transformToBoundingBox: makeSeismicSlicesBoundingBox,
 });
 VISUALIZATION_ASSEMBLER.registerDataProviderTransformers(
@@ -150,7 +151,7 @@ VISUALIZATION_ASSEMBLER.registerDataProviderTransformers(
     IntersectionSeismicProvider,
     {
         transformToVisualization: makeSeismicIntersectionMeshLayer,
-        transformToAnnotations: makeColorScaleAnnotation,
+        transformToAnnotations: (args) => makeSeismicColorScaleAnnotation(args, 0),
         transformToBoundingBox: makeIntersectionSeismicBoundingBox,
         transformToHoverVisualization: makeIntersectionSeismicHoverVisualizationFunction,
     },

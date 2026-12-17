@@ -1,5 +1,5 @@
 import { hashKey } from "@tanstack/react-query";
-import { isEqual } from "lodash-es";
+import { isEqual, omit } from "lodash-es";
 
 import type { Options, GetStatisticalSurfaceDataHybridData_api } from "@api";
 import {
@@ -96,8 +96,14 @@ export class SeismicSurfaceProvider implements CustomDataProviderImplementation<
         return SeismicSurfaceTypeToNameMap[this._surfaceType as keyof typeof SeismicSurfaceTypeToNameMap];
     }
 
-    doSettingsChangesRequireDataRefetch(prevSettings: SettingsWithTypes, newSettings: SettingsWithTypes): boolean {
-        return !isEqual(prevSettings, newSettings);
+    doSettingsChangesRequireDataRefetch(
+        prevSettings: SettingsWithTypes | null,
+        newSettings: SettingsWithTypes,
+    ): boolean {
+        return (
+            !prevSettings ||
+            !isEqual(omit(prevSettings, Setting.SEISMIC_COLOR_SCALE), omit(newSettings, Setting.SEISMIC_COLOR_SCALE))
+        );
     }
 
     makeValueRange({

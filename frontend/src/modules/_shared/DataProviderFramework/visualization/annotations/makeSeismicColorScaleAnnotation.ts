@@ -5,26 +5,21 @@ import type {
 } from "@modules/_shared/DataProviderFramework/visualization/VisualizationAssembler";
 import { ColorScaleWithName } from "@modules/_shared/utils/ColorScaleWithName";
 
-export function makeSeismicColorScaleAnnotation({
-    getSetting,
-    getDataValueRange,
-    id,
-    name,
-    isLoading,
-}: TransformerArgs<[Setting.SEISMIC_COLOR_SCALE], any>): Annotation[] {
-    const colorScale = getSetting(Setting.SEISMIC_COLOR_SCALE)?.colorScale;
-    const useCustomColorScaleBoundaries = getSetting(Setting.SEISMIC_COLOR_SCALE)?.areBoundariesUserDefined ?? false;
+export function makeSeismicColorScaleAnnotation(
+    { getSetting, getDataValueRange, id, name, isLoading }: TransformerArgs<[Setting.SEISMIC_COLOR_SCALE], any>,
+    automaticMidPoint?: number,
+): Annotation[] {
+    const specification = getSetting(Setting.SEISMIC_COLOR_SCALE);
     const valueRange = getDataValueRange();
 
-    if (!colorScale || !valueRange || isLoading) {
+    if (!specification || !valueRange || isLoading) {
         return [];
     }
 
-    // Adjust color scale boundaries
-    const adjustedColorScale = colorScale.clone();
-    if (!useCustomColorScaleBoundaries) {
+    const adjustedColorScale = specification.colorScale.clone();
+    if (!specification.areBoundariesUserDefined) {
         const [min, max] = valueRange;
-        const mid = min + (max - min) / 2;
+        const mid = automaticMidPoint ?? min + (max - min) / 2;
         adjustedColorScale.setRangeAndMidPoint(min, max, mid);
     }
 

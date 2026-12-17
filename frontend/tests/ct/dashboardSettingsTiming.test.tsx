@@ -117,6 +117,29 @@ test.describe("Dashboard-controlled DPF setting", () => {
 });
 
 test.describe("Dashboard settings panel", () => {
+    test("shares a seismic range only when Customize range is enabled", async ({ mount, page }) => {
+        const panel = await mount(<DashboardSettingsPanelHarness />);
+        await panel.getByRole("button", { name: "Add a dashboard setting" }).click();
+        await page.getByRole("menuitem", { name: "Seismic color scale" }).click();
+        await expect(panel.getByText("Range: per layer")).toBeVisible();
+
+        const preview = panel.locator("svg:has(linearGradient)");
+        await preview.click();
+        const dialog = page.getByRole("dialog", { name: "Color Scale Selector" });
+        await dialog.getByRole("switch", { name: "Customize range" }).click();
+        const values = { Min: "-20", "Mid point": "-2", Max: "10" };
+        for (const [label, value] of Object.entries(values)) {
+            const input = dialog.getByRole("group", { name: label }).getByRole("textbox");
+            await input.press("ControlOrMeta+a");
+            await input.pressSequentially(value);
+            await input.press("Tab");
+        }
+        await dialog.getByRole("button", { name: "Apply" }).click();
+        await expect(panel.getByText("Range: -20 to 10")).toBeVisible();
+        await preview.click();
+        await expect(dialog.getByRole("group", { name: "Mid point" }).getByRole("textbox")).toHaveValue("-2");
+    });
+
     test("adds a time interval and browses stored pairs independently of the time slider", async ({ mount, page }) => {
         const panel = await mount(<DashboardSettingsPanelHarness />);
         await panel.getByRole("button", { name: "Add a dashboard setting" }).click();

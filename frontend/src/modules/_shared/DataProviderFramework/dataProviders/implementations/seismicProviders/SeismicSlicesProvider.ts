@@ -1,10 +1,8 @@
 import { isEqual } from "lodash-es";
 
 import { type SeismicCubeMeta_api, getSeismicSlicesOptions } from "@api";
-import { defaultContinuousDivergingColorPalettes } from "@framework/utils/colorPalettes";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 import { assertNonNull } from "@lib/utils/assertNonNull";
-import { ColorScale, ColorScaleGradientType, ColorScaleType } from "@lib/utils/ColorScale";
 import { NO_UPDATE } from "@modules/_shared/DataProviderFramework/delegates/_utils/Dependency";
 import type {
     CustomDataProviderImplementation,
@@ -22,7 +20,7 @@ import { type SeismicSliceData_trans, transformSeismicSlice } from "./transformS
 const seismicSlicesSettings = [
     ...seismicCubeSettings,
     Setting.SEISMIC_SLICES,
-    Setting.COLOR_SCALE,
+    Setting.SEISMIC_COLOR_SCALE,
     Setting.OPACITY_PERCENT,
 ] as const;
 export type SeismicSlicesSettings = typeof seismicSlicesSettings;
@@ -47,22 +45,7 @@ export class SeismicSlicesProvider implements CustomDataProviderImplementation<
     settings = seismicSlicesSettings;
 
     getDefaultSettingsValues() {
-        const defaultColorPalette =
-            defaultContinuousDivergingColorPalettes.find((elm) => elm.getId() === "red-to-blue") ??
-            defaultContinuousDivergingColorPalettes[0];
-
-        const defaultColorScale = new ColorScale({
-            colorPalette: defaultColorPalette,
-            gradientType: ColorScaleGradientType.Diverging,
-            type: ColorScaleType.Continuous,
-            steps: 10,
-        });
-
         return {
-            [Setting.COLOR_SCALE]: {
-                colorScale: defaultColorScale,
-                areBoundariesUserDefined: false,
-            },
             [Setting.OPACITY_PERCENT]: 100,
         };
     }

@@ -197,6 +197,7 @@ export class SeismicLayer extends CanvasLayer<SeismicLayerData> {
             `${data.propertyName}|${data.propertyUnit}|${data.opacityPercent}|` +
             `${h}|` +
             `${JSON.stringify(data.trajectoryFenceProjection)}|` +
+            `${data.colorScale.getColorPalette().getId()}|` +
             `${data.colorScale.getMin()}|${data.colorScale.getMax()}|` +
             `${data.colorScale.getType()}|${data.colorScale.getGradientType()}|` +
             `${data.colorScale.getDivMidPoint()}|${data.colorScale.getNumSteps()}`

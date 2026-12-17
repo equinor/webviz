@@ -138,6 +138,7 @@ type DashboardSettingFieldProps = {
 };
 
 function DashboardSettingField(props: DashboardSettingFieldProps): React.ReactNode {
+    const session = useActiveSession();
     const definition = props.instance.getDefinition();
 
     const value = useDashboardSettingInstanceTopic(props.instance, DashboardSettingInstanceTopic.VALUE);
@@ -172,6 +173,7 @@ function DashboardSettingField(props: DashboardSettingFieldProps): React.ReactNo
                         }}
                     >
                         <definition.Component
+                            workbenchSettings={session.getWorkbenchSettings()}
                             value={value}
                             constraints={constraints}
                             isValueValid={isValueValid ?? true}

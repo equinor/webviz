@@ -9,12 +9,14 @@
 
 ### Added
 
+- **Dashboard settings**: Share a "Seismic color scale" across maps, fences and slices. Enable "Customize range" to use the same limits and midpoint in every view. Otherwise, each layer uses its own range.
 - **Dashboard settings**: Use "Time interval" to browse stored intervals across layers, for example a Seismic 4D surface in the 2D Viewer and a seismic fence set to Interval in Intersection.
 - **Connection status**: A notification now appears when your browser loses its network connection and updates when the connection returns.
 - **Inplace Volumes Table**: Added P50 as a statistic (included by default in new tables). Statistics in Inplace Volumes tables and selectors are now ordered Mean, P90, P50, P10, Min, Max, Stddev.
 
 ### Changed
 
+- **3D and Intersection viewers**: Seismic layers now use a separate color scale from grids. In older sessions, add a shared "Seismic color scale" to replace a shared "Color scale" for seismic layers.
 - **3D and Intersection viewers**: Seismic and grid layers can now share a time step or stored time interval. In older sessions, replace a shared "Date" with "Time step" or "Time interval" and keep "Time type" separate if a grid needs a computed interval.
 - **Design matrix parameters**: Numeric design matrix parameters are now treated as continuous instead of discrete, and are shown on a logarithmic axis when their values resemble a log distribution.
 - **Parameter/Response - Scatter plot**: Logarithmic parameters are now plotted on a logarithmic x-axis.

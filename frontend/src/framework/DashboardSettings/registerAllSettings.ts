@@ -3,3 +3,4 @@
 import "./definitions/realization";
 import "./definitions/time";
 import "./definitions/timeInterval";
+import "./definitions/seismicColorScale";

@@ -1,5 +1,6 @@
 import { InitialFluidContactType_api } from "@api";
 import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
+import { SEISMIC_COLOR_SCALE_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/seismicColorScale";
 import {
     defaultContinuousDivergingColorPalettes,
     defaultContinuousSequentialColorPalettes,
@@ -101,6 +102,7 @@ SettingRegistry.registerSetting(Setting.DEPTH_COLOR_SCALE, "Depth Color Scale", 
     ],
 });
 SettingRegistry.registerSetting(Setting.SEISMIC_COLOR_SCALE, "Seismic Color Scale", ColorScaleSetting, {
+    dashboardSettingAdapter: makeIdentityDpfDashboardSettingAdapter(SEISMIC_COLOR_SCALE_DASHBOARD_SETTING),
     customConstructorParameters: [
         {
             initialColorScale: {

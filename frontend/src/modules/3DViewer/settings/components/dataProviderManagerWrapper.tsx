@@ -69,6 +69,11 @@ export function DataProviderManagerWrapper(props: LayerManagerComponentWrapperPr
             case "color-scale":
                 groupDelegate.prependChild(new SharedSetting(Setting.COLOR_SCALE, null, props.dataProviderManager));
                 return;
+            case "seismic-color-scale":
+                groupDelegate.prependChild(
+                    new SharedSetting(Setting.SEISMIC_COLOR_SCALE, null, props.dataProviderManager),
+                );
+                return;
             case "depth-surface":
                 groupDelegate.prependChild(
                     DataProviderRegistry.makeDataProvider(DataProviderType.DEPTH_SURFACE, props.dataProviderManager),
@@ -411,6 +416,11 @@ const ACTIONS: ActionGroup[] = [
                 identifier: "color-scale",
                 icon: <Icon data={color_palette} fontSize="small" />,
                 label: "Color scale",
+            },
+            {
+                identifier: "seismic-color-scale",
+                icon: <Icon data={color_palette} fontSize="small" />,
+                label: "Seismic color scale",
             },
         ],
     },

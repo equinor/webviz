@@ -7,17 +7,20 @@ import { ColorScaleWithName } from "@modules/_shared/utils/ColorScaleWithName";
 
 import { createGridColorScaleValues, createSeismicColorScaleValues } from "../utils/colorScaleUtils";
 
-function makeColorScaleAnnotation({
+function makeColorScaleAnnotation<TScale extends Setting.COLOR_SCALE | Setting.SEISMIC_COLOR_SCALE>({
     getSetting,
     getDataValueRange,
     id,
     isLoading,
+    scaleSetting,
     createColorScaleValues,
-}: TransformerArgs<[Setting.COLOR_SCALE, Setting.ATTRIBUTE], any, any, any> & {
+}: TransformerArgs<[TScale, Setting.ATTRIBUTE], any, any, any> & {
+    scaleSetting: TScale;
     createColorScaleValues: (valueRange: readonly [number, number]) => { min: number; max: number; mid: number };
 }): Annotation[] {
-    const colorScale = getSetting(Setting.COLOR_SCALE)?.colorScale;
-    const useCustomColorScaleBoundaries = getSetting(Setting.COLOR_SCALE)?.areBoundariesUserDefined ?? false;
+    const colorScaleSpec = getSetting(scaleSetting);
+    const colorScale = colorScaleSpec?.colorScale;
+    const useCustomColorScaleBoundaries = colorScaleSpec?.areBoundariesUserDefined ?? false;
     const valueRange = getDataValueRange();
     const attribute = getSetting(Setting.ATTRIBUTE);
 
@@ -40,15 +43,17 @@ export function makeGridColorScaleAnnotation(
 ): Annotation[] {
     return makeColorScaleAnnotation({
         ...args,
+        scaleSetting: Setting.COLOR_SCALE,
         createColorScaleValues: createGridColorScaleValues,
     });
 }
 
 export function makeSeismicColorScaleAnnotation(
-    args: TransformerArgs<[Setting.COLOR_SCALE, Setting.ATTRIBUTE], any, any, any>,
+    args: TransformerArgs<[Setting.SEISMIC_COLOR_SCALE, Setting.ATTRIBUTE], any, any, any>,
 ): Annotation[] {
     return makeColorScaleAnnotation({
         ...args,
+        scaleSetting: Setting.SEISMIC_COLOR_SCALE,
         createColorScaleValues: createSeismicColorScaleValues,
     });
 }

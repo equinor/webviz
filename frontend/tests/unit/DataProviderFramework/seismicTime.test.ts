@@ -1,3 +1,4 @@
+import { formatHex } from "culori";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import {
@@ -7,10 +8,13 @@ import {
     SurfaceTimeType_api,
 } from "@api";
 import { DashboardSettingsService } from "@framework/DashboardSettings/DashboardSettingsService";
+import { SEISMIC_COLOR_SCALE_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/seismicColorScale";
 import { TIME_INTERVAL_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/timeInterval";
 import { EnsembleFingerprintStore } from "@framework/EnsembleFingerprintStore";
 import { RegularEnsemble } from "@framework/RegularEnsemble";
 import { IntersectionType } from "@framework/types/intersection";
+import { defaultContinuousDivergingColorPalettes } from "@framework/utils/colorPalettes";
+import { ColorScale, ColorScaleGradientType, ColorScaleType } from "@lib/utils/ColorScale";
 import { ScopedQueryController } from "@lib/utils/ScopedQueryController";
 import { CustomDataProviderType } from "@modules/3DViewer/DataProviderFramework/customDataProviderTypes";
 import { DataProviderRegistry } from "@modules/_shared/DataProviderFramework/dataProviders/DataProviderRegistry";
@@ -20,7 +24,10 @@ import { SeismicSlicesProvider } from "@modules/_shared/DataProviderFramework/da
 import type { SharedSetting } from "@modules/_shared/DataProviderFramework/framework/SharedSetting/SharedSetting";
 import { SerializedType } from "@modules/_shared/DataProviderFramework/interfacesAndTypes/serialization";
 import { TimeType } from "@modules/_shared/DataProviderFramework/settings/implementations/TimeTypeSetting";
+import { SettingRegistry } from "@modules/_shared/DataProviderFramework/settings/SettingRegistry";
 import { Setting } from "@modules/_shared/DataProviderFramework/settings/settingsDefinitions";
+import { makeColorMapFunctionFromColorScale } from "@modules/_shared/DataProviderFramework/visualization/utils/colors";
+import { makeSeismicColorScaleAnnotation as makeFenceLegend } from "@modules/Intersection/DataProviderFramework/annotations/makeColorScaleAnnotation";
 
 import {
     findItem,
@@ -175,6 +182,92 @@ function layerState(dataProviderType: string, settings: Record<string, string>) 
         settings,
     } as const;
 }
+
+test("dashboard seismic colors override local and group scales without refetching or affecting other scales", async () => {
+    const service = new DashboardSettingsService();
+    const fence = createManager(service);
+    const map = createManager(service);
+    const slices = createManager(service);
+    const fetchData = vi.spyOn(ScopedQueryController.prototype, "fetchQuery").mockResolvedValue({
+        fence_traces_b64arr: traces,
+        values_b64arr: traces,
+    });
+    const key = Setting.SEISMIC_COLOR_SCALE;
+    const local = SettingRegistry.makeSetting(key).getValue();
+    const groupScale = { colorScale: local?.colorScale.serialize(), areBoundariesUserDefined: true };
+    fence.deserializeState(managerState([layerState(DataProviderType.INTERSECTION_SEISMIC, { intersection })]));
+    map.deserializeState(
+        managerState([
+            sharedSetting("Map colors", key, groupScale),
+            layerState(DataProviderType.SEISMIC_4D_SURFACE, {}),
+        ]),
+    );
+    await settle(fence);
+    await settle(map);
+    fetchData.mockResolvedValue(Array(3).fill({ slice_traces_b64arr: traces }));
+    slices.deserializeState(managerState([layerState(CustomDataProviderType.SEISMIC_SLICES, {})]));
+    await settle(slices);
+    fetchData.mockClear();
+
+    const fenceProvider = findProvider(fence, DataProviderType.INTERSECTION_SEISMIC);
+    const fenceScale = getProviderSetting(fenceProvider, key);
+    const mapScale = getProviderSetting(findProvider(map, DataProviderType.SEISMIC_4D_SURFACE), key);
+    const sliceScale = getProviderSetting(findProvider(slices, CustomDataProviderType.SEISMIC_SLICES), key);
+    const gridScale = SettingRegistry.makeSetting(Setting.COLOR_SCALE);
+    const depthScale = SettingRegistry.makeSetting(Setting.DEPTH_COLOR_SCALE);
+    gridScale.connectDashboardSettingsService(service);
+    depthScale.connectDashboardSettingsService(service);
+
+    const dashboard = service.addSetting(SEISMIC_COLOR_SCALE_DASHBOARD_SETTING);
+    const colorScale = new ColorScale({
+        colorPalette: defaultContinuousDivergingColorPalettes[1],
+        type: ColorScaleType.Continuous,
+        gradientType: ColorScaleGradientType.Diverging,
+        steps: 10,
+        min: -20,
+        max: 10,
+        divMidPoint: -2,
+    });
+    dashboard.setValue({ colorScale, areBoundariesUserDefined: true });
+    await settle(map);
+    await settle(fence);
+    await settle(slices);
+    expect(fetchData).not.toHaveBeenCalled();
+    expect(gridScale.isDashboardControlled()).toBe(false);
+    expect(depthScale.isDashboardControlled()).toBe(false);
+    for (const scale of [fenceScale, mapScale, sliceScale]) {
+        expect(scale.getValue()).toEqual(dashboard.getValue());
+    }
+    const saved = JSON.parse(JSON.stringify(service.serializeState()));
+    service.removeSetting(SEISMIC_COLOR_SCALE_DASHBOARD_SETTING);
+    expect(fenceScale.getValue()).toEqual(local);
+    expect(sliceScale.getValue()).toEqual(local);
+    expect(mapScale.getValue()).toEqual({ ...local, areBoundariesUserDefined: true });
+
+    service.deserializeState(saved);
+    const mapColor = makeColorMapFunctionFromColorScale(mapScale.getValue(), {
+        valueMin: -6,
+        valueMax: 2,
+        denormalize: true,
+    });
+    const [legend] = makeFenceLegend({
+        ...fenceProvider.makeAccessors(),
+        id: "fence",
+        name: "Fence",
+        isLoading: false,
+        getDataValueRange: () => [-50, 50],
+        getInjectedData: () => ({}),
+        memoize: (_key, _deps, compute) => compute(),
+    });
+    expect(legend.colorScale.serialize()).toEqual(colorScale.serialize());
+    if (!mapColor) throw new Error("Expected a seismic surface color map");
+    for (const value of [-6, -2, 2]) {
+        const [r, g, b] = mapColor((value + 6) / 8);
+        expect(formatHex({ mode: "rgb", r: r / 255, g: g / 255, b: b / 255 })).toBe(
+            legend.colorScale.getColorForValue(value),
+        );
+    }
+});
 
 test("one dashboard interval controls an Intersection fence and a 2D Viewer Seismic 4D surface", async () => {
     const service = new DashboardSettingsService();

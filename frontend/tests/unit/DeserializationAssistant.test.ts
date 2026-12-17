@@ -350,7 +350,7 @@ const GRID_PROVIDER_TYPES: string[] = [
     DataProviderType.INTERSECTION_WITH_WELLBORE_EXTENSION_REALIZATION_GRID,
 ];
 
-describe("DeserializationAssistant - legacy grid and seismic timeOrInterval migration", () => {
+describe("DeserializationAssistant - legacy grid and seismic settings", () => {
     let makeDataProviderSpy: MockInstance<typeof DataProviderRegistry.makeDataProvider>;
 
     beforeEach(() => {
@@ -371,11 +371,13 @@ describe("DeserializationAssistant - legacy grid and seismic timeOrInterval migr
     test.each(GRID_PROVIDER_TYPES)("migrates a time point for registered type %s", (type) => {
         const settings = migrate(type, {
             attribute: JSON.stringify("PRESSURE"),
+            colorScale: "grid scale",
             timeOrInterval: JSON.stringify("2018-01-01"),
         });
 
         expect(settings).toEqual({
             attribute: JSON.stringify("PRESSURE"),
+            colorScale: "grid scale",
             timeType: JSON.stringify(TimeType.TIME_POINT),
             timePoint: JSON.stringify("2018-01-01T00:00:00"),
         });
@@ -422,12 +424,16 @@ describe("DeserializationAssistant - legacy grid and seismic timeOrInterval migr
     });
 
     test.each([DataProviderType.INTERSECTION_SEISMIC, ThreeDViewerCustomDataProviderType.SEISMIC_SLICES])(
-        "migrates seismic surveys and stored intervals for %s",
+        "migrates seismic time and color settings together without replacing a newer scale for %s",
         (type) => {
             const survey = "2018-01-01T12:30:00";
-            expect(migrate(type, { timeOrInterval: JSON.stringify(survey) })).toEqual({
+            expect(migrate(type, { timeOrInterval: JSON.stringify(survey), colorScale: "old" })).toEqual({
+                seismicColorScale: "old",
                 timeType: JSON.stringify(TimeType.TIME_POINT),
                 timePoint: JSON.stringify(survey),
+            });
+            expect(migrate(type, { colorScale: "old", seismicColorScale: "new" })).toEqual({
+                seismicColorScale: "new",
             });
             expect(migrate(type, { timeOrInterval: JSON.stringify(`${survey}/2020-07-01`) })).toEqual({
                 timeType: JSON.stringify(TimeType.INTERVAL),

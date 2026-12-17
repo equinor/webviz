@@ -214,7 +214,7 @@ export function makeSeismicSlicesLayer(
 ): Layer<any> | null {
     const { id, name, getData, getSetting, getStoredData, isLoading, getDataValueRange } = args;
     const data = getData();
-    const colorScaleSpec = getSetting(Setting.COLOR_SCALE);
+    const colorScaleSpec = getSetting(Setting.SEISMIC_COLOR_SCALE);
     const slicesSettings = getSetting(Setting.SEISMIC_SLICES);
     const slices = getStoredData("seismicSlices");
     const seismicCubeMeta = getStoredData("seismicCubeMeta");

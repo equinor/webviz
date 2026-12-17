@@ -57,6 +57,13 @@ function splitLegacyTimeOrInterval(settings: Record<string, string>): void {
     }
 }
 
+const renameSeismicColorScale = renameSettingKey(Setting.COLOR_SCALE, Setting.SEISMIC_COLOR_SCALE);
+
+function migrateSeismicSettings(settings: Record<string, string>): void {
+    splitLegacyTimeOrInterval(settings);
+    renameSeismicColorScale(settings);
+}
+
 // Module-specific provider types are literals so shared DPF code does not import from a module folder.
 const LEGACY_SETTINGS_MIGRATIONS_BY_PROVIDER_TYPE: Record<string, LegacySettingsMigration> = {
     [DataProviderType.ATTRIBUTE_STATIC_SURFACE]: renameSettingKey(Setting.ATTRIBUTE, Setting.SURFACE_ATTRIBUTE),
@@ -65,8 +72,8 @@ const LEGACY_SETTINGS_MIGRATIONS_BY_PROVIDER_TYPE: Record<string, LegacySettings
     REALIZATION_SURFACES: renameSettingKey(Setting.ATTRIBUTE, Setting.DEPTH_ATTRIBUTE),
     SURFACES_REALIZATIONS_UNCERTAINTY: renameSettingKey(Setting.ATTRIBUTE, Setting.DEPTH_ATTRIBUTE),
     [DataProviderType.INTERSECTION_REALIZATION_GRID]: splitLegacyTimeOrInterval,
-    [DataProviderType.INTERSECTION_SEISMIC]: splitLegacyTimeOrInterval,
-    SEISMIC_SLICES: splitLegacyTimeOrInterval,
+    [DataProviderType.INTERSECTION_SEISMIC]: migrateSeismicSettings,
+    SEISMIC_SLICES: migrateSeismicSettings,
     [DataProviderType.INTERSECTION_WITH_WELLBORE_EXTENSION_REALIZATION_GRID]: splitLegacyTimeOrInterval,
     REALIZATION_GRID_2D: splitLegacyTimeOrInterval,
     REALIZATION_GRID_3D: splitLegacyTimeOrInterval,

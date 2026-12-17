@@ -1,9 +1,7 @@
 import { isEqual } from "lodash-es";
 
 import { postGetSeismicFenceOptions } from "@api";
-import { defaultContinuousDivergingColorPalettes } from "@framework/utils/colorPalettes";
 import { assertNonNull } from "@lib/utils/assertNonNull";
-import { ColorScale, ColorScaleGradientType, ColorScaleType } from "@lib/utils/ColorScale";
 import type { SetupBindingsContext } from "@modules/_shared/DataProviderFramework/interfacesAndTypes/customSettingsHandler";
 import type { PolylineWithSectionLengths } from "@modules/_shared/Intersection/intersectionPolylineTypes";
 import { createSectionWiseResampledPolylineWithSectionLengths } from "@modules/_shared/Intersection/intersectionPolylineUtils";
@@ -33,7 +31,7 @@ const intersectionSeismicSettings = [
     Setting.INTERSECTION,
 
     ...seismicCubeSettings,
-    Setting.COLOR_SCALE,
+    Setting.SEISMIC_COLOR_SCALE,
     Setting.OPACITY_PERCENT,
 ] as const;
 export type IntersectionSeismicSettings = typeof intersectionSeismicSettings;
@@ -55,21 +53,7 @@ export class IntersectionSeismicProvider implements CustomDataProviderImplementa
     settings = intersectionSeismicSettings;
 
     getDefaultSettingsValues() {
-        const defaultColorPalette =
-            defaultContinuousDivergingColorPalettes.find((elm) => elm.getId() === "red-to-blue") ??
-            defaultContinuousDivergingColorPalettes[0];
-        const defaultColorScale = new ColorScale({
-            colorPalette: defaultColorPalette,
-            gradientType: ColorScaleGradientType.Diverging,
-            type: ColorScaleType.Continuous,
-            steps: 10,
-        });
-
         return {
-            [Setting.COLOR_SCALE]: {
-                colorScale: defaultColorScale,
-                areBoundariesUserDefined: false,
-            },
             [Setting.OPACITY_PERCENT]: 100,
         };
     }

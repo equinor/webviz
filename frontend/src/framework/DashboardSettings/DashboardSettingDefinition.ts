@@ -1,5 +1,7 @@
 import type React from "react";
 
+import type { WorkbenchSettings } from "@framework/WorkbenchSettings";
+
 export type CombineConstraintsFunction<TConstraints> = (a: TConstraints, b: TConstraints) => TConstraints;
 
 // Any value/constraint shape is supported. Array-shaped constraints get set-like union/intersection
@@ -17,6 +19,7 @@ type DashboardSettingCombineOptions<TConstraints> = [TConstraints] extends [read
       };
 
 export type DashboardSettingComponentProps<TValue, TConstraints> = {
+    workbenchSettings: WorkbenchSettings;
     value: TValue;
     constraints: TConstraints;
     isValueValid: boolean;
