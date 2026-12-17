@@ -56,10 +56,8 @@ export function makePlotlyBarTraces({
     const sortedYValues = sortedPoints.map((p) => p.y);
 
     // Only bars per realization can be highlighted
-    const isHighlightedBar = (x: string | number) =>
-        highlightedRealization !== null && selectorName === "REAL" && Number(x) === highlightedRealization;
-
-    const hasHighlightedBar = sortedXValues.some(isHighlightedBar);
+    const isHighlightActive = highlightedRealization !== null && selectorName === "REAL";
+    const isHighlightedBar = (x: string | number) => isHighlightActive && Number(x) === highlightedRealization;
 
     // Custom hover text
     const hoverText = sortedPoints.map(
@@ -77,9 +75,10 @@ export function makePlotlyBarTraces({
         marker: {
             color,
             opacity: sortedXValues.map((x) => {
-                if (!hasHighlightedBar) {
+                if (!isHighlightActive) {
                     return 0.8;
                 }
+                // All bars are dimmed when the highlighted realization is not among the bars
                 return isHighlightedBar(x) ? 1 : DIMMED_OPACITY;
             }),
         },
