@@ -46,8 +46,10 @@ import {
     selectedPriorEnsembleIdentAtom,
 } from "./atoms/persistableFixableAtoms";
 import { ParameterSortingInfoContent } from "./components/ParameterSortingInfoContent";
+import { useMakeSettingsStatusWriterMessages } from "./hooks/useMakeSettingsStatusWriterMessages";
 
-export function Settings({ workbenchSession }: ModuleSettingsProps<Interfaces>) {
+export function Settings({ workbenchSession, settingsContext }: ModuleSettingsProps<Interfaces>) {
+    const { handlePanelAnnotationsChange } = useMakeSettingsStatusWriterMessages(settingsContext);
     const ensembleSet = useEnsembleSet(workbenchSession);
     const filterEnsembleRealizationsFunc = useEnsembleRealizationFilterFunc(workbenchSession);
 
@@ -113,7 +115,7 @@ export function Settings({ workbenchSession }: ModuleSettingsProps<Interfaces>) 
 
     return (
         <Setting.ScrollArea>
-            <Setting.Panel>
+            <Setting.Panel onAnnotationsChange={handlePanelAnnotationsChange}>
                 <Setting.Section title="Data" defaultOpen>
                     <Setting.Field label="Analysis mode">
                         <Combobox
