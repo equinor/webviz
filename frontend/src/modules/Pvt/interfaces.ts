@@ -2,7 +2,7 @@ import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import type { InterfaceInitialization } from "@framework/UniDirectionalModuleComponentsInterface";
 
 import { selectedGroupByAtom, selectedDependentVariablesAtom, selectedPhaseAtom } from "./settings/atoms/baseAtoms";
-import { pvtDataAccessorWithStatusAtom } from "./settings/atoms/derivedAtoms";
+import { highlightedRealizationAtom, pvtDataAccessorWithStatusAtom } from "./settings/atoms/derivedAtoms";
 import { selectedEnsembleIdentsAtom, selectedPvtNumsAtom } from "./settings/atoms/persistableFixableAtoms";
 import type { GroupBy, PhaseType, PressureDependentVariable, PvtDataAccessorWithStatus } from "./typesAndEnums";
 
@@ -11,9 +11,11 @@ type SettingsToViewInterface = {
     selectedGroupBy: GroupBy;
     selectedDependentVariables: PressureDependentVariable[];
     selectedEnsembleIdents: RegularEnsembleIdent[];
+    highlightedRealization: number | null;
+    pvtDataAccessorWithStatus: PvtDataAccessorWithStatus;
+
     // Null while the selection is invalid, so that no plot is made for it
     selectedPvtNums: number[] | null;
-    pvtDataAccessorWithStatus: PvtDataAccessorWithStatus;
 };
 
 export type Interfaces = {
@@ -39,5 +41,8 @@ export const settingsToViewInterfaceInitialization: InterfaceInitialization<Sett
     },
     pvtDataAccessorWithStatus: (get) => {
         return get(pvtDataAccessorWithStatusAtom);
+    },
+    highlightedRealization: (get) => {
+        return get(highlightedRealizationAtom);
     },
 };

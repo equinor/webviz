@@ -3,18 +3,18 @@ import React from "react";
 import { useAtom, useAtomValue } from "jotai";
 
 import { EnsembleSelect } from "@framework/components/EnsembleSelect";
+import { DashboardControlledSetting } from "@framework/DashboardSettings/components/DashboardControlledSetting";
+import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
 import type { ModuleSettingsProps } from "@framework/Module";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleRealizationFilterFunc, useEnsembleSet } from "@framework/WorkbenchSession";
 import { ComboboxCompositions } from "@lib/components/Combobox/compositions";
 import type { ComboboxItem } from "@lib/components/Combobox/types";
 import { RadioCompositions } from "@lib/components/Radio/compositions";
 import type { SelectOption } from "@lib/components/Select";
 import { Select } from "@lib/components/Select";
-import { Setting } from "@lib/components/Setting";
+import { Setting, type SettingAnnotation } from "@lib/components/Setting";
 import { useMakePersistableFixableAtomAnnotations } from "@modules/_shared/hooks/useMakePersistableFixableAtomAnnotations";
-import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
 import {
@@ -30,18 +30,22 @@ import { availableRealizationNumbersAtom, pvtDataAccessorWithStatusAtom } from "
 import {
     selectedEnsembleIdentsAtom,
     selectedPvtNumsAtom,
+    effectiveRealizationNumbersAtom,
+    isRealizationDashboardControlledAtom,
     selectedRealizationNumbersAtom,
 } from "./atoms/persistableFixableAtoms";
 import { pvtDataQueriesAtom } from "./atoms/queryAtoms";
 import { DependentVariableSelector } from "./components/DependentVariableSelector/dependentVariableSelector";
+import { useMakeSettingsStatusWriterMessages } from "./hooks/useMakeSettingsStatusWriterMessages";
 
 export function Settings({ workbenchSession, settingsContext }: ModuleSettingsProps<Interfaces>) {
-    const statusWriter = useSettingsStatusWriter(settingsContext);
     const ensembleSet = useEnsembleSet(workbenchSession);
 
     const [selectedEnsembleIdents, setSelectedEnsembleIdents] = useAtom(selectedEnsembleIdentsAtom);
     const [selectedPvtNums, setSelectedPvtNums] = useAtom(selectedPvtNumsAtom);
     const [selectedRealizations, setSelectedRealizations] = useAtom(selectedRealizationNumbersAtom);
+    const effectiveRealizations = useAtomValue(effectiveRealizationNumbersAtom);
+    const isRealizationDashboardControlledAtomValue = useAtomValue(isRealizationDashboardControlledAtom);
     const availableRealizationNumbers = useAtomValue(availableRealizationNumbersAtom);
 
     const pvtDataQueries = useAtomValue(pvtDataQueriesAtom);
@@ -49,6 +53,8 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
 
     const [selectedPhase, setSelectedPhase] = useAtom(selectedPhaseAtom);
     const [selectedGroupBy, setSelectedGroupBy] = useAtom(selectedGroupByAtom);
+    const isRealizationDashboardControlled =
+        isRealizationDashboardControlledAtomValue && selectedGroupBy === GroupBy.PVT_NUM;
     const [selectedDependentVariables, setSelectedPlots] = useAtom(selectedDependentVariablesAtom);
 
     const [selectedMultiEnsembleIdents, setSelectedMultiEnsembleIdents] = React.useState<RegularEnsembleIdent[]>(
@@ -58,8 +64,6 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
         selectedRealizations.value,
     );
     const [selectedMultiPvtNums, setSelectedMultiPvtNums] = React.useState<number[]>(selectedPvtNums.value);
-
-    propagateAllApiErrorsToStatusWriter(pvtDataQueries.errors, statusWriter);
 
     function handleEnsembleSelectionChange(ensembleIdents: RegularEnsembleIdent[]) {
         setSelectedEnsembleIdents(ensembleIdents);
@@ -111,21 +115,41 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
         setSelectedPlots(orderedPlots.filter((plot) => plots.includes(plot)));
     }
 
+    const { handlePanelAnnotationsChange } = useMakeSettingsStatusWriterMessages(settingsContext);
+
     let errorMessage = "";
     if (pvtDataQueries.allQueriesFailed) {
         errorMessage = "Failed to fetch PVT data. Make sure the selected ensemble has PVT data.";
     }
 
     const selectedEnsemblesAnnotations = useMakePersistableFixableAtomAnnotations(selectedEnsembleIdentsAtom);
-    const selectedRealizationsAnnotations = useMakePersistableFixableAtomAnnotations(selectedRealizationNumbersAtom);
+    const effectiveRealizationsAnnotations = useMakePersistableFixableAtomAnnotations(effectiveRealizationNumbersAtom);
     const selectedPvtNumsAnnotations = useMakePersistableFixableAtomAnnotations(selectedPvtNumsAtom);
     if (errorMessage) {
         selectedPvtNumsAnnotations.push({ type: "error", message: errorMessage });
     }
 
+    // The dashboard setting reports its own invalid value while it controls the realizations. Without realizations
+    // common to the ensembles (e.g. all excluded by the realization filter) no PVT data is loaded, so point at the cause.
+    const hasNoAvailableRealizations =
+        selectedEnsembleIdents.isValidInContext &&
+        selectedEnsembleIdents.value.length > 0 &&
+        availableRealizationNumbers.length === 0;
+    const realizationsAnnotations: SettingAnnotation[] = [];
+    if (!isRealizationDashboardControlled) {
+        realizationsAnnotations.push(...effectiveRealizationsAnnotations);
+
+        if (hasNoAvailableRealizations) {
+            realizationsAnnotations.push({
+                type: "warning",
+                message: "No realizations available for the selected ensembles. Check the realization filter.",
+            });
+        }
+    }
+
     return (
         <Setting.ScrollArea>
-            <Setting.Panel>
+            <Setting.Panel onAnnotationsChange={handlePanelAnnotationsChange}>
                 <Setting.Section title="Selection" defaultOpen>
                     <Setting.Field label="Ensembles" annotations={selectedEnsemblesAnnotations} stacked>
                         <EnsembleSelect
@@ -174,40 +198,39 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                             size="small"
                         />
                     </Setting.Field>
-                    <Setting.Field
-                        label="Realizations"
-                        annotations={
-                            // Without realizations common to the ensembles (e.g. all excluded by the realization
-                            // filter), no PVT data is loaded and the PVT numbers are blocked - so point at the cause
-                            selectedEnsembleIdents.isValidInContext &&
-                            selectedEnsembleIdents.value.length > 0 &&
-                            availableRealizationNumbers.length === 0
-                                ? [
-                                      ...selectedRealizationsAnnotations,
-                                      {
-                                          type: "warning",
-                                          message:
-                                              "No realizations available for the selected ensembles. Check the realization filter.",
-                                      },
-                                  ]
-                                : selectedRealizationsAnnotations
-                        }
-                        stacked
+                    <DashboardControlledSetting
+                        label={selectedGroupBy === GroupBy.ENSEMBLE ? "Realizations" : "Realization"}
+                        value={effectiveRealizations.value[0] ?? null}
+                        isValueValidHere={effectiveRealizations.isValidInContext}
+                        controlledBy={REALIZATION_DASHBOARD_SETTING}
+                        isControlled={isRealizationDashboardControlled}
                     >
-                        <Select
-                            options={makeRealizationOptions(availableRealizationNumbers)}
-                            value={selectedRealizations.value.map((el) => el.toString())}
-                            onValueChange={handleRealizationSelectionChange}
-                            size={5}
-                            multiple={selectedGroupBy === GroupBy.ENSEMBLE}
-                            showQuickSelectButtons
-                        />
-                    </Setting.Field>
+                        {function renderRealizationsField(label, wrapSetting) {
+                            return (
+                                <Setting.Field
+                                    label={label}
+                                    annotations={realizationsAnnotations}
+                                    stacked={!(isRealizationDashboardControlled && selectedGroupBy === GroupBy.PVT_NUM)}
+                                >
+                                    {wrapSetting(
+                                        <Select
+                                            options={makeRealizationOptions(availableRealizationNumbers)}
+                                            value={effectiveRealizations.value.map((el) => el.toString())}
+                                            onValueChange={handleRealizationSelectionChange}
+                                            size={5}
+                                            multiple={selectedGroupBy === GroupBy.ENSEMBLE}
+                                            showQuickSelectButtons
+                                        />,
+                                    )}
+                                </Setting.Field>
+                            );
+                        }}
+                    </DashboardControlledSetting>
                     <Setting.Field
                         label="PVT Num"
                         annotations={selectedPvtNumsAnnotations}
                         loadingOverlay={selectedPvtNums.isLoading}
-                        errorOverlay={selectedPvtNums.depsHaveError ? "Could not be loaded." : undefined}
+                        errorOverlay={selectedPvtNums.depsHaveError ? "Error loading options" : undefined}
                         stacked
                     >
                         <Select
