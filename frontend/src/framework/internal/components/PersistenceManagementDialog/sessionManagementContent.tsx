@@ -433,7 +433,7 @@ function SessionRow(props: SessionRowProps) {
             <Table.Cell
                 noPadding
                 // Row actions should not change the selection or trigger the row double-click
-                onClick={(evt) => evt.stopPropagation()}
+                onClick={(evt) => evt.preventDefault()}
                 onDoubleClick={(evt) => evt.stopPropagation()}
             >
                 <div className="px-sm gap-x-3xs flex items-center">

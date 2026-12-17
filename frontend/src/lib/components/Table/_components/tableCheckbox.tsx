@@ -26,13 +26,13 @@ export function TableCheckbox(props: CheckboxCellProps): React.ReactNode {
     if (sectionContext === "body") {
         return (
             <Checkbox
+                aria-label={`Select ${String(props.rowKey ?? "row")}`}
                 disabled={props.disabled}
                 size={checkboxSize}
                 tabIndex={-1}
                 checked={props.rowKey !== undefined && selectedKeys.includes(props.rowKey)}
                 // No event listener needed; it's handled by the row's onClick
                 onClick={(e) => {
-                    // e.preventDefault();
                     e.preventBaseUIHandler();
                 }}
             />
@@ -42,6 +42,7 @@ export function TableCheckbox(props: CheckboxCellProps): React.ReactNode {
     if (sectionContext === "head-auto") {
         return (
             <Checkbox
+                aria-label="Select all rows"
                 checked={selectionState === "all"}
                 indeterminate={selectionState === "intermediate"}
                 size={checkboxSize}

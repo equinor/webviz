@@ -237,7 +237,7 @@ function SelectComponent<TValue = string>(props: SelectProps<TValue>, ref: React
         const res = handleListKeyboardNavigation({
             event: evt,
             listItems: keys,
-            selectedItems: selectedOptionValues,
+            selectedItems: withoutUnavailableValues(selectedOptionValues, options),
             currentFocusIndex: currentFocusIndex,
             currentAnchorIndex: selectionAnchor ?? 0,
             pageSize: defaultedProps.size,

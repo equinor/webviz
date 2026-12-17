@@ -111,8 +111,8 @@ export const Row = React.forwardRef<HTMLTableRowElement, TableRowProps>(function
                 if (!rowIsSelectable) return;
                 if (props.rowKey === undefined) return console.warn("Missing row identifier key");
 
+                if (!evt.defaultPrevented) toggleSelection(props.rowKey);
                 rowSelectContext?.focusRow(props.rowKey);
-                toggleSelection(props.rowKey);
                 props?.onClick?.(evt);
             }}
         >

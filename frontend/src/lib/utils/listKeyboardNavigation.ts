@@ -4,7 +4,7 @@
 
 import type React from "react";
 
-import { sortBy } from "lodash-es";
+import { inRange, sortBy } from "lodash-es";
 import { Key } from "ts-key-enum";
 
 export type ListKeyboardNavigationHandlerArgs<T> = {
@@ -42,6 +42,20 @@ export function handleListKeyboardNavigation<T>(args: ListKeyboardNavigationHand
     newAnchorIndex?: number;
     newSelection?: T[];
 } {
+    // Guard clauses. To keep the check simple, we assume equal length implies everything is disabled
+    if (isListIndexMoveKey(args.event.key) && args.listItems.length === args.disabledIndices.length) {
+        args.event.preventDefault();
+        return {};
+    }
+    if (isListSelectKey(args.event.key) && args.listItems.length === args.disabledIndices.length) {
+        args.event.preventDefault();
+        return {};
+    }
+    if (isListSelectKey(args.event.key) && inRange(args.currentFocusIndex, 0, args.listItems.length)) {
+        args.event.preventDefault();
+        return {};
+    }
+
     if (isListIndexMoveKey(args.event.key)) {
         args.event.preventDefault();
 

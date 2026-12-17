@@ -1,5 +1,7 @@
 import React from "react";
 
+import { Key } from "ts-key-enum";
+
 import { useComponentSize } from "@lib/components/_shared/contexts/componentSizeContext";
 import { withDefaults } from "@lib/components/_shared/utils/defaultProps";
 import { getNextTextSize, getTextSizeForSelectableSize } from "@lib/components/_shared/utils/size";
@@ -124,8 +126,11 @@ export function BodyComp<TRow>(
 
     const handleKeyDown = React.useCallback(
         function handleKeyDown(evt: React.KeyboardEvent) {
-            if (!isSelectable) return;
+            // Rows might have interactive elements (e.g. action buttons); these
+            if (evt.target !== innerRef.current && [" ", Key.Enter].includes(evt.key)) return;
+            if (!isSelectable || evt.defaultPrevented) return;
 
+            // Note: even if "select all" has been disabled, we still accept ctrl+a here, as a "select all visible rows"
             const res = handleListKeyboardNavigation({
                 event: evt,
                 listItems: rowKeys,
