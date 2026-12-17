@@ -25,12 +25,14 @@ export function useBuildPlotAndTable(
     viewContext: ViewContext<Interfaces>,
     ensembleSet: EnsembleSet,
     colorSet: ColorSet,
-    width: number,
-    height: number,
     hoveredRegion: string | null,
     hoveredZone: string | null,
     hoveredFacies: string | null,
-): { plots: React.ReactNode; table: Table; statisticsTableData: StatisticsTableData } | null {
+): {
+    makePlots: (width: number, height: number) => React.ReactNode;
+    table: Table;
+    statisticsTableData: StatisticsTableData;
+} | null {
     const aggregatedTableDataQueries = useAtomValue(aggregatedTableDataQueriesAtom);
     const plotType = useAtomValue(plotTypeAtom);
     const resultName = useAtomValue(resultNameAtom);
@@ -147,15 +149,15 @@ export function useBuildPlotAndTable(
         plotBuilder.setHighlightedSubPlots([hoveredItem]);
     }
 
-    const horizontalSpacing = 80 / width;
-
-    const plots = plotBuilder.build(height, width, {
-        horizontalSpacing,
-        showGrid: true,
-        sharedXAxes: sharedXAxis ? "all" : false,
-        sharedYAxes: sharedYAxis ? "all" : false,
-        margin: { t: 20, b: 10, l: 50, r: 20 },
-    });
+    function makePlots(width: number, height: number): React.ReactNode {
+        return plotBuilder.build(height, width, {
+            horizontalSpacing: 80 / width,
+            showGrid: true,
+            sharedXAxes: sharedXAxis ? "all" : false,
+            sharedYAxes: sharedYAxis ? "all" : false,
+            margin: { t: 20, b: 10, l: 50, r: 20 },
+        });
+    }
 
     // Per-category bars are category means, so the statistics follow the same split. Per-REAL bars are
     // the samples themselves and stay pooled.
@@ -169,5 +171,5 @@ export function useBuildPlotAndTable(
             : null;
     const statisticsTableData = buildStatisticsTableData(groupedData, resultName, statisticsBarCategory);
 
-    return { plots, table, statisticsTableData };
+    return { makePlots, table, statisticsTableData };
 }
