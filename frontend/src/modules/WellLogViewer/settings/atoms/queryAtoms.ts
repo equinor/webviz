@@ -1,7 +1,6 @@
-import { atomWithQuery } from "jotai-tanstack-query";
-
 import type { WellboreHeader_api } from "@api";
 import { getDrilledWellboreHeadersOptions, getFieldIdentifiersOptions } from "@api";
+import { atomWithQuery } from "@framework/utils/atomUtils";
 
 import { selectedFieldIdentAtom } from "./persistableFixableAtoms";
 

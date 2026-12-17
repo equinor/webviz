@@ -5,17 +5,16 @@ import { useAtomValue } from "jotai";
 import type { ModuleViewProps } from "@framework/Module";
 import { useViewStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
-import { StatusWrapper } from "@lib/components/StatusWrapper";
-import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
-import { ContentInfo } from "@modules/_shared/components/ContentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
 
 import { showTableAtom } from "./atoms/baseAtoms";
 import { waterfallStatisticalDataQueriesAtom } from "./atoms/queryAtoms";
+import { WaterfallPlot } from "./components/WaterfallPlot";
 import { WaterfallTable } from "./components/WaterfallTable";
-import { useBuildWaterfallPlot } from "./hooks/useBuildWaterfallPlot";
+import { useWaterfallComputation } from "./hooks/useWaterfallComputation";
 
 export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
@@ -23,10 +22,7 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const showTable = useAtomValue(showTableAtom);
     const statisticalDataQueries = useAtomValue(waterfallStatisticalDataQueriesAtom);
 
-    const plotDivRef = React.useRef<HTMLDivElement>(null);
-    const plotDivBoundingRect = useElementBoundingRect(plotDivRef);
-
-    const waterfall = useBuildWaterfallPlot(ensembleSet, plotDivBoundingRect.width, plotDivBoundingRect.height);
+    const waterfall = useWaterfallComputation(ensembleSet);
 
     statusWriter.setLoading(waterfall.isFetching);
     for (const warning of waterfall.nonBlockingWarnings) {
@@ -39,21 +35,22 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const errorMessage = waterfall.message?.reason === "failure" ? waterfall.message.text : undefined;
 
     return (
-        <StatusWrapper className="h-full" isPending={waterfall.isFetching} errorMessage={errorMessage}>
-            <div className="flex h-full min-h-0 flex-col">
-                <div ref={plotDivRef} className="min-h-0 flex-1 overflow-hidden">
-                    {infoMessage ? <ContentInfo>{infoMessage}</ContentInfo> : waterfall.plots}
+        <ContentMessageWrapper
+            className="flex flex-col"
+            blocking={waterfall.isFetching}
+            infoMessage={infoMessage ?? undefined}
+            errorMessage={errorMessage}
+        >
+            <WaterfallPlot {...waterfall.plotData} />
+            {showTable && (
+                <div className="px-sm py-xs max-h-1/3 min-h-0 flex-none overflow-auto">
+                    <WaterfallTable
+                        groups={waterfall.plotData.groups}
+                        referenceLabel={waterfall.plotData.referenceLabel}
+                        comparisonLabel={waterfall.plotData.comparisonLabel}
+                    />
                 </div>
-                {showTable && waterfall.endpointLabels && waterfall.groups.length > 0 && (
-                    <div className="px-sm py-xs max-h-1/3 min-h-0 flex-none overflow-auto">
-                        <WaterfallTable
-                            groups={waterfall.groups}
-                            referenceLabel={waterfall.endpointLabels.referenceLabel}
-                            comparisonLabel={waterfall.endpointLabels.comparisonLabel}
-                        />
-                    </div>
-                )}
-            </div>
-        </StatusWrapper>
+            )}
+        </ContentMessageWrapper>
     );
 }

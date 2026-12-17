@@ -5,6 +5,7 @@ import type { VectorDefinitionsType } from "@assets/vectorDefinitions";
 import type { Parameter } from "@framework/EnsembleParameters";
 import { ParameterIdent } from "@framework/EnsembleParameters";
 import { EnsembleSetAtom } from "@framework/GlobalAtoms";
+import { isQueryLoading } from "@framework/utils/queryUtils";
 import { createVectorSelectorDataFromVectors } from "@modules/_shared/components/VectorSelector";
 import { isVaryingNumericParameter } from "@modules/_shared/parameterUtils";
 import { simulationVectorDefinition } from "@modules/_shared/reservoirSimulationStringUtils";
@@ -62,7 +63,7 @@ export const numericAndNonConstantParametersUnionAtom = atom<Parameter[]>((get) 
 export const isVectorListQueriesFetchingAtom = atom<boolean>((get) => {
     const vectorListQueries = get(vectorListQueriesAtom);
 
-    return vectorListQueries.some((query) => query.isFetching);
+    return vectorListQueries.some(isQueryLoading);
 });
 
 export const ensembleVectorListsHelperAtom = atom<EnsembleVectorListsHelper>((get) => {

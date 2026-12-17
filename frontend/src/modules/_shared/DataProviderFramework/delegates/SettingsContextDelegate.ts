@@ -29,6 +29,7 @@ export enum SettingsContextStatus {
     VALID_SETTINGS = "VALID_SETTINGS",
     LOADING = "LOADING",
     INVALID_SETTINGS = "INVALID_SETTINGS",
+    DASHBOARD_SETTING_UNAVAILABLE = "DASHBOARD_SETTING_UNAVAILABLE",
 }
 
 export enum SettingsContextDelegateTopic {
@@ -83,6 +84,7 @@ export class SettingsContextDelegate<
     private _unsubscribeFunctionsManagerDelegate: UnsubscribeFunctionsManagerDelegate =
         new UnsubscribeFunctionsManagerDelegate();
     private _status: SettingsContextStatus = SettingsContextStatus.LOADING;
+    private _invalidDetailsSignature: string | null = null;
     private _storedData: NullableStoredData<TStoredData> = {} as NullableStoredData<TStoredData>;
     private _storedDataLoadingStatus: { [K in TStoredDataKey]: boolean } = {} as {
         [K in TStoredDataKey]: boolean;
@@ -103,6 +105,8 @@ export class SettingsContextDelegate<
 
         // Global settings are not subscribed to here - changes reach the settings through the dependencies that read them
         for (const key in this._settings) {
+            this._settings[key].connectDashboardSettingsService(dataProviderManager.getDashboardSettingsService());
+
             this._unsubscribeFunctionsManagerDelegate.registerUnsubscribeFunction(
                 "settings",
                 this._settings[key].getPublishSubscribeDelegate().makeSubscriberFunction(SettingTopic.VALUE)(() => {
@@ -163,15 +167,16 @@ export class SettingsContextDelegate<
 
     /*
      * The values that decide whether the provider's data is outdated. A persisted value that is still held has not been
-     * adopted yet, and a hidden setting does not apply to the current configuration (e.g. a shared setting may still
-     * change it) - both are left undefined, so that changing them never makes the provider refetch.
+     * adopted yet (unless a dashboard setting's value is in effect instead), and a hidden setting does not apply to the
+     * current configuration (e.g. a shared setting may still change it) - both are left undefined, so that changing
+     * them never makes the provider refetch.
      */
     getValues(): { [K in TSettingKey]?: TSettingTypes[K] } {
         const settings: { [K in TSettingKey]?: TSettingTypes[K] } = {} as {
             [K in TSettingKey]?: TSettingTypes[K];
         };
         for (const key in this._settings) {
-            if (this._settings[key].isPersistedValue() || !this.isSettingApplicable(key)) {
+            if (this._settings[key].isPersistedValueInEffect() || !this.isSettingApplicable(key)) {
                 settings[key] = undefined;
                 continue;
             }
@@ -194,7 +199,7 @@ export class SettingsContextDelegate<
         if (!this.isSettingApplicable(key)) {
             return false;
         }
-        return !this._settings[key].isValueValid() || this._settings[key].isPersistedValue();
+        return !this._settings[key].isValueValid() || this._settings[key].isPersistedValueInEffect();
     }
 
     // A blocked setting can't be checked against up-to-date value constraints, so it does not count as valid either
@@ -255,11 +260,11 @@ export class SettingsContextDelegate<
     /*
      * A persisted value is adopted as soon as value constraints that accept it arrive. One that is still held once the
      * settings are initialized has either been rejected by the constraints or failed to deserialize, and stays until the
-     * user changes the setting.
+     * user changes the setting. While a dashboard setting controls the setting, the held value is not in effect.
      */
     isSomePersistedValueUnresolved(): boolean {
         for (const key in this._settings) {
-            if (this.isSettingApplicable(key) && this._settings[key].isPersistedValue()) {
+            if (this.isSettingApplicable(key) && this._settings[key].isPersistedValueInEffect()) {
                 return true;
             }
         }
@@ -267,11 +272,43 @@ export class SettingsContextDelegate<
         return false;
     }
 
+    getUnavailableDashboardSettings(): string[] {
+        return this.getUnavailableDashboardSettingDetails().map((details) => details.settingLabel);
+    }
+
+    // The settings following a dashboard value that isn't available for them, with the dashboard setting they follow
+    getUnavailableDashboardSettingDetails(): { settingLabel: string; dashboardSettingLabel: string }[] {
+        const unavailableSettings: { settingLabel: string; dashboardSettingLabel: string }[] = [];
+        for (const key in this._settings) {
+            const setting = this._settings[key];
+            if (
+                this.isSettingInvalid(key) &&
+                setting.isDashboardControlled() &&
+                setting.isInitialized() &&
+                !setting.isLoading() &&
+                !setting.isBlocked()
+            ) {
+                unavailableSettings.push({
+                    settingLabel: setting.getLabel(),
+                    dashboardSettingLabel: setting.getDashboardSettingLabel() ?? setting.getLabel(),
+                });
+            }
+        }
+        return unavailableSettings;
+    }
+
     // The labels of the shown settings that make the settings invalid, including those still holding a rejected persisted value
-    getInvalidSettings(): string[] {
+    getInvalidSettings({
+        excludeDashboardControlled = false,
+        excludeBlocked = false,
+    }: { excludeDashboardControlled?: boolean; excludeBlocked?: boolean } = {}): string[] {
         const invalidSettings: string[] = [];
         for (const key in this._settings) {
-            if (this.isSettingInvalid(key)) {
+            if (
+                this.isSettingInvalid(key) &&
+                (!excludeDashboardControlled || !this._settings[key].isDashboardControlled()) &&
+                (!excludeBlocked || !this._settings[key].isBlocked())
+            ) {
                 invalidSettings.push(this._settings[key].getLabel());
             }
         }
@@ -691,7 +728,27 @@ export class SettingsContextDelegate<
         }
 
         if (!this.areCurrentSettingsValid() || this.isSomePersistedValueUnresolved()) {
-            this.setStatus(SettingsContextStatus.INVALID_SETTINGS);
+            const unavailableDashboardSettings = this.getUnavailableDashboardSettings();
+            const invalidLocalSettings = this.getInvalidSettings({
+                excludeDashboardControlled: true,
+                excludeBlocked: true,
+            });
+            const nextStatus =
+                unavailableDashboardSettings.length > 0 && invalidLocalSettings.length === 0
+                    ? SettingsContextStatus.DASHBOARD_SETTING_UNAVAILABLE
+                    : SettingsContextStatus.INVALID_SETTINGS;
+            const signature = JSON.stringify([
+                this.getInvalidSettings(),
+                invalidLocalSettings,
+                unavailableDashboardSettings,
+            ]);
+            const detailsChanged = signature !== this._invalidDetailsSignature;
+            const statusUnchanged = this._status === nextStatus;
+            this._invalidDetailsSignature = signature;
+            this.setStatus(nextStatus);
+            if (statusUnchanged && detailsChanged) {
+                this._publishSubscribeDelegate.notifySubscribers(SettingsContextDelegateTopic.STATUS);
+            }
             return;
         }
 

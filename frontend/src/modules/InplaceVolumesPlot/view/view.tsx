@@ -7,8 +7,8 @@ import type { ModuleViewProps } from "@framework/Module";
 import { useViewStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { useColorSet } from "@framework/WorkbenchSettings";
-import { StatusWrapper } from "@lib/components/StatusWrapper";
 import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 
 import type { Interfaces } from "../interfaces";
 
@@ -73,9 +73,9 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
 
     return (
         <div ref={divRef} className="relative h-full w-full">
-            <StatusWrapper isPending={isPending} errorMessage={createErrorMessage() ?? undefined}>
+            <ContentMessageWrapper blocking={isPending} errorMessage={createErrorMessage() ?? undefined}>
                 {plots ?? <div style={{ height: divBoundingRect.height }} />}
-            </StatusWrapper>
+            </ContentMessageWrapper>
         </div>
     );
 }

@@ -3,14 +3,16 @@ import { useAtomValue } from "jotai";
 import type { DeltaEnsemble } from "@framework/DeltaEnsemble";
 import { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
 import { EnsembleSetAtom } from "@framework/GlobalAtoms";
+import type { ViewContext } from "@framework/ModuleContext";
+import type { StackedStatusItem, StatusStack } from "@framework/ModuleInstanceStatusManager";
 import type { RegularEnsemble } from "@framework/RegularEnsemble";
-import type { ViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { isEnsembleIdentOfType } from "@framework/utils/ensembleIdentUtils";
-import {
-    propagateAllApiErrorsToStatusWriter,
-    propagateQueryErrorsToStatusWriter,
-} from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import { useLogQueries } from "@framework/utils/queryLogging";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
+import { makeVectorStatusDetails, summarizeVectorsPerEnsemble } from "@modules/SimulationTimeSeries/utils/statusUtils";
 
+import type { Interfaces } from "../../interfaces";
 import {
     resampleFrequencyAtom,
     showHistoricalAtom,
@@ -27,11 +29,22 @@ import {
     vectorStatisticsQueriesAtom,
 } from "../atoms/queryAtoms";
 
+const VECTOR_DATA_WARNINGS_STACK: StatusStack = {
+    key: "vector-data-warnings",
+    title: "Warnings for time series data",
+    summarize: summarizeVectorDataWarnings,
+};
+
+function summarizeVectorDataWarnings(items: readonly StackedStatusItem[]): string {
+    return summarizeVectorsPerEnsemble(items, "in");
+}
+
 export function useMakeViewStatusWriterMessages(
-    statusWriter: ViewStatusWriter,
+    viewContext: ViewContext<Interfaces>,
     parameterDisplayName: string | null,
     ensemblesWithoutParameter: (RegularEnsemble | DeltaEnsemble)[],
 ) {
+    const statusWriter = useStatusWriter(viewContext);
     const ensembleSet = useAtomValue(EnsembleSetAtom);
     const resampleFrequency = useAtomValue(resampleFrequencyAtom);
     const vectorSpecifications = useAtomValue(vectorSpecificationsAtom);
@@ -47,21 +60,33 @@ export function useMakeViewStatusWriterMessages(
     statusWriter.setLoading(isQueryFetching);
 
     // Query errors
-    propagateQueryErrorsToStatusWriter(vectorRealizationsQueries, statusWriter);
-    propagateQueryErrorsToStatusWriter(vectorStatisticsQueries, statusWriter);
-    propagateAllApiErrorsToStatusWriter(vectorHistoricalQueries?.errors ?? [], statusWriter);
-    propagateAllApiErrorsToStatusWriter(vectorObservationsQueries?.errors ?? [], statusWriter);
+    reportQueryErrors(statusWriter, vectorRealizationsQueries);
+    reportQueryErrors(statusWriter, vectorStatisticsQueries);
+    reportQueryErrors(statusWriter, vectorHistoricalQueries.queryResults);
+    reportQueryErrors(statusWriter, vectorObservationsQueries.queryResults);
+    useLogQueries(viewContext, [
+        ...vectorRealizationsQueries,
+        ...vectorStatisticsQueries,
+        ...vectorHistoricalQueries.queryResults,
+        ...vectorObservationsQueries.queryResults,
+    ]);
 
     // Warnings reported by the back-end alongside the realization data
     // Realization and statistics queries can report the same warning, so de-duplicate the messages
-    const warningMessages = new Set<string>();
+    const warningsByMessage = new Map<string, { ensembleName: string; vectorName: string }>();
     for (const { vectorSpecification, warning } of vectorDataWarnings) {
         const ensembleName =
             ensembleSet.findEnsemble(vectorSpecification.ensembleIdent)?.getDisplayName() ??
             vectorSpecification.ensembleIdent.toString();
-        warningMessages.add(`${vectorSpecification.vectorName} for \`${ensembleName}\`: ${warning}`);
+        const vectorName = vectorSpecification.vectorName;
+        warningsByMessage.set(`${vectorName} for \`${ensembleName}\`: ${warning}`, { ensembleName, vectorName });
     }
-    warningMessages.forEach((message) => statusWriter.addWarning(message));
+    for (const [message, { ensembleName, vectorName }] of warningsByMessage) {
+        statusWriter.addWarning(message, {
+            stack: VECTOR_DATA_WARNINGS_STACK,
+            additionalInfo: makeVectorStatusDetails(vectorName, ensembleName),
+        });
+    }
 
     // Warning for vectors without historical data (not query error, but history vector does not exist)
     if (showHistorical) {
@@ -72,6 +97,7 @@ export function useMakeViewStatusWriterMessages(
                     vectorSpec.ensembleIdent.toString();
                 statusWriter.addWarning(
                     `Vector ${vectorSpec.vectorName} for \`${ensembleName}\` has no historical data.`,
+                    { log: true },
                 );
             }
         }
@@ -80,10 +106,11 @@ export function useMakeViewStatusWriterMessages(
     // Warning for ensembles without observations
     if (showObservations) {
         for (const [ensembleIdent, observationData] of vectorObservationsQueries.ensembleVectorObservationDataMap) {
-            if (!observationData.hasSummaryObservations) {
+            // Unknown (null) until the ensemble's observations query has succeeded
+            if (observationData.hasSummaryObservations === false) {
                 const ensembleName =
                     ensembleSet.findEnsemble(ensembleIdent)?.getDisplayName() ?? ensembleIdent.toString();
-                statusWriter.addWarning(`\`${ensembleName}\` has no observations.`);
+                statusWriter.addWarning(`\`${ensembleName}\` has no observations.`, { log: true });
             }
         }
     }
@@ -93,6 +120,7 @@ export function useMakeViewStatusWriterMessages(
         for (const ensemble of ensemblesWithoutParameter) {
             statusWriter.addWarning(
                 `Ensemble ${ensemble.getDisplayName()} does not have parameter ${parameterDisplayName}.`,
+                { log: true },
             );
         }
     }
@@ -113,6 +141,7 @@ export function useMakeViewStatusWriterMessages(
                 vectorSpec.ensembleIdent.toString();
             statusWriter.addError(
                 `Delta ensembles cannot be used with RAW resampling frequency: Ensemble \`${ensembleName}\`.`,
+                { log: true },
             );
         }
     }

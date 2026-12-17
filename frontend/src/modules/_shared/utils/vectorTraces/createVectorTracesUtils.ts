@@ -69,6 +69,7 @@ type CreateRealizationTraceBaseOptions = {
     hideTraceNameInHover?: boolean;
     lineShape?: LineShape;
     lineWidth?: number;
+    opacity?: number;
     showLegend?: boolean;
     yaxis?: string;
     xaxis?: string;
@@ -91,6 +92,7 @@ export function createVectorRealizationTrace({
     hideTraceNameInHover = false,
     lineShape = "linear",
     lineWidth = 1,
+    opacity,
     showLegend = false,
     yaxis = "y",
     xaxis = "x",
@@ -108,6 +110,7 @@ export function createVectorRealizationTrace({
         x: vectorRealizationData.timestampsUtcMs,
         y: vectorRealizationData.values,
         ...makeTimeSeriesLine(type, { width: lineWidth, color: color, shape: lineShape }),
+        opacity: opacity,
         mode: "lines",
         hovertemplate: realizationHoverTemplate,
         name: name,
@@ -134,6 +137,7 @@ export function createVectorRealizationTraces({
     hideTraceNameInHover,
     lineShape = "linear",
     lineWidth,
+    opacity,
     showLegend = false,
     yaxis = "y",
     xaxis = "x",
@@ -149,6 +153,7 @@ export function createVectorRealizationTraces({
             hideTraceNameInHover,
             lineShape,
             lineWidth,
+            opacity,
             showLegend,
             yaxis,
             xaxis,

@@ -1,14 +1,13 @@
-import { atomWithQuery } from "jotai-tanstack-query";
-
 import { getRealizationFlowNetworkOptions } from "@api";
+import { atomWithQuery } from "@framework/utils/atomUtils";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 
 import { selectedNodeTypesAtom, selectedResamplingFrequencyAtom } from "./baseAtoms";
-import { selectedEnsembleIdentAtom, selectedRealizationAtom } from "./persistableFixableAtoms";
+import { effectiveRealizationAtom, selectedEnsembleIdentAtom } from "./persistableFixableAtoms";
 
 export const realizationFlowNetworkQueryAtom = atomWithQuery((get) => {
     const { value: selectedEnsembleIdent, isValidInContext: ensembleIdentValid } = get(selectedEnsembleIdentAtom);
-    const { value: selectedRealization, isValidInContext: realizationValid } = get(selectedRealizationAtom);
+    const { value: selectedRealization, isValidInContext: realizationValid } = get(effectiveRealizationAtom);
     const selectedResamplingFrequency = get(selectedResamplingFrequencyAtom);
     const selectedNodeTypesArray = [...get(selectedNodeTypesAtom)];
 
@@ -23,13 +22,16 @@ export const realizationFlowNetworkQueryAtom = atomWithQuery((get) => {
                 ...makeCacheBustingQueryParam(selectedEnsembleIdent),
             },
         }),
+        meta: {
+            label: `flow network for ${selectedEnsembleIdent?.toString() ?? "unknown ensemble"}, realization ${selectedRealization ?? "unknown"}`,
+        },
         enabled: Boolean(
             selectedEnsembleIdent?.getCaseUuid() &&
-                selectedEnsembleIdent?.getEnsembleName() &&
-                selectedRealization !== null &&
-                selectedNodeTypesArray.length > 0 &&
-                ensembleIdentValid &&
-                realizationValid,
+            selectedEnsembleIdent?.getEnsembleName() &&
+            selectedRealization !== null &&
+            selectedNodeTypesArray.length > 0 &&
+            ensembleIdentValid &&
+            realizationValid,
         ),
     };
 

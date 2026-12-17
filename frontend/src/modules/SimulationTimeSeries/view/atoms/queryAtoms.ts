@@ -1,4 +1,3 @@
-import type { QueryObserverResult } from "@tanstack/react-query";
 import { atom } from "jotai";
 
 import type { ResultWithWarnings, SummaryVectorObservations_api, VectorHistoricalData_api } from "@api";
@@ -18,11 +17,11 @@ import {
     withWarnings,
 } from "@api";
 import { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
-import { ValidEnsembleRealizationsFunctionAtom } from "@framework/GlobalAtoms";
+import { EnsembleSetAtom, ValidEnsembleRealizationsFunctionAtom } from "@framework/GlobalAtoms";
 import { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { atomWithQueries } from "@framework/utils/atomUtils";
 import { isEnsembleIdentOfType } from "@framework/utils/ensembleIdentUtils";
-import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
+import { isQueryLoading, makeCacheBustingQueryParam, type KeyedQueryResult } from "@framework/utils/queryUtils";
 import { encodeAsUintListStr } from "@lib/utils/queryStringUtils";
 import type {
     CategorizedItem,
@@ -122,6 +121,7 @@ export const regularEnsembleHistoricalVectorDataQueriesAtom = atomWithQueries((g
     const { regularEnsembleVectorSpecifications } = get(categorizedVectorSpecificationsAtom);
     const showHistorical = get(showHistoricalAtom);
     const resampleFrequency = get(resampleFrequencyAtom);
+    const ensembleSet = get(EnsembleSetAtom);
 
     // Vector specifications for Regular Ensemble that have historical vectors
     const vectorSpecificationsWithHistorical = regularEnsembleVectorSpecifications.filter(
@@ -129,6 +129,8 @@ export const regularEnsembleHistoricalVectorDataQueriesAtom = atomWithQueries((g
     );
 
     const queries = vectorSpecificationsWithHistorical.map(({ item }) => {
+        const ensembleName =
+            ensembleSet.findEnsemble(item.ensembleIdent)?.getDisplayName() ?? item.ensembleIdent.toString();
         const options = getHistoricalVectorDataOptions({
             query: {
                 case_uuid: item.ensembleIdent.getCaseUuid(),
@@ -141,6 +143,7 @@ export const regularEnsembleHistoricalVectorDataQueriesAtom = atomWithQueries((g
 
         return () => ({
             ...options,
+            meta: { label: `historical data of ${item.vectorName} for ${ensembleName}` },
             enabled: Boolean(
                 showHistorical &&
                 item.vectorName &&
@@ -152,7 +155,7 @@ export const regularEnsembleHistoricalVectorDataQueriesAtom = atomWithQueries((g
 
     return {
         queries,
-        combine: (results: QueryObserverResult<VectorHistoricalData_api>[]) => {
+        combine: (results: KeyedQueryResult<VectorHistoricalData_api>[]) => {
             const vectorsWithHistoricalData: VectorWithHistoricalData[] = [];
 
             results.forEach((result, index) => {
@@ -168,10 +171,11 @@ export const regularEnsembleHistoricalVectorDataQueriesAtom = atomWithQueries((g
             });
 
             return {
-                isFetching: results.some((result) => result.isFetching),
+                isFetching: results.some(isQueryLoading),
                 isError: results.some((result) => result.isError),
                 vectorsWithHistoricalData,
                 errors: results.filter((result) => result.isError).map((result) => result.error),
+                queryResults: results,
             };
         },
     };
@@ -187,6 +191,7 @@ export const regularEnsembleHistoricalVectorDataQueriesAtom = atomWithQueries((g
 export const vectorObservationsQueriesAtom = atomWithQueries((get) => {
     const showObservations = get(showObservationsAtom);
     const vectorSpecifications = get(vectorSpecificationsAtom);
+    const ensembleSet = get(EnsembleSetAtom);
 
     const uniqueEnsembleIdents: RegularEnsembleIdent[] = [];
     for (const { ensembleIdent } of vectorSpecifications) {
@@ -197,6 +202,7 @@ export const vectorObservationsQueriesAtom = atomWithQueries((get) => {
     }
 
     const queries = uniqueEnsembleIdents.map((item) => {
+        const ensembleName = ensembleSet.findEnsemble(item)?.getDisplayName() ?? item.toString();
         const options = getSummaryObservationsOptions({
             query: {
                 case_uuid: item.getCaseUuid(),
@@ -206,16 +212,22 @@ export const vectorObservationsQueriesAtom = atomWithQueries((get) => {
         });
         return () => ({
             ...options,
+            meta: { label: `observations for ${ensembleName}` },
             enabled: Boolean(showObservations && item.getCaseUuid()),
         });
     });
 
     return {
         queries,
-        combine: (results: QueryObserverResult<SummaryVectorObservations_api[]>[]) => {
+        combine: (results: KeyedQueryResult<SummaryVectorObservations_api[]>[]) => {
             const combinedResult: EnsembleVectorObservationDataMap = new Map();
             if (!vectorSpecifications) {
-                return { isFetching: false, isError: false, ensembleVectorObservationDataMap: combinedResult };
+                return {
+                    isFetching: false,
+                    isError: false,
+                    ensembleVectorObservationDataMap: combinedResult,
+                    queryResults: results,
+                };
             }
 
             results.forEach((result, index) => {
@@ -227,9 +239,8 @@ export const vectorObservationsQueriesAtom = atomWithQueries((get) => {
                 );
 
                 const summary = result.data ?? [];
-                const ensembleHasObservations = summary.length !== 0;
                 combinedResult.set(ensembleIdent, {
-                    hasSummaryObservations: ensembleHasObservations,
+                    hasSummaryObservations: result.isSuccess ? summary.length !== 0 : null,
                     vectorsObservationData: [],
                 });
                 for (const vectorSpec of ensembleVectorSpecifications) {
@@ -245,10 +256,11 @@ export const vectorObservationsQueriesAtom = atomWithQueries((get) => {
             });
 
             return {
-                isFetching: results.some((result) => result.isFetching),
+                isFetching: results.some(isQueryLoading),
                 isError: results.some((result) => result.isError),
                 ensembleVectorObservationDataMap: combinedResult,
                 errors: results.filter((result) => result.isError).map((result) => result.error),
+                queryResults: results,
             };
         },
     };
@@ -272,6 +284,7 @@ const regularEnsembleVectorDataQueriesAtom = atomWithQueries((get) => {
     const resampleFrequency = get(resampleFrequencyAtom);
     const visualizationMode = get(visualizationModeAtom);
     const validEnsembleRealizationsFunction = get(ValidEnsembleRealizationsFunctionAtom);
+    const ensembleSet = get(EnsembleSetAtom);
 
     const enabled = isVectorDataQueryEnabled(visualizationMode);
 
@@ -279,6 +292,7 @@ const regularEnsembleVectorDataQueriesAtom = atomWithQueries((get) => {
         const realizations = [...validEnsembleRealizationsFunction(item.ensembleIdent)];
         const realizationsEncodedAsUintListStr = realizations ? encodeAsUintListStr(realizations) : null;
         const [ensembleIdent, vectorName] = [item.ensembleIdent, item.vectorName];
+        const ensembleName = ensembleSet.findEnsemble(ensembleIdent)?.getDisplayName() ?? ensembleIdent.toString();
 
         const options = withWarnings(
             getRealizationsVectorDataOptions({
@@ -296,6 +310,7 @@ const regularEnsembleVectorDataQueriesAtom = atomWithQueries((get) => {
 
         return () => ({
             ...options,
+            meta: { label: `realization data of ${vectorName} for ${ensembleName}` },
             enabled: Boolean(enabled && vectorName && ensembleIdent.getCaseUuid() && ensembleIdent.getEnsembleName()),
         });
     });
@@ -310,6 +325,7 @@ const deltaEnsembleVectorDataQueriesAtom = atomWithQueries((get) => {
     const resampleFrequency = get(resampleFrequencyAtom);
     const visualizationMode = get(visualizationModeAtom);
     const validEnsembleRealizationsFunction = get(ValidEnsembleRealizationsFunctionAtom);
+    const ensembleSet = get(EnsembleSetAtom);
 
     const enabled = isVectorDataQueryEnabled(visualizationMode) && isDeltaEnsembleQueryEnabled(resampleFrequency);
 
@@ -319,6 +335,8 @@ const deltaEnsembleVectorDataQueriesAtom = atomWithQueries((get) => {
         const comparisonEnsembleIdent = item.ensembleIdent.getComparisonEnsembleIdent();
         const referenceEnsembleIdent = item.ensembleIdent.getReferenceEnsembleIdent();
         const vectorName = item.vectorName;
+        const ensembleName =
+            ensembleSet.findEnsemble(item.ensembleIdent)?.getDisplayName() ?? item.ensembleIdent.toString();
         const options = withWarnings(
             getDeltaEnsembleRealizationsVectorDataOptions({
                 query: {
@@ -337,6 +355,7 @@ const deltaEnsembleVectorDataQueriesAtom = atomWithQueries((get) => {
 
         return () => ({
             ...options,
+            meta: { label: `realization data of ${vectorName} for ${ensembleName}` },
             enabled: Boolean(
                 enabled &&
                 vectorName &&
@@ -372,6 +391,7 @@ const regularEnsembleStatisticsQueriesAtom = atomWithQueries((get) => {
     const resampleFrequency = get(resampleFrequencyAtom);
     const visualizationMode = get(visualizationModeAtom);
     const validEnsembleRealizationsFunction = get(ValidEnsembleRealizationsFunctionAtom);
+    const ensembleSet = get(EnsembleSetAtom);
 
     const enabled = isStatisticsQueryEnabled(visualizationMode, resampleFrequency);
 
@@ -379,6 +399,7 @@ const regularEnsembleStatisticsQueriesAtom = atomWithQueries((get) => {
         const realizations = [...validEnsembleRealizationsFunction(item.ensembleIdent)];
         const realizationsEncodedAsUintListStr = realizations ? encodeAsUintListStr(realizations) : null;
         const [ensembleIdent, vectorName] = [item.ensembleIdent, item.vectorName];
+        const ensembleName = ensembleSet.findEnsemble(ensembleIdent)?.getDisplayName() ?? ensembleIdent.toString();
 
         const options = withWarnings(
             getStatisticalVectorDataOptions({
@@ -396,6 +417,7 @@ const regularEnsembleStatisticsQueriesAtom = atomWithQueries((get) => {
 
         return () => ({
             ...options,
+            meta: { label: `statistics of ${vectorName} for ${ensembleName}` },
             enabled: Boolean(enabled && vectorName && ensembleIdent.getCaseUuid() && ensembleIdent.getEnsembleName()),
         });
     });
@@ -410,6 +432,7 @@ const deltaEnsembleStatisticsQueriesAtom = atomWithQueries((get) => {
     const resampleFrequency = get(resampleFrequencyAtom);
     const visualizationMode = get(visualizationModeAtom);
     const validEnsembleRealizationsFunction = get(ValidEnsembleRealizationsFunctionAtom);
+    const ensembleSet = get(EnsembleSetAtom);
 
     const enabled =
         isStatisticsQueryEnabled(visualizationMode, resampleFrequency) &&
@@ -421,6 +444,8 @@ const deltaEnsembleStatisticsQueriesAtom = atomWithQueries((get) => {
         const comparisonEnsembleIdent = item.ensembleIdent.getComparisonEnsembleIdent();
         const referenceEnsembleIdent = item.ensembleIdent.getReferenceEnsembleIdent();
         const vectorName = item.vectorName;
+        const ensembleName =
+            ensembleSet.findEnsemble(item.ensembleIdent)?.getDisplayName() ?? item.ensembleIdent.toString();
 
         const options = withWarnings(
             getDeltaEnsembleStatisticalVectorDataOptions({
@@ -440,6 +465,7 @@ const deltaEnsembleStatisticsQueriesAtom = atomWithQueries((get) => {
 
         return () => ({
             ...options,
+            meta: { label: `statistics of ${vectorName} for ${ensembleName}` },
             enabled: Boolean(
                 enabled &&
                 vectorName &&

@@ -1,22 +1,27 @@
 import React from "react";
 
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 
 import { NodeType_api, Frequency_api } from "@api";
 import { EnsembleDropdown } from "@framework/components/EnsembleDropdown";
+import { DashboardControlledSetting } from "@framework/DashboardSettings/components/DashboardControlledSetting";
+import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
+import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 import type { ModuleSettingsProps } from "@framework/Module";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
+import { useLogQueries } from "@framework/utils/queryLogging";
+import { isoStringToTimestampUtcMs } from "@framework/utils/timestampUtils";
 import { useEnsembleRealizationFilterFunc, useEnsembleSet } from "@framework/WorkbenchSession";
 import { Combobox } from "@lib/components/Combobox";
 import { Select } from "@lib/components/Select";
 import { Setting } from "@lib/components/Setting";
-import type { SettingAnnotation } from "@lib/components/Setting";
+import type { FieldAnnotations } from "@lib/components/Setting";
 import { Slider } from "@lib/components/Slider";
 import { TextInput } from "@lib/components/TextInput";
-import { useFlagActionRequiredToStatusWriter } from "@modules/_shared/hooks/useAddStatusWriterMessages";
 import { useMakePersistableFixableAtomAnnotations } from "@modules/_shared/hooks/useMakePersistableFixableAtomAnnotations";
-import { propagateQueryErrorToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import type { Interfaces } from "../interfaces";
 import { FrequencyEnumToStringMapping, NodeTypeEnumToStringMapping } from "../types";
@@ -31,6 +36,10 @@ import {
     nodeMetadataListAtom,
 } from "./atoms/derivedAtoms";
 import {
+    effectiveDateTimeAtom,
+    effectiveRealizationAtom,
+    isDateTimeDashboardControlledAtom,
+    isRealizationDashboardControlledAtom,
     selectedDateTimeAtom,
     selectedEdgeKeyAtom,
     selectedEnsembleIdentAtom,
@@ -42,8 +51,9 @@ import { realizationFlowNetworkQueryAtom } from "./atoms/queryAtoms";
 
 export function Settings({ workbenchSession, settingsContext }: ModuleSettingsProps<Interfaces>) {
     const ensembleSet = useEnsembleSet(workbenchSession);
-    const statusWriter = useSettingsStatusWriter(settingsContext);
-    const flagActionRequiredToStatusWriter = useFlagActionRequiredToStatusWriter(statusWriter);
+    const statusWriter = useStatusWriter(settingsContext);
+    const annotationsStatusWriter = useStatusWriter(settingsContext, { resetOnRender: false });
+    const dashboardStatusWriter = useStatusWriter(settingsContext);
 
     const availableRealizations = useAtomValue(availableRealizationsAtom);
     const availableTreeTypes = useAtomValue(availableTreeTypesAtom);
@@ -58,15 +68,47 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
     const [selectedEdgeKey, setSelectedEdgeKey] = useAtom(selectedEdgeKeyAtom);
     const [selectedNodeKey, setSelectedNodeKey] = useAtom(selectedNodeKeyAtom);
     const [selectedEnsembleIdent, setSelectedEnsembleIdent] = useAtom(selectedEnsembleIdentAtom);
-    const [selectedRealization, setSelectedRealization] = useAtom(selectedRealizationAtom);
-    const [selectedDateTime, setSelectedDateTime] = useAtom(selectedDateTimeAtom);
+    const effectiveRealization = useAtomValue(effectiveRealizationAtom);
+    const setSelectedRealization = useSetAtom(selectedRealizationAtom);
+    const isRealizationDashboardControlled = useAtomValue(isRealizationDashboardControlledAtom);
+    const effectiveDateTime = useAtomValue(effectiveDateTimeAtom);
+    const setSelectedDateTime = useSetAtom(selectedDateTimeAtom);
+    const isDateTimeDashboardControlled = useAtomValue(isDateTimeDashboardControlledAtom);
+
+    if (
+        isRealizationDashboardControlled &&
+        selectedEnsembleIdent.isValidInContext &&
+        !effectiveRealization.isValidInContext &&
+        !effectiveRealization.isLoading &&
+        !effectiveRealization.isBlocked &&
+        !effectiveRealization.depsHaveError
+    ) {
+        dashboardStatusWriter.flagDashboardSettingUnavailable(
+            REALIZATION_DASHBOARD_SETTING.label,
+            "The dashboard realization is not available here.",
+        );
+    }
+    if (
+        isDateTimeDashboardControlled &&
+        selectedEnsembleIdent.isValidInContext &&
+        !effectiveDateTime.isValidInContext &&
+        !effectiveDateTime.isLoading &&
+        !effectiveDateTime.isBlocked &&
+        !effectiveDateTime.depsHaveError
+    ) {
+        dashboardStatusWriter.flagDashboardSettingUnavailable(
+            TIME_DASHBOARD_SETTING.label,
+            "The dashboard time is not available here.",
+        );
+    }
 
     const flowNetworkQuery = useAtomValue(realizationFlowNetworkQueryAtom);
     const areQuerySelectionsValid = useAtomValue(areQuerySelectionsValidAtom);
+    useLogQueries(settingsContext, [flowNetworkQuery]);
 
     // A disabled query keeps its cached error, which must not be reported for an invalid selection
     if (areQuerySelectionsValid) {
-        propagateQueryErrorToStatusWriter(flowNetworkQuery, statusWriter);
+        reportQueryErrors(statusWriter, [flowNetworkQuery]);
     }
 
     const ensembleRealizationFilterFunction = useEnsembleRealizationFilterFunc(workbenchSession);
@@ -101,15 +143,15 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
         function createValueLabelFormat(value: number): string {
             if (!availableDateTimes || value < 0 || value >= availableDateTimes.length) {
                 // When swapping between frequencies, the selected value might not be a valid option; render the selected value string, if any.
-                return selectedDateTime.value ?? "";
+                return effectiveDateTime.value ?? "";
             }
 
             return availableDateTimes[value];
         },
-        [availableDateTimes, selectedDateTime.value],
+        [availableDateTimes, effectiveDateTime.value],
     );
 
-    const selectedDateTimeIndex = selectedDateTime.value ? availableDateTimes.indexOf(selectedDateTime.value) : -1;
+    const selectedDateTimeIndex = effectiveDateTime.value ? availableDateTimes.indexOf(effectiveDateTime.value) : -1;
 
     const selectedEnsembleIdentAnnotations = useMakePersistableFixableAtomAnnotations(selectedEnsembleIdentAtom);
     const selectedTreeTypeAnnotations = useMakePersistableFixableAtomAnnotations(selectedTreeTypeAtom);
@@ -118,12 +160,33 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
     const selectedNodeKeyAnnotations = useMakePersistableFixableAtomAnnotations(selectedNodeKeyAtom);
     const selectedDateTimeAnnotations = useMakePersistableFixableAtomAnnotations(selectedDateTimeAtom);
 
+    // Keep annotations for the local selection hidden while the field follows a dashboard realization.
+    const realizationAnnotations = isRealizationDashboardControlled
+        ? []
+        : selectedEnsembleIdent.isValidInContext && availableRealizations.length === 0
+          ? [
+                ...selectedRealizationAnnotations,
+                {
+                    type: "warning" as const,
+                    message: "No realizations available. Check the realization filter.",
+                },
+            ]
+          : selectedRealizationAnnotations;
+
     const handleSettingsAnnotationsChange = React.useCallback(
-        function handleSettingsAnnotationsChange(annotations: SettingAnnotation[]) {
-            const invalidFieldValueMessages = annotations.filter((a) => a.type === "error").map((a) => a.message);
-            flagActionRequiredToStatusWriter(invalidFieldValueMessages);
+        function handleSettingsAnnotationsChange(annotations: FieldAnnotations) {
+            annotationsStatusWriter.set(
+                Object.entries(annotations).flatMap(([fieldId, fieldAnnotations]) => {
+                    const error = fieldAnnotations.find(
+                        (annotation) => annotation.type === "error" && annotation.source !== "dashboardSetting",
+                    );
+                    return error
+                        ? [{ category: StatusCategory.ACTION_REQUIRED, key: fieldId, message: error.message }]
+                        : [];
+                }),
+            );
         },
-        [flagActionRequiredToStatusWriter],
+        [annotationsStatusWriter],
     );
 
     return (
@@ -138,30 +201,29 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                             onValueChange={handleEnsembleSelectionChange}
                         />
                     </Setting.Field>
-                    <Setting.Field
+                    <DashboardControlledSetting
                         label="Realization"
-                        annotations={
-                            // Without a realization to choose (e.g. all excluded by the realization filter), the
-                            // network settings are blocked - so point at the cause
-                            selectedEnsembleIdent.isValidInContext && availableRealizations.length === 0
-                                ? [
-                                      ...selectedRealizationAnnotations,
-                                      {
-                                          type: "warning",
-                                          message: "No realizations available. Check the realization filter.",
-                                      },
-                                  ]
-                                : selectedRealizationAnnotations
-                        }
+                        value={effectiveRealization.value}
+                        isValueValidHere={effectiveRealization.isValidInContext}
+                        controlledBy={REALIZATION_DASHBOARD_SETTING}
+                        isControlled={isRealizationDashboardControlled}
                     >
-                        <Combobox
-                            items={availableRealizations.map((real) => {
-                                return { value: real, label: real.toString() };
-                            })}
-                            value={selectedRealization.value}
-                            onValueChange={setSelectedRealization}
-                        />
-                    </Setting.Field>
+                        {function renderRealizationField(label, wrapSetting) {
+                            return (
+                                <Setting.Field label={label} annotations={realizationAnnotations}>
+                                    {wrapSetting(
+                                        <Combobox
+                                            items={availableRealizations.map((real) => {
+                                                return { value: real, label: real.toString() };
+                                            })}
+                                            value={effectiveRealization.value}
+                                            onValueChange={setSelectedRealization}
+                                        />,
+                                    )}
+                                </Setting.Field>
+                            );
+                        }}
+                    </DashboardControlledSetting>
                     <Setting.Field label="Frequency">
                         <Combobox
                             items={Object.values(Frequency_api).map((val: Frequency_api) => {
@@ -242,45 +304,61 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                             onValueChange={(v) => v && setSelectedNodeKey(v)}
                         />
                     </Setting.Field>
-                    <Setting.Field
+                    <DashboardControlledSetting
                         label="Time step"
-                        loadingOverlay={selectedDateTime.isLoading}
-                        annotations={selectedDateTimeAnnotations}
-                        errorOverlay={selectedDateTime.depsHaveError ? "Could not load time steps." : undefined}
+                        value={effectiveDateTime.value ? isoStringToTimestampUtcMs(effectiveDateTime.value) : null}
+                        isValueValidHere={effectiveDateTime.isLoading || effectiveDateTime.isValidInContext}
+                        controlledBy={TIME_DASHBOARD_SETTING}
+                        isControlled={isDateTimeDashboardControlled}
                     >
-                        <div className="gap-sm flex">
-                            <Slider
-                                layoutClassName="grow w-full"
-                                valueLabelDisplay="auto"
-                                disabled={!availableDateTimes.length}
-                                min={0}
-                                max={availableDateTimes.length ? availableDateTimes.length - 1 : 0}
-                                markers={availableDateTimes.map((_, index) => index)}
-                                markerLabels={(v, i) => {
-                                    if (i === 0 || i === availableDateTimes.length - 1) {
-                                        return createValueLabelFormat(v);
+                        {function renderTimeStepField(label, wrapSetting) {
+                            return (
+                                <Setting.Field
+                                    label={label}
+                                    loadingOverlay={effectiveDateTime.isLoading}
+                                    annotations={isDateTimeDashboardControlled ? [] : selectedDateTimeAnnotations}
+                                    errorOverlay={
+                                        effectiveDateTime.depsHaveError ? "Could not load time steps." : undefined
                                     }
-                                }}
-                                // -1 for an invalid time step: the slider shows it at the start, but still treats
-                                // a click there as a change - so the first time step can be picked
-                                value={selectedDateTimeIndex}
-                                valueLabelFormat={createValueLabelFormat}
-                                onValueChange={handleSelectedTimeStepIndexChange}
-                            />
-                            <div className="relative flex shrink">
-                                <span className="px-sm pointer-events-none invisible whitespace-nowrap">
-                                    {selectedDateTime.value ?? "No time step selected"}
-                                </span>
-                                <TextInput
-                                    layoutClassName="absolute! inset-0"
-                                    value={selectedDateTime.value ?? ""}
-                                    placeholder="No time step selected"
-                                    size="small"
-                                    readOnly
-                                />
-                            </div>
-                        </div>
-                    </Setting.Field>
+                                >
+                                    {wrapSetting(
+                                        <div className="gap-sm flex">
+                                            <Slider
+                                                layoutClassName="grow w-full"
+                                                valueLabelDisplay="auto"
+                                                disabled={!availableDateTimes.length}
+                                                min={0}
+                                                max={availableDateTimes.length ? availableDateTimes.length - 1 : 0}
+                                                markers={availableDateTimes.map((_, index) => index)}
+                                                markerLabels={(v, i) => {
+                                                    if (i === 0 || i === availableDateTimes.length - 1) {
+                                                        return createValueLabelFormat(v);
+                                                    }
+                                                }}
+                                                // -1 for an invalid time step: the slider shows it at the start, but still treats
+                                                // a click there as a change - so the first time step can be picked
+                                                value={selectedDateTimeIndex}
+                                                valueLabelFormat={createValueLabelFormat}
+                                                onValueChange={handleSelectedTimeStepIndexChange}
+                                            />
+                                            <div className="relative flex shrink">
+                                                <span className="px-sm pointer-events-none invisible whitespace-nowrap">
+                                                    {effectiveDateTime.value ?? "No time step selected"}
+                                                </span>
+                                                <TextInput
+                                                    layoutClassName="absolute! inset-0"
+                                                    value={effectiveDateTime.value ?? ""}
+                                                    placeholder="No time step selected"
+                                                    size="small"
+                                                    readOnly
+                                                />
+                                            </div>
+                                        </div>,
+                                    )}
+                                </Setting.Field>
+                            );
+                        }}
+                    </DashboardControlledSetting>
                 </Setting.Section>
             </Setting.Panel>
         </Setting.ScrollArea>

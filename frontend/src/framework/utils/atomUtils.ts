@@ -1,13 +1,15 @@
 import React from "react";
 
-import type { DefaultError, QueryClient, QueryKey, QueryObserverResult } from "@tanstack/query-core";
+import type { DefaultError, QueryClient, QueryKey } from "@tanstack/query-core";
 import type { DefinedInitialDataOptions, UndefinedInitialDataOptions } from "@tanstack/react-query";
 import type { Atom, Getter, Setter, WritableAtom } from "jotai";
 import { atom } from "jotai";
 import { atomWithReducer, useAtomCallback } from "jotai/utils";
 import { atomEffect } from "jotai-effect";
 import type { AtomWithQueryOptions } from "jotai-tanstack-query";
-import { atomWithQuery } from "jotai-tanstack-query";
+import { atomWithQuery as jotaiAtomWithQuery } from "jotai-tanstack-query";
+
+import { makeKeyedQueryResult, type KeyedQueryResult } from "./queryUtils";
 
 export function atomWithCompare<Value>(initialValue: Value, areEqualFunc: (prev: Value, next: Value) => boolean) {
     return atomWithReducer(initialValue, (prev: Value, next: Value) => {
@@ -35,16 +37,41 @@ type QueriesOptions<
     | UndefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey>
     | AtomWithQueryOptions<TQueryFnData, TError, TData, TQueryKey>)[];
 
+/**
+ * `atomWithQuery` from jotai-tanstack-query, whose result knows its query: it carries the query key and the label
+ * of the query (`meta.label`), e.g. for `useLogQueries`. Use it instead of jotai-tanstack-query's version.
+ */
+export function atomWithQuery<
+    TQueryFnData = unknown,
+    TError = DefaultError,
+    TData = TQueryFnData,
+    TQueryKey extends QueryKey = QueryKey,
+>(
+    getOptions: (get: Getter) => AtomWithQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
+    getQueryClient?: (get: Getter) => QueryClient,
+): Atom<KeyedQueryResult<TData, TError>> {
+    const optionsAtom = atom(getOptions);
+    const queryAtom = jotaiAtomWithQuery<TQueryFnData, TError, TData, TQueryKey>(
+        (get) => get(optionsAtom),
+        getQueryClient,
+    );
+
+    return atom((get) => makeKeyedQueryResult<TData, TError>(get(queryAtom), get(optionsAtom)));
+}
+
+/**
+ * Several queries, each with a result that knows its query (see `atomWithQuery`). `combine` receives these results.
+ */
 export function atomWithQueries<
     TQueryFnData = unknown,
     TError = DefaultError,
     TData = TQueryFnData,
     TQueryKey extends QueryKey = QueryKey,
-    TCombinedResult = QueryObserverResult<TData, TError>[],
+    TCombinedResult = KeyedQueryResult<TData, TError>[],
 >(
     getOptions: (get: Getter) => {
         queries: readonly [...QueriesOptions<TQueryFnData, TError, TData, TQueryKey>];
-        combine?: (result: QueryObserverResult<TData, TError>[]) => TCombinedResult;
+        combine?: (result: KeyedQueryResult<TData, TError>[]) => TCombinedResult;
     },
     getQueryClient?: (get: Getter) => QueryClient,
 ): Atom<TCombinedResult> {
@@ -301,6 +328,10 @@ export type PersistableFixableAtomOptions<TValue, TPrecomputedValue = unknown> =
     | PersistableFixableAtomOptionsWithoutPrecompute<TValue>;
 
 const PERSISTABLE_ATOM = Symbol("persistableAtom");
+// The atom's own validity check, for values other than its current one - see `isPersistableFixableValueValid`.
+const VALIDATE_VALUE = Symbol("persistableFixableAtom.validateValue");
+
+type ValidatePersistableFixableValue<TValue> = (get: Getter, value: TValue) => boolean;
 
 /**
  * Write-only sentinel used to imperatively trigger a fixup of a persistableFixableAtom's *current*
@@ -547,6 +578,12 @@ export function persistableFixableAtom<TValue, TPrecomputedValue>(
         enumerable: false,
     });
 
+    const validateValue: ValidatePersistableFixableValue<TValue> = (get, value) => deriveState(get, value).isValid;
+    Object.defineProperty(atomWithEffect, VALIDATE_VALUE, {
+        value: validateValue,
+        enumerable: false,
+    });
+
     return atomWithEffect;
 }
 
@@ -554,6 +591,25 @@ type PersistableFlagged = { [PERSISTABLE_ATOM]: true };
 
 export function isPersistableAtom(a: unknown): a is Atom<unknown> & PersistableFlagged {
     return !!(a && typeof a === "object" && (a as any)[PERSISTABLE_ATOM] === true);
+}
+
+/**
+ * Whether `value` would be valid in `atom`'s current context, using the atom's own `isValidFunction` -
+ * e.g. for a value that replaces the atom's own while a dashboard setting controls it. Reads through
+ * `get`, so a derived atom calling this re-evaluates when the validity's dependencies change.
+ */
+export function isPersistableFixableValueValid<TValue>(
+    atom: PersistableFixableAtom<TValue>,
+    get: Getter,
+    value: TValue,
+): boolean {
+    const validateValue = (atom as unknown as { [VALIDATE_VALUE]?: ValidatePersistableFixableValue<TValue> })[
+        VALIDATE_VALUE
+    ];
+    if (!validateValue) {
+        throw new Error("Atom was not created by persistableFixableAtom.");
+    }
+    return validateValue(get, value);
 }
 
 export function setIfDefined<Value, Result>(

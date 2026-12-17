@@ -16,8 +16,14 @@ export enum RightDrawerContent {
     ColorPaletteSettings = "ColorPaletteSettings",
 }
 
+export enum LeftSettingsPanelContent {
+    ModuleSettings = "ModuleSettings",
+    SyncSettings = "SyncSettings",
+}
+
 export enum GuiState {
     RightDrawerContent = "rightDrawerContent",
+    LeftSettingsPanelContent = "leftSettingsPanelContent",
     LeftSettingsPanelIsCollapsed = "leftSettingsPanelIsCollapsed",
     LeftSettingsPanelWidthInPercent = "leftSettingsPanelWidthInPercent",
     DataChannelConnectionLayerVisible = "dataChannelConnectionLayerVisible",
@@ -48,6 +54,7 @@ export enum GuiState {
     EnsemblesLoadingWarningInfoMap = "ensemblesLoadingWarningInfoMap",
     EnsembleLoadingWarningInfoDialogOpen = "ensembleLoadingWarningInfoDialogOpen",
     IsActionBarVisible = "isActionBarVisible",
+    DashboardSettingsPanelVisible = "dashboardSettingsPanelVisible",
 }
 
 export enum GuiEvent {
@@ -116,6 +123,7 @@ export type GuiEventPayloads = {
 
 type GuiStateValueTypes = {
     [GuiState.RightDrawerContent]: RightDrawerContent | undefined;
+    [GuiState.LeftSettingsPanelContent]: LeftSettingsPanelContent;
     [GuiState.LeftSettingsPanelIsCollapsed]: boolean;
     [GuiState.LeftSettingsPanelWidthInPercent]: number;
     [GuiState.DataChannelConnectionLayerVisible]: boolean;
@@ -146,10 +154,12 @@ type GuiStateValueTypes = {
     [GuiState.EnsemblesLoadingWarningInfoMap]: EnsembleLoadingWarningInfoMap;
     [GuiState.EnsembleLoadingWarningInfoDialogOpen]: boolean;
     [GuiState.IsActionBarVisible]: boolean;
+    [GuiState.DashboardSettingsPanelVisible]: boolean;
 };
 
 const defaultStates: Map<GuiState, any> = new Map();
 defaultStates.set(GuiState.RightDrawerContent, undefined);
+defaultStates.set(GuiState.LeftSettingsPanelContent, LeftSettingsPanelContent.ModuleSettings);
 defaultStates.set(GuiState.LeftSettingsPanelIsCollapsed, false);
 defaultStates.set(GuiState.LeftSettingsPanelWidthInPercent, 30);
 defaultStates.set(GuiState.DataChannelConnectionLayerVisible, false);
@@ -178,6 +188,7 @@ defaultStates.set(GuiState.EnsembleLoadingErrorInfoDialogOpen, false);
 defaultStates.set(GuiState.EnsemblesLoadingWarningInfoMap, {});
 defaultStates.set(GuiState.EnsembleLoadingWarningInfoDialogOpen, false);
 defaultStates.set(GuiState.IsActionBarVisible, true);
+defaultStates.set(GuiState.DashboardSettingsPanelVisible, false);
 defaultStates.set(GuiState.IsSwitchingDashboard, false);
 
 const persistentStates: GuiState[] = [
@@ -188,6 +199,7 @@ const persistentStates: GuiState[] = [
     GuiState.RightSettingsPanelWidthInPercent,
     GuiState.RightDrawerContent,
     GuiState.IsActionBarVisible,
+    GuiState.DashboardSettingsPanelVisible,
 ];
 
 export class GuiMessageBroker {

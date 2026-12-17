@@ -1,5 +1,6 @@
 import type { PvtData_api } from "@api";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
+import type { KeyedQueryResult } from "@framework/utils/queryUtils";
 
 import type { PvtDataAccessor } from "./utils/PvtDataAccessor";
 
@@ -47,7 +48,7 @@ export type PvtTableCollection = {
 
 export type CombinedPvtDataResult = {
     tableCollections: PvtTableCollection[];
-    errors: Error[];
+    queryResults: KeyedQueryResult<PvtData_api[], Error>[];
     isFetching: boolean;
     allQueriesFailed: boolean;
 };

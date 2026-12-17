@@ -3,6 +3,7 @@ import { atom } from "jotai";
 import type { DeltaEnsemble } from "@framework/DeltaEnsemble";
 import { EnsembleSetAtom } from "@framework/GlobalAtoms";
 import type { RegularEnsemble } from "@framework/RegularEnsemble";
+import { isQueryLoading } from "@framework/utils/queryUtils";
 
 import { createLoadedVectorSpecificationAndDataArray } from "../utils/vectorSpecificationsAndQueriesUtils";
 
@@ -34,8 +35,8 @@ export const queryIsFetchingAtom = atom((get) => {
     const historicalVectorDataQueries = get(regularEnsembleHistoricalVectorDataQueriesAtom);
     const vectorObservationsQueries = get(vectorObservationsQueriesAtom);
 
-    const vectorDataIsFetching = vectorDataQueries.some((query) => query.isFetching);
-    const vectorStatisticsIsFetching = vectorStatisticsQueries.some((query) => query.isFetching);
+    const vectorDataIsFetching = vectorDataQueries.some(isQueryLoading);
+    const vectorStatisticsIsFetching = vectorStatisticsQueries.some(isQueryLoading);
     const historicalVectorDataIsFetching = historicalVectorDataQueries.isFetching;
     const vectorObservationsIsFetching = vectorObservationsQueries.isFetching;
 

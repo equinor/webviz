@@ -3,7 +3,7 @@ import React from "react";
 import { isEqual } from "lodash-es";
 
 import type { SettingsStatusWriter } from "@framework/StatusWriter";
-import type { SettingAnnotation } from "@lib/components/Setting";
+import type { FieldAnnotations } from "@lib/components/Setting";
 
 type StatusWriterMethod = "flagActionRequired" | "addError" | "addWarning";
 
@@ -51,12 +51,13 @@ export function useAddWarningToStatusWriter(statusWriter: SettingsStatusWriter):
  */
 export function useAddErrorAnnotationsAsActionRequiredToStatusWriter(
     statusWriter: SettingsStatusWriter,
-): (annotations: SettingAnnotation[]) => void {
+): (annotations: FieldAnnotations) => void {
     const flagActionRequiredToStatusWriter = useFlagActionRequiredToStatusWriter(statusWriter);
 
     return React.useCallback(
-        function handlePanelAnnotationsChange(annotations: SettingAnnotation[]) {
-            const errorAnnotationMessages = annotations
+        function handlePanelAnnotationsChange(annotations: FieldAnnotations) {
+            const errorAnnotationMessages = Object.values(annotations)
+                .flat()
                 .filter((annotation) => annotation.type === "error")
                 .map((annotation) => annotation.message);
             flagActionRequiredToStatusWriter(errorAnnotationMessages);
