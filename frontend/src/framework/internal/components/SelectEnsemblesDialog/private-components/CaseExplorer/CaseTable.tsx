@@ -6,6 +6,7 @@ import type { CaseInfo_api } from "@api";
 import { useUserInfo } from "@framework/internal/auth/hooks";
 import type { UserEnsembleSetting } from "@framework/internal/EnsembleSetLoader";
 import { HasChangesIndicator } from "@lib/components/HasChangesIndicator";
+import type { TableRowProps } from "@lib/components/Table";
 import { Table, useTableRowFocusContext } from "@lib/components/Table";
 import { TableCompositions } from "@lib/components/Table/compositions";
 import { SortDirection, type TableSortState } from "@lib/components/Table/typesAndEnums";
@@ -230,20 +231,20 @@ export function CaseTable(props: CaseTableProps): React.ReactNode {
 
             <Table.Body emptyMessage="No cases found" rows={collatedCaseData} getRowKey="uuid">
                 {props.isPending && <TableCompositions.PendingRows rowCount="fill" />}
-                {(caseRow) => <CaseRow caseRow={caseRow} />}
+                {(props, { row }) => <CaseRow {...props} caseRow={row} />}
             </Table.Body>
         </Table.Root>
     );
 }
 
-function CaseRow(props: { caseRow: CaseDataWithEnsembleCount }): React.ReactNode {
-    const { caseRow } = props;
+function CaseRow(props: { caseRow: CaseDataWithEnsembleCount } & TableRowProps): React.ReactNode {
+    const { caseRow, ...baseProps } = props;
 
     const focusContext = useTableRowFocusContext();
     const rowIsFocused = focusContext?.currentFocus === caseRow.uuid;
 
     return (
-        <Table.Row rowKey={caseRow.uuid}>
+        <Table.Row {...baseProps}>
             <Table.Cell layoutClassName="text-center! px-xs" noPadding>
                 <Tooltip content={`${caseRow.numSelectedEnsembles} ensemble(s) selected in this case`}>
                     <div

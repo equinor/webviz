@@ -135,7 +135,7 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
                                 ))}
                             </Table.Head>
                             <Table.Body rows={collatedTableRows}>
-                                {(row) => (
+                                {(props, { row }) => (
                                     <Table.Row key={row.id}>
                                         {tableColumns.map((col) => (
                                             <TableCell

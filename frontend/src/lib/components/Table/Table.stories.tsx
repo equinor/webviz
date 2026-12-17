@@ -1,6 +1,6 @@
 import React from "react";
 
-import { DragIndicator } from "@mui/icons-material";
+import { Delete, DragIndicator, Edit } from "@mui/icons-material";
 import type { Meta, StoryContext, StoryObj } from "@storybook/react";
 import { orderBy, range } from "lodash";
 
@@ -8,12 +8,13 @@ import { SortableList } from "@lib/components/SortableList";
 import { arrayMove } from "@lib/utils/arrays";
 
 import { Banner } from "../Banner";
+import { Button } from "../Button";
 import { Typography } from "../Typography";
 
 import type { TableSortState } from "./typesAndEnums";
 import { SortDirection } from "./typesAndEnums";
 
-import type { TableRootProps, TableRowProps } from ".";
+import type { RowRenderContext, TableRootProps, TableRowProps } from ".";
 import { Table } from ".";
 
 type TExampleData = { id: number; email: string; name: string; disabled?: true };
@@ -126,11 +127,11 @@ export const Default: Story = {
                     { id: 2, name: "Jack Anderson", email: "andersoj@example.com" },
                 ]}
             >
-                {(row, props) => (
+                {(props, ctx) => (
                     <Table.Row {...props}>
-                        <Table.Cell>{row.id}</Table.Cell>
-                        <Table.Cell>{row.name}</Table.Cell>
-                        <Table.Cell>{row.email}</Table.Cell>
+                        <Table.Cell>{ctx.row.id}</Table.Cell>
+                        <Table.Cell>{ctx.row.name}</Table.Cell>
+                        <Table.Cell>{ctx.row.email}</Table.Cell>
                     </Table.Row>
                 )}
             </Table.Body>
@@ -284,18 +285,18 @@ export const NestedHeaders: Story = {
                         },
                     ]}
                 >
-                    {(r, p) => (
+                    {(p, ctx) => (
                         <Table.Row {...p}>
-                            <Table.Cell>{r.id}</Table.Cell>
-                            <Table.Cell>{r.firstName}</Table.Cell>
-                            <Table.Cell>{r.lastname}</Table.Cell>
-                            <Table.Cell>{r.mail}</Table.Cell>
-                            <Table.Cell>{r.mobile}</Table.Cell>
-                            <Table.Cell>{r.landline}</Table.Cell>
-                            <Table.Cell>{r.createdDate}</Table.Cell>
-                            <Table.Cell>{r.createdTime}</Table.Cell>
-                            <Table.Cell>{r.modifiedDate}</Table.Cell>
-                            <Table.Cell>{r.status}</Table.Cell>
+                            <Table.Cell>{ctx.row.id}</Table.Cell>
+                            <Table.Cell>{ctx.row.firstName}</Table.Cell>
+                            <Table.Cell>{ctx.row.lastname}</Table.Cell>
+                            <Table.Cell>{ctx.row.mail}</Table.Cell>
+                            <Table.Cell>{ctx.row.mobile}</Table.Cell>
+                            <Table.Cell>{ctx.row.landline}</Table.Cell>
+                            <Table.Cell>{ctx.row.createdDate}</Table.Cell>
+                            <Table.Cell>{ctx.row.createdTime}</Table.Cell>
+                            <Table.Cell>{ctx.row.modifiedDate}</Table.Cell>
+                            <Table.Cell>{ctx.row.status}</Table.Cell>
                         </Table.Row>
                     )}
                 </Table.Body>
@@ -448,12 +449,12 @@ export const PinnedColumns: Story = {
                         EXAMPLE_DATA.map((datum) => ({ datum, id: `${copy}-${datum.id}` })),
                     )}
                 >
-                    {({ datum }, props) => (
+                    {(props, { row }) => (
                         <Table.Row {...props}>
-                            <Table.Cell>{datum.id}</Table.Cell>
-                            <Table.Cell>{datum.name}</Table.Cell>
+                            <Table.Cell>{row.id}</Table.Cell>
+                            <Table.Cell>{row.datum.name}</Table.Cell>
                             {extraColumns.map((key, i) => (
-                                <Table.Cell key={key}>{(datum.id * 10 + i).toFixed(1)}</Table.Cell>
+                                <Table.Cell key={key}>{(row.datum.id * 10 + i).toFixed(1)}</Table.Cell>
                             ))}
                         </Table.Row>
                     )}
@@ -492,17 +493,17 @@ export const WithSortableList: Story = {
                         </SortableList.NoDropZone>
                         <SortableList.Content>
                             <Table.Body ref={tableBodyRef} rows={orderedData}>
-                                {(datum, props) => (
-                                    <SortableList.Item id={String(datum.id)}>
+                                {(props, { row }) => (
+                                    <SortableList.Item id={String(row.id)}>
                                         <Table.Row {...props}>
                                             <Table.Cell>
                                                 <SortableList.DragHandle className="flex items-center justify-center">
                                                     <DragIndicator fontSize="inherit" className="pointer-events-none" />
                                                 </SortableList.DragHandle>
                                             </Table.Cell>
-                                            <Table.Cell>{datum.id}</Table.Cell>
-                                            <Table.Cell>{datum.name}</Table.Cell>
-                                            <Table.Cell>{datum.email}</Table.Cell>
+                                            <Table.Cell>{row.id}</Table.Cell>
+                                            <Table.Cell>{row.name}</Table.Cell>
+                                            <Table.Cell>{row.email}</Table.Cell>
                                         </Table.Row>
                                     </SortableList.Item>
                                 )}
@@ -515,9 +516,73 @@ export const WithSortableList: Story = {
     },
 };
 
-function renderRow(row: TExampleData, props: TableRowProps) {
+export const RowActions: Story = {
+    args: { compact: true, selectable: true },
+    parameters: {
+        docs: {
+            description: {
+                story: "When making a table where the rows contain focusable elements, the elements should be removed from tab navigation if the row is not focused (this can be seen via `ctx.isFocused`)",
+            },
+        },
+    },
+    render: (args) => (
+        <Table.Root layoutClassName="w-[80vw]" {...args}>
+            <Table.Head>
+                <Table.Column colKey="id">ID</Table.Column>
+                <Table.Column colKey="name">Name</Table.Column>
+                <Table.Column colKey="email">Email</Table.Column>
+                <Table.Column layoutClassName="text-right" colKey="actions">
+                    Actions
+                </Table.Column>
+            </Table.Head>
+            <Table.Body rows={EXAMPLE_DATA}>{(props, ctx) => <ActionRow {...props} ctx={ctx} />}</Table.Body>
+        </Table.Root>
+    ),
+};
+
+function ActionRow(props: TableRowProps & { ctx: RowRenderContext<TExampleData> }) {
+    const { ctx, ...rowProps } = props;
+
+    const rowIsFocused = ctx.isFocused;
+
     return (
-        <Table.Row key={row.id} {...props}>
+        <Table.Row {...rowProps} layoutClassName={ctx.row.disabled ? "line-through" : undefined}>
+            <Table.Cell>{ctx.row.id}</Table.Cell>
+            <Table.Cell>{ctx.row.name}</Table.Cell>
+            <Table.Cell>{ctx.row.email}</Table.Cell>
+            <Table.Cell>
+                <div className="gap-2xs flex justify-end">
+                    <Button
+                        variant="ghost"
+                        tone="neutral"
+                        size="small"
+                        iconOnly
+                        disabled={ctx.row.disabled}
+                        tabIndex={rowIsFocused ? 0 : -1}
+                        onClick={() => alert(`Edit row ${ctx.row.id}: ${ctx.row.name}`)}
+                    >
+                        <Edit />
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        tone="neutral"
+                        size="small"
+                        iconOnly
+                        disabled={ctx.row.disabled}
+                        tabIndex={rowIsFocused ? 0 : -1}
+                        onClick={() => alert(`Delete row ${ctx.row.id}: ${ctx.row.name}`)}
+                    >
+                        <Delete />
+                    </Button>
+                </div>
+            </Table.Cell>
+        </Table.Row>
+    );
+}
+
+function renderRow(props: TableRowProps, { row }: RowRenderContext<TExampleData>) {
+    return (
+        <Table.Row key={row.id} {...props} layoutClassName={row.disabled ? "line-through" : undefined}>
             {Object.entries(row).map(([k, v]) => (
                 <React.Fragment key={k}>{k !== "disabled" && <Table.Cell>{v}</Table.Cell>}</React.Fragment>
             ))}

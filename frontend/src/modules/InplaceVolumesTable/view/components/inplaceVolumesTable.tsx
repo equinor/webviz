@@ -212,7 +212,7 @@ export function InplaceVolumesTable(props: InplaceVolumesTableProps): React.Reac
                     </Table.Head>
 
                     <Table.Body getRowKey="__id" rows={collatedRows} onPointerLeave={() => props.onHover(null)}>
-                        {(row) => (
+                        {(_, { row }) => (
                             <TableRowComp
                                 row={row}
                                 layout={layout}

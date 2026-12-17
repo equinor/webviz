@@ -467,16 +467,16 @@ function SnapshotTable(props: SnapshotTableProps) {
                     return item.snapshotId;
                 }}
             >
-                {(item, _, idx) => {
-                    if (item === PENDING_ROW) {
-                        return <TableCompositions.PendingRow key={`pending-row--${idx}`} />;
+                {(_, { row, index }) => {
+                    if (row === PENDING_ROW) {
+                        return <TableCompositions.PendingRow key={`pending-row--${index}`} />;
                     } else {
                         return (
                             <SnapshotRow
-                                key={item.snapshotId}
-                                item={item}
-                                selected={selectedSnapshotIds.includes(item.snapshotId)}
-                                canDelete={item.snapshotMetadata.ownerId === userId && !item.snapshotDeleted}
+                                key={row.snapshotId}
+                                item={row}
+                                selected={selectedSnapshotIds.includes(row.snapshotId)}
+                                canDelete={row.snapshotMetadata.ownerId === userId && !row.snapshotDeleted}
                                 deletePending={props.deletePending}
                                 onSelectedChange={handleToggleSnapshotSelected}
                                 onOpen={props.onOpenSnapshot}

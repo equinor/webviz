@@ -20,7 +20,17 @@ import { Cell } from "./cell";
 import type { TableRowProps } from "./row";
 import { Row } from "./row";
 
-type RowRenderFunc<TRow> = (row: TRow, props: TableRowProps, index: number) => React.ReactNode;
+export type RowRenderContext<TRow> = {
+    row: TRow;
+    index: number;
+    isFocused: boolean;
+    isFocusVisible: boolean;
+    isSelected: boolean;
+    isSelectable: boolean;
+};
+
+export type RowRenderFunc<TRow> = (props: TableRowProps, ctx: RowRenderContext<TRow>) => React.ReactNode;
+
 type NodeOrRowRenderFunc<TRow> =
     | RowRenderFunc<TRow>
     | React.ReactNode
@@ -201,8 +211,16 @@ export function BodyComp<TRow>(
                 }}
                 renderItem={(r, i) => {
                     const props = getRowProps(r, i, defaultedProps.getRowKey, defaultedProps.getRowDisabled);
+                    const context: RowRenderContext<TRow> = {
+                        row: r,
+                        index: i,
+                        isFocused: focusedKey === props.rowKey,
+                        isFocusVisible: focusVisible && focusedKey === props.rowKey,
+                        isSelected: selectedKeys.includes(props.rowKey),
+                        isSelectable: props.selectable ?? isSelectable,
+                    };
 
-                    return <React.Fragment key={String(props.rowKey)}>{children(r, props, i)}</React.Fragment>;
+                    return <React.Fragment key={String(props.rowKey)}>{children(props, context)}</React.Fragment>;
                 }}
             />
         );

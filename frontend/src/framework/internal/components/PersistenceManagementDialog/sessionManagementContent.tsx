@@ -383,15 +383,15 @@ function SessionTable(props: SessionTableProps) {
                     return item.id;
                 }}
             >
-                {(item, _, idx) => {
-                    if (item === PENDING_ROW) {
-                        return <TableCompositions.PendingRow key={`pending-row--${idx}`} />;
+                {(_, { row, index }) => {
+                    if (row === PENDING_ROW) {
+                        return <TableCompositions.PendingRow key={`pending-row--${index}`} />;
                     } else {
                         return (
                             <SessionRow
-                                key={item.id}
-                                item={item}
-                                selected={selectedSessionIds.includes(item.id)}
+                                key={row.id}
+                                item={row}
+                                selected={selectedSessionIds.includes(row.id)}
                                 deletePending={props.deletePending}
                                 onSelectedChange={handleToggleSessionSelected}
                                 onDoubleClick={props.onOpenSession}
