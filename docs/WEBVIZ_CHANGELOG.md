@@ -15,6 +15,7 @@
 
 - **Design matrix parameters**: Numeric design matrix parameters are now treated as continuous instead of discrete, and are shown on a logarithmic axis when their values resemble a log distribution.
 - **Parameter/Response - Scatter plot**: Logarithmic parameters are now plotted on a logarithmic x-axis.
+- **Settings**: Out-of-range slider settings are now kept as-is and highlighted, instead of being automatically forced within range.
 
 ## November 2026
 
@@ -22,6 +23,7 @@
 
 - **Session and snapshot management**: You can now select several sessions or snapshots with checkboxes and delete them in one go. When deleting your own snapshots, you can choose to delete them for everyone or only remove them from your list.
 - **Simulation Time Series**: Delta ensemble realization curves can now be colored by parameter values from the comparison ensemble.
+- **Ensemble loading**: Ensembles restarted from another ensemble (e.g. a prediction run from the last history-match iteration) now include the parameters of the ensembles they were restarted from. A warning is shown if some of these parameters cannot be included, and loading fails if the same parameter exists in more than one of the ensembles.
 
 ### Changed
 

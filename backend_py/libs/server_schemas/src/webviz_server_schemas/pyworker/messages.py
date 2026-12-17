@@ -16,6 +16,7 @@ NonEmptyList = Annotated[list[T], Len(min_length=1)]
 # These represent the possible values for the "subject" field in ServiceBus messages
 class WorkerOperation(StrEnum):
     DEV_TEST = "dev-test"
+    DEV_TEST_USER = "dev-test-user"
 
 
 # Base class for tracked user tasks.
@@ -29,4 +30,11 @@ class UserTaskMsgHeader(BaseModel):
 class DevTestMsg(BaseModel):
     text: NonEmptyStr
     encrypted_text: NonEmptyBytes
+    dispatch_token: str | None
+    sleep_duration_s: float
+
+
+# Dummy dev test message for user task
+class DevTestUserMsg(UserTaskMsgHeader):
+    text: NonEmptyStr
     sleep_duration_s: float

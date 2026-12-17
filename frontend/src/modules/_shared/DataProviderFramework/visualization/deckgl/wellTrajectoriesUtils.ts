@@ -1,4 +1,4 @@
-import type { PerforationProperties, ScreenProperties } from "@webviz/subsurface-viewer/dist/layers/wells/types";
+import type { PerforationProperties, ScreenProperties } from "@webviz/subsurface-viewer/dist/layers/wells/typeDefs";
 import { parse, type Rgb } from "culori";
 import type { FeatureCollection, GeometryCollection } from "geojson";
 
