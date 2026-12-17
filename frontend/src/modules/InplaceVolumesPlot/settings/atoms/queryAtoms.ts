@@ -1,10 +1,9 @@
-import type { QueryObserverResult } from "@tanstack/query-core";
-
 import type { InplaceVolumesTableDefinition_api } from "@api";
 import { getInplaceTableDefinitionsOptions } from "@api";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import type { PersistableAtomDependenciesState } from "@framework/utils/atomUtils";
 import { atomWithQueries, computeQueriesDependenciesState } from "@framework/utils/atomUtils";
+import type { KeyedQueryResult } from "@framework/utils/queryUtils";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 
 import { selectedEnsembleIdentsAtom } from "./persistableFixableAtoms";
@@ -21,6 +20,7 @@ export type TableDefinitionsQueryResult = {
      * has no result yet, so that nothing settles on the empty definitions of that moment.
      */
     dependenciesState: PersistableAtomDependenciesState;
+    queryResults: KeyedQueryResult<InplaceVolumesTableDefinition_api[], Error>[];
 };
 
 export const tableDefinitionsQueryAtom = atomWithQueries((get) => {
@@ -34,13 +34,19 @@ export const tableDefinitionsQueryAtom = atomWithQueries((get) => {
                 ...makeCacheBustingQueryParam(ensembleIdent),
             },
         });
-        return () => ({ ...options, enabled: ensembleIdentsValid });
+        return () => ({
+            ...options,
+            enabled: ensembleIdentsValid,
+            meta: {
+                label: `loading table definitions for ${ensembleIdent.toString()}`,
+            },
+        });
     });
 
     return {
         queries,
         combine: (
-            results: QueryObserverResult<InplaceVolumesTableDefinition_api[], Error>[],
+            results: KeyedQueryResult<InplaceVolumesTableDefinition_api[], Error>[],
         ): TableDefinitionsQueryResult => {
             const tableDefinitionsPerEnsembleIdent: TableDefinitionsQueryResult["data"] = results.map(
                 (result, index) => ({
@@ -53,6 +59,7 @@ export const tableDefinitionsQueryAtom = atomWithQueries((get) => {
                 isLoading: results.some((result) => result.isLoading),
                 errors: results.filter((result) => result.isError).map((result) => result.error!),
                 dependenciesState: computeQueriesDependenciesState(results),
+                queryResults: results,
             };
         },
     };
