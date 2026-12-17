@@ -207,7 +207,11 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                     >
                         {function renderRealizationsField(label, wrapSetting) {
                             return (
-                                <Setting.Field label={label} annotations={realizationsAnnotations} stacked>
+                                <Setting.Field
+                                    label={label}
+                                    annotations={realizationsAnnotations}
+                                    stacked={!(isRealizationDashboardControlled && selectedGroupBy === GroupBy.PVT_NUM)}
+                                >
                                     {wrapSetting(
                                         <Select
                                             options={makeRealizationOptions(availableRealizationNumbers)}
