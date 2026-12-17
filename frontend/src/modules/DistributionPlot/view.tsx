@@ -5,7 +5,7 @@ import { useAtomValue } from "jotai";
 import type { BarData, Layout, ScatterData } from "plotly.js";
 
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import type { ChannelReceiverChannelContent, ChannelReceiverReturnData } from "@framework/types/dataChannnel";
 import { KeyKind } from "@framework/types/dataChannnel";
 import { useColorSet, useContinuousColorScale } from "@framework/WorkbenchSettings";
@@ -53,7 +53,7 @@ export const View = ({ viewContext, workbenchSettings }: ModuleViewProps<Interfa
     const barSortBy = viewContext.useSettingsToViewInterfaceValue("barSortBy");
     const highlightedRealization = useAtomValue(highlightedRealizationAtom);
 
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
     const colorSet = useColorSet(workbenchSettings);
     const seqColorScale = useContinuousColorScale(workbenchSettings, {
         gradientType: ColorScaleGradientType.Sequential,
