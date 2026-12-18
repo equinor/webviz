@@ -6,6 +6,7 @@ import type { ColorSet } from "@lib/utils/ColorSet";
 import type { Size2D } from "@lib/utils/geometry";
 import type { Figure } from "@modules/_shared/Figure";
 import { makeSubplots } from "@modules/_shared/Figure";
+import { DIMMED_OPACITY } from "@modules/_shared/utils/plotly/realizationHighlight";
 
 import {
     GroupBy,
@@ -137,10 +138,16 @@ export class PvtPlotBuilder {
         phase: PhaseType,
         colorBy: GroupBy,
         colorSet: ColorSet,
+        highlightedRealization: number | null = null,
     ): void {
         const figure = this.getFigureAndAssertValidity();
 
         const tableCollections = this._pvtDataAccessor.getTableCollections();
+
+        // A highlighted realization that isn't among the plotted ones highlights nothing, and dims nothing
+        const activeHighlightedRealization = tableCollections.some((el) => el.realization === highlightedRealization)
+            ? highlightedRealization
+            : null;
 
         const colors = this.makeColorsArray(colorBy, colorSet, pvtNums.length, tableCollections.length);
 
@@ -196,6 +203,11 @@ export class PvtPlotBuilder {
                         }
                     }
 
+                    const isDimmed =
+                        activeHighlightedRealization !== null &&
+                        tableCollection.realization !== activeHighlightedRealization;
+                    const opacity = isDimmed ? DIMMED_OPACITY : 1;
+
                     let i = 0;
                     let color = colors[collectionIndex];
                     if (colorBy === GroupBy.PVT_NUM) {
@@ -217,6 +229,7 @@ export class PvtPlotBuilder {
                                 x: tracePointDataArray.map((el) => el.pressure),
                                 y: tracePointDataArray.map((el) => el.dependentVariableValue),
                                 mode: "lines+markers",
+                                opacity,
                                 line: {
                                     color,
                                 },
@@ -242,6 +255,7 @@ export class PvtPlotBuilder {
                             y: borderTracePoints.map((el) => el.dependentVariableValue),
                             mode: "lines",
                             name: `PVTNum ${table.pvtnum}`,
+                            opacity,
                             line: {
                                 color,
                             },
@@ -271,6 +285,7 @@ export class PvtPlotBuilder {
                                 y: [null],
                                 mode: "lines+markers",
                                 name: traceLegendName,
+                                opacity,
                                 line: {
                                     color,
                                 },

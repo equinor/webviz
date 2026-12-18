@@ -5,9 +5,9 @@ import { useAtom } from "jotai";
 import { DeltaEnsemble } from "@framework/DeltaEnsemble";
 import type { ModuleSettingsProps } from "@framework/Module";
 import { KeyKind } from "@framework/types/dataChannnel";
-import { CheckboxCompositions } from "@lib/components/Checkbox/compositions";
 import { Combobox } from "@lib/components/Combobox";
 import { Setting } from "@lib/components/Setting";
+import { SwitchCompositions } from "@lib/components/Switch/compositions";
 import { ContentWarning } from "@modules/_shared/components/ContentMessage";
 import { pickDefaultReferenceSensitivityName, SensitivitySortBy } from "@modules/_shared/SensitivityProcessing";
 
@@ -148,7 +148,7 @@ export function Settings({ settingsContext, workbenchSession }: ModuleSettingsPr
                         />
                     </Setting.Field>
                     <Setting.Field label="Data filtering">
-                        <CheckboxCompositions.WithLabel
+                        <SwitchCompositions.WithLabel
                             label="Hide sensitivities without impact"
                             checked={hideZeroY}
                             onCheckedChange={setHideZeroY}
@@ -188,21 +188,21 @@ export function Settings({ settingsContext, workbenchSession }: ModuleSettingsPr
                         }}
                     >
                         <div className="gap-y-xs flex flex-col">
-                            <CheckboxCompositions.WithLabel
+                            <SwitchCompositions.WithLabel
                                 disabled={isChartSettingsDisabled}
                                 label="Show realization points"
                                 checked={showRealizationPoints}
                                 onCheckedChange={setShowRealizationPoints}
                                 size="small"
                             />
-                            <CheckboxCompositions.WithLabel
+                            <SwitchCompositions.WithLabel
                                 disabled={isChartSettingsDisabled}
                                 label="Show labels"
                                 checked={showLabels}
                                 onCheckedChange={setShowLabels}
                                 size="small"
                             />
-                            <CheckboxCompositions.WithLabel
+                            <SwitchCompositions.WithLabel
                                 disabled={isChartSettingsDisabled}
                                 label="Show mean points"
                                 checked={showSensitivityMeanPoints}

@@ -90,6 +90,7 @@ type DeltaQuerySpec = {
     tableName: string;
     caseUuid: string;
     ensembleName: string;
+    ensembleDisplayName: string;
     realizations: readonly number[];
     deltaRole: "comparison" | "reference";
 };
@@ -168,7 +169,9 @@ export function makeAggregatedStatisticalTableDataQueryOptionsFromSources(
         const label = `inplace volumes table data for ${makeEnsembleDisplayName(source.ensembleIdent)}, table "${source.tableName}"`;
         return () => ({
             ...options,
-            meta: { label },
+            meta: {
+                label,
+            },
             enabled: Boolean(
                 allowEnable &&
                 source.ensembleIdent &&
@@ -212,6 +215,7 @@ export function makeAggregatedStatisticalTableDataQueryOptionsFromSources(
             errors: errors,
             queryResults: results,
             warnings,
+            queryResults: results,
         };
     }
 
@@ -263,7 +267,9 @@ export function makeAggregatedPerRealizationTableDataQueryOptions(
         const label = `inplace volumes table data for ${makeEnsembleDisplayName(source.ensembleIdent)}, table "${source.tableName}"`;
         return () => ({
             ...options,
-            meta: { label },
+            meta: {
+                label,
+            },
             enabled: Boolean(
                 allowEnable &&
                 source.ensembleIdent &&
@@ -344,6 +350,7 @@ export function makeAggregatedPerRealizationDeltaTableDataQueryOptions(
                 tableName,
                 caseUuid: comparisonEnsembleIdent.getCaseUuid(),
                 ensembleName: comparisonEnsembleIdent.getEnsembleName(),
+                ensembleDisplayName: makeEnsembleDisplayName(comparisonEnsembleIdent),
                 realizations: el.realizations,
                 deltaRole: "comparison",
             });
@@ -353,6 +360,7 @@ export function makeAggregatedPerRealizationDeltaTableDataQueryOptions(
                 tableName,
                 caseUuid: referenceEnsembleIdent.getCaseUuid(),
                 ensembleName: referenceEnsembleIdent.getEnsembleName(),
+                ensembleDisplayName: makeEnsembleDisplayName(referenceEnsembleIdent),
                 realizations: el.realizations,
                 deltaRole: "reference",
             });
@@ -388,11 +396,13 @@ export function makeAggregatedPerRealizationDeltaTableDataQueryOptions(
             }),
             postGetAggregatedPerRealizationInplaceTableData,
         );
-        const label = `inplace volumes table data for ${spec.deltaRole} ensemble ${spec.ensembleName}, table "${spec.tableName}"`;
+        const label = `inplace volumes table data for ${spec.deltaRole} ensemble ${spec.ensembleDisplayName}, table "${spec.tableName}"`;
         return function getDeltaSourceQueryOptions() {
             return {
                 ...options,
-                meta: { label },
+                meta: {
+                    label,
+                },
                 enabled: Boolean(
                     allowEnable &&
                     spec.caseUuid &&
