@@ -51,6 +51,8 @@ export function SelectionWrapper(props: SelectProps & { children?: ReactNode }) 
 
     const selectionState = React.useMemo(() => {
         if (rowSelectState.length === 0) return "none";
+        // We assume select state is properly handled by consumers: it will
+        // only contain enabled keys, so we can forego complex comparators
         if (rowSelectState.length < keys.length - disabledKeys.length) return "intermediate";
         return "all";
     }, [disabledKeys.length, keys.length, rowSelectState.length]);
