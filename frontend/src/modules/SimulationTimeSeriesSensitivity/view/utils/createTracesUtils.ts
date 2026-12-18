@@ -12,6 +12,9 @@ import {
 import { createLegendTrace, createLineTrace } from "@modules/_shared/utils/vectorTraces/genericTraceUtils";
 import type { TimeSeriesPlotData } from "@modules/_shared/utils/vectorTraces/timeSeriesPlotData";
 
+// Opacity for dimmed realization traces
+const DIMMED_REALIZATION_OPACITY = 0.2;
+
 export type TimeSeriesPlotlyTrace = Partial<TimeSeriesPlotData> & {
     realizationNumber?: number | null;
     legendrank?: number;
@@ -54,15 +57,17 @@ export function createRealizationLineTraces(
     const traces: TimeSeriesPlotlyTrace[] = [];
     let highlightedTrace: TimeSeriesPlotlyTrace | null = null;
     realizationData.forEach((vec) => {
+        const lineWidth = highlightedRealization === vec.realization ? 3 : 1;
         const isHighlighted = vec.realization === highlightedRealization;
 
         const trace: TimeSeriesPlotlyTrace = createVectorRealizationTrace({
             vectorRealizationData: vec,
             name: `real-${vec.realization}`,
-            color: isHighlighted ? "red" : color,
-            lineWidth: isHighlighted ? 2 : 1,
-            lineShape: getTraceLineShape(vec),
+            color,
             legendGroup: sensitivityName,
+            lineShape: "linear",
+            lineWidth,
+            opacity: highlightedRealization !== undefined && !isHighlighted ? DIMMED_REALIZATION_OPACITY : undefined,
             hoverTemplate: `Sensitivity:<b>${sensitivityName}</b><br>Value: %{y} <br>Date: %{x}<br>`,
             hideTraceNameInHover: true,
         });

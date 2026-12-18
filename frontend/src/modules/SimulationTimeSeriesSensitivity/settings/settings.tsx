@@ -7,7 +7,6 @@ import { Frequency_api } from "@api";
 import { EnsembleDropdown } from "@framework/components/EnsembleDropdown";
 import type { ModuleSettingsProps } from "@framework/Module";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
 import { SyncSettingKey, useRefStableSyncSettingsHelper } from "@framework/SyncSettings";
 import { timestampUtcMsToCompactIsoString } from "@framework/utils/timestampUtils";
 import { useEnsembleRealizationFilterFunc, useEnsembleSet } from "@framework/WorkbenchSession";
@@ -19,7 +18,6 @@ import type { SmartNodeSelectorSelection } from "@lib/components/SmartNodeSelect
 import { SwitchCompositions } from "@lib/components/Switch/compositions";
 import { VectorSelector } from "@modules/_shared/components/VectorSelector";
 import { useMakePersistableFixableAtomAnnotations } from "@modules/_shared/hooks/useMakePersistableFixableAtomAnnotations";
-import { propagateQueryErrorToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
 import { FrequencyEnumToStringMapping } from "../typesAndEnums";
@@ -38,12 +36,16 @@ import {
     selectedVectorNameAndTagAtom,
 } from "./atoms/persistableFixableAtoms";
 import { vectorListQueryAtom } from "./atoms/queryAtoms";
+import { useMakeSettingsStatusWriterMessages } from "./hooks/useMakeSettingsStatusWriterMessages";
 
 export function Settings(props: ModuleSettingsProps<Interfaces>) {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
 
-    const statusWriter = useSettingsStatusWriter(props.settingsContext);
-    const selectedTimestampUtcMs = props.settingsContext.useViewToSettingsInterfaceValue("selectedTimestampUtcMs");
+    const { handlePanelAnnotationsChange } = useMakeSettingsStatusWriterMessages(props.settingsContext);
+    const effectiveTimestampUtcMs = props.settingsContext.useViewToSettingsInterfaceValue("effectiveTimestampUtcMs");
+    const isTimestampDashboardControlled = props.settingsContext.useViewToSettingsInterfaceValue(
+        "isTimestampDashboardControlled",
+    );
 
     const [selectedRegularEnsembleIdent, setSelectedRegularEnsembleIdent] = useAtom(selectedRegularEnsembleIdentAtom);
     const [selectedSensitivityNames, setSelectedSensitivityNamesAtom] = useAtom(selectedSensitivityNamesAtom);
@@ -67,8 +69,6 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
     const syncedValueSummaryVector = syncHelper.useValue(SyncSettingKey.TIME_SERIES, "global.syncValue.timeSeries");
     const [prevSyncedEnsembleIdents, setPrevSyncedEnsembleIdents] = React.useState<RegularEnsembleIdent[] | null>(null);
     const [prevSyncedSummaryVector, setPrevSyncedSummaryVector] = React.useState<{ vectorName: string } | null>(null);
-
-    propagateQueryErrorToStatusWriter(vectorListQuery, statusWriter);
 
     // Write synced values explicitly - the selected atoms no longer fix up to them on their own
     if (!isEqual(syncedValueEnsembles, prevSyncedEnsembleIdents)) {
@@ -132,7 +132,7 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
 
     return (
         <Setting.ScrollArea>
-            <Setting.Panel>
+            <Setting.Panel onAnnotationsChange={handlePanelAnnotationsChange}>
                 <Setting.Section title="Data" defaultOpen>
                     <Setting.Field label="Ensemble" annotations={selectedRegularEnsembleIdentAnnotations}>
                         <EnsembleDropdown
@@ -211,7 +211,9 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
                 <Setting.Section title="Data channel">
                     <Setting.Field
                         infoAnnotation={
-                            !showTimestampMarker ? "Enable the marker to select a new timestamp in plot." : undefined
+                            !showTimestampMarker && !isTimestampDashboardControlled
+                                ? "Enable the marker to select a new timestamp in plot."
+                                : undefined
                         }
                     >
                         <SwitchCompositions.WithLabel
@@ -225,14 +227,15 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
                         label="Selected timestamp"
                         contentClassName="flex"
                         help={{
-                            content:
-                                "The timestamp currently selected in the view (read-only). Enable the marker and click in the plot to select a new one.",
+                            content: isTimestampDashboardControlled
+                                ? "The timestamp is controlled by the dashboard Time setting (read-only). Remove the dashboard setting to select a timestamp in the plot."
+                                : "The timestamp currently active in the view, from a click in the plot. Enable the marker and click in the plot to select a new one.",
                         }}
                     >
                         <span className="text-sm">
-                            {selectedTimestampUtcMs === null
+                            {effectiveTimestampUtcMs === null
                                 ? "None"
-                                : timestampUtcMsToCompactIsoString(selectedTimestampUtcMs)}
+                                : timestampUtcMsToCompactIsoString(effectiveTimestampUtcMs)}
                         </span>
                     </Setting.Field>
                 </Setting.Section>

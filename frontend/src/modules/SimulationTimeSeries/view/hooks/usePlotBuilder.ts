@@ -8,7 +8,7 @@ import { isInvalidStatisticsResampleFrequency } from "@modules/SimulationTimeSer
 import type { VectorHexColorMap } from "../../typesAndEnums";
 import { VisualizationMode } from "../../typesAndEnums";
 import { resampleFrequencyAtom } from "../atoms/baseAtoms";
-import { effectiveActiveTimestampUtcMsAtom, highlightedRealizationAtom } from "../atoms/dashboardSettingAtoms";
+import { effectiveTimestampUtcMsAtom, highlightedRealizationAtom } from "../atoms/dashboardSettingAtoms";
 import {
     loadedRegularEnsembleVectorSpecificationsAndHistoricalDataAtom,
     loadedVectorSpecificationsAndObservationDataAtom,
@@ -22,7 +22,6 @@ import {
     filterVectorSpecificationAndFanchartStatisticsDataArray,
     filterVectorSpecificationAndIndividualStatisticsDataArray,
 } from "../utils/vectorSpecificationsAndQueriesUtils";
-
 
 import { useMakeEnsembleDisplayNameFunc } from "./useMakeEnsembleDisplayNameFunc";
 
@@ -53,9 +52,8 @@ export function usePlotBuilder(
 
     const colorByParameter = viewContext.useSettingsToViewInterfaceValue("colorByParameter");
     const showTimestampMarker = viewContext.useSettingsToViewInterfaceValue("showTimestampMarker");
-    const activeTimestampUtcMs = useAtomValue(effectiveActiveTimestampUtcMsAtom).value;
+    const effectiveTimestampUtcMs = useAtomValue(effectiveTimestampUtcMsAtom).value;
     const highlightedRealization = useAtomValue(highlightedRealizationAtom);
-
 
     // Do not assemble plot for invalid statistical resampling frequency
     if (isInvalidStatisticsResampleFrequency(resampleFrequency, visualizationMode)) {
@@ -81,7 +79,12 @@ export function usePlotBuilder(
         subplotLimitation.maxDirectionElements,
         scatterType,
     );
-    plotBuilder.setHighlightedRealizationNumber(highlightedRealization);
+
+    // No highlight is active when none of the shown realization data has the realization, i.e. nothing is dimmed
+    const isHighlightedRealizationInData = loadedVectorSpecificationsAndRealizationData.some((elm) =>
+        elm.data.some((realizationData) => realizationData.realization === highlightedRealization),
+    );
+    plotBuilder.setHighlightedRealizationNumber(isHighlightedRealizationInData ? highlightedRealization : null);
 
     // Add traces based on visualization mode
     if (
@@ -129,9 +132,9 @@ export function usePlotBuilder(
         plotBuilder.addObservationsTraces(loadedVectorSpecificationsAndObservationData);
     }
 
-    // Add time annotation if active timestamp is set
-    if (showTimestampMarker && activeTimestampUtcMs) {
-        plotBuilder.addTimeAnnotation(activeTimestampUtcMs);
+    // Add time annotation if effective timestamp is set
+    if (showTimestampMarker && effectiveTimestampUtcMs) {
+        plotBuilder.addTimeAnnotation(effectiveTimestampUtcMs);
     }
 
     plotBuilder.setHoveredTimestamp(hoveredTimestampUtcMs, isHoverExternal);

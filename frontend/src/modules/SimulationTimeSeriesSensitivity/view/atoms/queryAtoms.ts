@@ -14,12 +14,19 @@ import { ValidEnsembleRealizationsFunctionAtom } from "@framework/GlobalAtoms";
 import { atomWithQuery } from "@framework/utils/atomUtils";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 import { encodeAsUintListStr } from "@lib/utils/queryStringUtils";
+import type { VectorSpec } from "@modules/SimulationTimeSeriesSensitivity/typesAndEnums";
 import {
     resamplingFrequencyAtom,
     showHistoricalAtom,
     showStatisticsAtom,
     vectorSpecificationAtom,
 } from "@modules/SimulationTimeSeriesSensitivity/view/atoms/baseAtoms";
+
+function vectorLabel(vectorSpecification: VectorSpec | null): string {
+    return vectorSpecification
+        ? `${vectorSpecification.vectorName} for ${vectorSpecification.ensembleIdent.toString()}`
+        : "unknown vector";
+}
 
 export const vectorDataQueryAtom = atomWithQuery((get) => {
     const vectorSpecification = get(vectorSpecificationAtom);
@@ -44,7 +51,11 @@ export const vectorDataQueryAtom = atomWithQuery((get) => {
         }),
         getRealizationsVectorData,
     );
-    return { ...queryOptions, enabled: !!vectorSpecification };
+    return {
+        ...queryOptions,
+        meta: { label: `realization data of ${vectorLabel(vectorSpecification)}` },
+        enabled: !!vectorSpecification,
+    };
 });
 
 export const statisticalVectorSensitivityDataQueryAtom = atomWithQuery((get) => {
@@ -74,7 +85,11 @@ export const statisticalVectorSensitivityDataQueryAtom = atomWithQuery((get) => 
         }),
         getStatisticalVectorDataPerSensitivity,
     );
-    return { ...queryOptions, enabled: !!(showStatistics && vectorSpecification) };
+    return {
+        ...queryOptions,
+        meta: { label: `statistics of ${vectorLabel(vectorSpecification)}` },
+        enabled: !!(showStatistics && vectorSpecification),
+    };
 });
 
 // A disabled query keeps its cached data, so warnings must only be collected from enabled queries
@@ -108,5 +123,9 @@ export const historicalVectorDataQueryAtom = atomWithQuery((get) => {
         },
     });
 
-    return { ...queryOptions, enabled: !!(showHistorical && vectorSpecification) };
+    return {
+        ...queryOptions,
+        meta: { label: `historical data of ${vectorLabel(vectorSpecification)}` },
+        enabled: !!(showHistorical && vectorSpecification),
+    };
 });

@@ -20,6 +20,7 @@ import {
     showStatisticsAtom,
     vectorSpecificationAtom,
 } from "../atoms/baseAtoms";
+import { highlightedRealizationAtom } from "../atoms/dashboardSettingAtoms";
 import {
     historicalVectorDataQueryAtom,
     statisticalVectorSensitivityDataQueryAtom,
@@ -33,6 +34,7 @@ export function useTimeSeriesChartTracesDataArrayBuilder(colorSet: ColorSet): Ti
     const showStatistics = useAtomValue(showStatisticsAtom);
     const showRealizations = useAtomValue(showRealizationsAtom);
     const showHistorical = useAtomValue(showHistoricalAtom);
+    const highlightedRealization = useAtomValue(highlightedRealizationAtom);
 
     const vectorDataQuery = useAtomValue(vectorDataQueryAtom);
     const statisticsQuery = useAtomValue(statisticalVectorSensitivityDataQueryAtom);
@@ -54,6 +56,18 @@ export function useTimeSeriesChartTracesDataArrayBuilder(colorSet: ColorSet): Ti
         const sensitivitiesColorMap = createSensitivityColorMap(allSensitivityNamesInEnsemble, colorSet);
         const sensitivitiesWithStatTraces = new Set<string>();
         const sensitivitiesWithRealizationTraces = new Set<string>();
+
+        // No highlight is active when none of the shown realizations is the highlighted one, i.e. nothing is dimmed
+        const isHighlightedRealizationShown =
+            highlightedRealization !== null &&
+            selectedSensitivityNames.some((sensitivityName) =>
+                ensemble
+                    .getSensitivities()
+                    ?.getSensitivityByName(sensitivityName)
+                    ?.cases.some((sensCase) => sensCase.realizations.includes(highlightedRealization)),
+            ) &&
+            Boolean(vectorDataQuery.data?.value?.some((vec) => vec.realization === highlightedRealization));
+        const activeHighlightedRealization = isHighlightedRealizationShown ? highlightedRealization : null;
 
         selectedSensitivityNames.forEach((sensitivityName) => {
             const color = sensitivitiesColorMap[sensitivityName];
@@ -80,7 +94,12 @@ export function useTimeSeriesChartTracesDataArrayBuilder(colorSet: ColorSet): Ti
                     );
                     if (realizationData.length > 0) {
                         sensitivitiesWithRealizationTraces.add(sensitivityName);
-                        const traces = createRealizationLineTraces(realizationData, sensitivity.name, color);
+                        const traces = createRealizationLineTraces(
+                            realizationData,
+                            sensitivity.name,
+                            color,
+                            activeHighlightedRealization ?? undefined,
+                        );
                         traceDataArr.push(...traces);
                     }
                 }
