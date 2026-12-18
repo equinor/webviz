@@ -145,7 +145,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
             name: string,
         ) => traces.filter((trace) => trace.name === name);
 
-        test("box highlights only when points are shown, with a marker at the value", () => {
+        test("box highlights the point only when points are shown, without a marker trace", () => {
             const make = (showRealizationPoints: boolean) =>
                 makePlotlyBoxPlotTraces({
                     ...common,
@@ -156,15 +156,12 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                 });
 
             const withoutPoints = make(false);
-            expect(findByName(withoutPoints, `Realization ${HIGHLIGHTED}`)).toHaveLength(0);
-            const marker = findByName(make(true), `Realization ${HIGHLIGHTED}`)[0];
-            expect(marker.x).toEqual([20]);
-            expect(marker.y).toEqual([TITLE]);
+            expect(findByName(make(true), `Realization ${HIGHLIGHTED}`)).toHaveLength(0);
             expect(withoutPoints[0]).not.toHaveProperty("selectedpoints");
             expect(make(true)[0]).toHaveProperty("selectedpoints", [1]);
         });
 
-        test("violin highlights only when points are shown, with a marker at the value", () => {
+        test("violin highlights the point only when points are shown, without a marker trace", () => {
             const make = (showRealizationPoints: boolean) =>
                 makePlotlyDensityTraces({
                     ...common,
@@ -176,11 +173,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                 });
 
             const withoutPoints = make(false);
-            expect(findByName(withoutPoints, `Realization ${HIGHLIGHTED}`)).toHaveLength(0);
-            const line = findByName(make(true), `Realization ${HIGHLIGHTED}`)[0] as Partial<ScatterData>;
-            expect(line.mode).toBe("markers");
-            expect(line.marker?.color).toBe("red");
-            expect(line.x).toEqual([20]);
+            expect(findByName(make(true), `Realization ${HIGHLIGHTED}`)).toHaveLength(0);
             expect(withoutPoints[0]).not.toHaveProperty("selectedpoints");
             expect(make(true)[0]).toHaveProperty("selectedpoints", [1]);
         });
@@ -250,22 +243,6 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
             expect(makeBarOpacity("REAL", HIGHLIGHTED)).toEqual([0.6, 1, 0.6]);
             expect(makeBarOpacity("ZONE", HIGHLIGHTED)).toEqual([0.8, 0.8, 0.8]);
             expect(makeBarOpacity("REAL", null)).toEqual([0.8, 0.8, 0.8]);
-        });
-
-        test("statistical markers are dimmed only while a plotted realization is highlighted", () => {
-            const getMarkerOpacity = (highlightedRealization: number | null) =>
-                makePlotlyBoxPlotTraces({
-                    ...common,
-                    resultName: "STOIIP",
-                    showStatisticalMarkers: true,
-                    showRealizationPoints: true,
-                    highlightedRealization,
-                }).filter((trace) => trace.name !== `Realization ${HIGHLIGHTED}` && trace.type === "scatter")[0].marker
-                    ?.opacity;
-
-            expect(getMarkerOpacity(HIGHLIGHTED)).toBe(0.6);
-            expect(getMarkerOpacity(1)).toBe(1);
-            expect(getMarkerOpacity(null)).toBe(1);
         });
     });
 });

@@ -3,11 +3,8 @@ import type { ScatterData, ViolinData } from "plotly.js";
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { computeStatistics } from "@modules/_shared/utils/math/statistics";
 import {
-    DIMMED_OPACITY,
     HIGHLIGHTED_SMALL_POINT_SIZE,
-    getValuesOfHighlightedRealization,
     highlightPointsOfTrace,
-    makeHighlightMarkerTrace,
 } from "@modules/_shared/utils/plotly/realizationHighlight";
 
 export type PlotlyDensityTracesOptions = {
@@ -33,10 +30,6 @@ export function makePlotlyDensityTraces({
     highlightedRealization,
 }: PlotlyDensityTracesOptions): (Partial<ViolinData> | Partial<ScatterData>)[] {
     const data: (Partial<ViolinData> | Partial<ScatterData>)[] = [];
-    const highlightedValues = getValuesOfHighlightedRealization(values, realizations, highlightedRealization);
-
-    // The highlight belongs to the realization points, so nothing is highlighted or dimmed without them
-    const isHighlightActive = showRealizationPoints && highlightedRealization !== null && highlightedValues.length > 0;
 
     const violinTrace: Partial<ViolinData> = {
         x: values,
@@ -67,28 +60,7 @@ export function makePlotlyDensityTraces({
     data.push(violinTrace);
 
     if (showStatisticalMarkers) {
-        data.push(
-            createStatisticMarkersForDistribution(
-                values,
-                title,
-                color,
-                resultName,
-                showStatisticalLabels,
-                isHighlightActive ? DIMMED_OPACITY : 1,
-            ),
-        );
-    }
-
-    if (isHighlightActive && highlightedRealization !== null) {
-        data.push(
-            makeHighlightMarkerTrace({
-                title,
-                color,
-                realization: highlightedRealization,
-                x: highlightedValues,
-                y: highlightedValues.map(() => 0),
-            }),
-        );
+        data.push(createStatisticMarkersForDistribution(values, title, color, resultName, showStatisticalLabels));
     }
 
     return data;
@@ -103,7 +75,6 @@ function createStatisticMarkersForDistribution(
     color: string,
     resultName: string,
     showLabels: boolean,
-    opacity: number,
 ): Partial<ScatterData> {
     const stats = computeStatistics(values);
     const { p10, p90, mean } = stats;
@@ -117,7 +88,7 @@ function createStatisticMarkersForDistribution(
         y: yValues,
         type: "scatter" as const,
         mode: showLabels ? "text+markers" : "markers",
-        marker: { color, size: 10, symbol: "x", opacity },
+        marker: { color, size: 10, symbol: "x" },
         showlegend: false,
         text: labels.map((label, i) => `${label}: ${formatInplaceVolumesValue(xValues[i])}`),
         textposition: "top center",
