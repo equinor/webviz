@@ -1,14 +1,12 @@
 import type { ScatterData } from "plotly.js";
 
 import {
+    DIMMED_RUG_LIGHTNESS,
     HIGHLIGHTED_POINT_SIZE,
     HIGHLIGHTED_RUG_LINE_WIDTH,
     HIGHLIGHTED_SMALL_POINT_SIZE,
     lightenColor,
 } from "./realizationHighlight";
-
-/** Fraction of white mixed into the rug ticks of the non-highlighted realizations */
-const DIMMED_RUG_LIGHTNESS = 0.6;
 
 /**
  * Rug trace with a tick per realization at the given y. The highlighted realization's tick is larger and thicker,

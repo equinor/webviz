@@ -5,6 +5,8 @@ import type { BarData, BoxData, HistogramData, ScatterData, ViolinData } from "p
 export const DIMMED_OPACITY = 0.6;
 /** Fraction of white mixed into the points that are not highlighted, when lightening them instead of using opacity */
 export const DIMMED_POINT_LIGHTNESS = 0.2;
+/** Fraction of white mixed into the rug ticks of the non-highlighted realizations */
+export const DIMMED_RUG_LIGHTNESS = 0.6;
 /** Size of a highlighted point in a scatter-like trace */
 export const HIGHLIGHTED_POINT_SIZE = 14;
 /** Size of a highlighted point in box, violin and rug traces, whose points are smaller */
