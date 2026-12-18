@@ -6,7 +6,7 @@ import { useAtomValue } from "jotai";
 import type { Parameter } from "@framework/EnsembleParameters";
 import { ParameterIdent } from "@framework/EnsembleParameters";
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { KeyKind } from "@framework/types/dataChannnel";
 import { Tag } from "@lib/components/Tag";
 import { useElementSize } from "@lib/hooks/useElementSize";
@@ -49,7 +49,7 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
     const highlightedRealization = useAtomValue(highlightedRealizationAtom);
 
     const ensembleSet = workbenchSession.getEnsembleSet();
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
 
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
     const wrapperDivSize = useElementSize(wrapperDivRef);
