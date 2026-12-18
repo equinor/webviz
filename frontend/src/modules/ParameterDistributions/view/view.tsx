@@ -30,6 +30,7 @@ export function View(props: ModuleViewProps<Interfaces>) {
     const showPercentilesAndMeanLines =
         props.viewContext.useSettingsToViewInterfaceValue("showPercentilesAndMeanLines");
     const histogramMode = props.viewContext.useSettingsToViewInterfaceValue("histogramMode");
+    const highlightedRealization = props.viewContext.useSettingsToViewInterfaceValue("highlightedRealization");
     const ensembleSet = props.workbenchSession.getEnsembleSet();
     const filterEnsembleRealizationsFunc = useEnsembleRealizationFilterFunc(props.workbenchSession);
     let selectedEnsembleIdents: RegularEnsembleIdent[] = [];
@@ -63,6 +64,7 @@ export function View(props: ModuleViewProps<Interfaces>) {
                     showIndividualRealizationValues={showIndividualRealizationValues}
                     showPercentilesAndMeanLines={showPercentilesAndMeanLines}
                     histogramMode={histogramMode}
+                    highlightedRealization={highlightedRealization}
                     width={wrapperDivSize.width}
                     height={wrapperDivSize.height}
                 ></VirtualizedParameterDistributionPlot>
