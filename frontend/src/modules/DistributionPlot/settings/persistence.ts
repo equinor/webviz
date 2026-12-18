@@ -11,6 +11,7 @@ import {
     sharedXAxesAtom,
     sharedYAxesAtom,
     barSortByAtom,
+    showRealizationPointsAtom,
 } from "./atoms/baseAtoms";
 
 export type SerializedSettings = {
@@ -20,6 +21,7 @@ export type SerializedSettings = {
     sharedXAxes: boolean;
     sharedYAxes: boolean;
     barSortBy: BarSortBy;
+    showRealizationPoints?: boolean;
 };
 
 const schemaBuilder = new SchemaBuilder<SerializedSettings>(() => ({
@@ -37,6 +39,9 @@ const schemaBuilder = new SchemaBuilder<SerializedSettings>(() => ({
             enum: Object.values(BarSortBy),
         },
     },
+    optionalProperties: {
+        showRealizationPoints: { type: "boolean" },
+    },
 }));
 
 export const SERIALIZED_SETTINGS_SCHEMA = schemaBuilder.build();
@@ -49,6 +54,7 @@ export const serializeSettings: SerializeStateFunction<SerializedSettings> = (ge
         sharedXAxes: get(sharedXAxesAtom),
         sharedYAxes: get(sharedYAxesAtom),
         barSortBy: get(barSortByAtom),
+        showRealizationPoints: get(showRealizationPointsAtom),
     };
 };
 
@@ -59,4 +65,5 @@ export const deserializeSettings: DeserializeStateFunction<SerializedSettings> =
     setIfDefined(set, sharedXAxesAtom, raw.sharedXAxes);
     setIfDefined(set, sharedYAxesAtom, raw.sharedYAxes);
     setIfDefined(set, barSortByAtom, raw.barSortBy);
+    setIfDefined(set, showRealizationPointsAtom, raw.showRealizationPoints);
 };
