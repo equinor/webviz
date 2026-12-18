@@ -51,6 +51,10 @@ export function handleListKeyboardNavigation<T>(args: ListKeyboardNavigationHand
         args.event.preventDefault();
         return {};
     }
+    if (isListSelectKey(args.event.key) && args.disabledIndices.includes(args.currentFocusIndex)) {
+        args.event.preventDefault();
+        return {};
+    }
     if (isListSelectKey(args.event.key) && !inRange(args.currentFocusIndex, 0, args.listItems.length)) {
         args.event.preventDefault();
         return {};
