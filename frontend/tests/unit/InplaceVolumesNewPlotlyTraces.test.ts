@@ -199,7 +199,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
             expect((rug.marker!.size as number[])[1]).toBeGreaterThan((rug.marker!.size as number[])[0]);
         });
 
-        test("convergence marks the realization on the mean curve", () => {
+        test("convergence marks the realization with a vertical line through the mean", () => {
             const traces = makePlotlyConvergenceTraces({
                 title: TITLE,
                 realValues: REALIZATIONS,
@@ -208,8 +208,8 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                 highlightedRealization: HIGHLIGHTED,
             });
             const marker = findByName(traces, `Realization ${HIGHLIGHTED}`)[0];
-            expect(marker.x).toEqual([HIGHLIGHTED]);
-            expect(marker.y).toEqual([15]);
+            expect(new Set(marker.x as number[])).toEqual(new Set([HIGHLIGHTED]));
+            expect((marker.y as number[])[1]).toBe(15);
         });
 
         test("nothing is added when the realization is not in the data", () => {

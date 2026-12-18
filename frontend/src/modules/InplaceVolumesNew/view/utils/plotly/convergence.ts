@@ -3,10 +3,6 @@ import type { ScatterData } from "plotly.js";
 
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { computeReservesP10, computeReservesP90 } from "@modules/_shared/utils/math/statistics";
-import {
-    HIGHLIGHTED_BORDER_WIDTH,
-    HIGHLIGHTED_CROSS_MARKER_SIZE,
-} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 export type PlotlyConvergenceTracesOptions = {
     title: string;
@@ -86,24 +82,21 @@ export function makePlotlyConvergenceTraces({
         },
     );
 
-    const highlightedPoints = convergenceArr.filter((point) => point.realization === highlightedRealization);
-    if (highlightedRealization !== null && highlightedPoints.length > 0) {
+    const highlightedPoint = convergenceArr.find((point) => point.realization === highlightedRealization);
+    if (highlightedRealization !== null && highlightedPoint) {
+        // A vertical line through the P10, mean and P90 of the highlighted realization
+        const yValues = [highlightedPoint.p10, highlightedPoint.mean, highlightedPoint.p90];
         data.push({
-            x: highlightedPoints.map((point) => point.realization),
-            y: highlightedPoints.map((point) => point.mean),
+            x: yValues.map(() => highlightedPoint.realization),
+            y: yValues,
             type: "scatter",
-            mode: "markers",
-            marker: {
-                color,
-                size: HIGHLIGHTED_CROSS_MARKER_SIZE,
-                symbol: "x",
-                line: { color, width: HIGHLIGHTED_BORDER_WIDTH },
-            },
+            mode: "lines",
+            line: { color, width: 1 },
             showlegend: false,
             name: `Realization ${highlightedRealization}`,
-            hovertemplate: highlightedPoints.map(
-                (p) =>
-                    `${title}</br>Realization: ${p.realization} (highlighted)<br>Mean: ${formatInplaceVolumesValue(p.mean)}<extra></extra>`,
+            hovertemplate: ["P10", "Mean", "P90"].map(
+                (label, i) =>
+                    `${title}</br>Realization: ${highlightedPoint.realization} (highlighted)<br>${label}: ${formatInplaceVolumesValue(yValues[i])}<extra></extra>`,
             ),
         });
     }
