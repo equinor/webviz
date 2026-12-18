@@ -7,7 +7,10 @@ export const DIMMED_OPACITY = 0.6;
 export const HIGHLIGHTED_POINT_SIZE = 14;
 /** Size of a highlighted point in box, violin and rug traces, whose points are smaller */
 export const HIGHLIGHTED_SMALL_POINT_SIZE = 9;
-
+/** Width of the border around a highlighted point */
+export const HIGHLIGHTED_BORDER_WIDTH = 2;
+/** Width of a highlighted line in a rug trace */
+export const HIGHLIGHTED_RUG_LINE_WIDTH = 3;
 /** Moves the item at `index` to the end of a new array, leaving the original unchanged.
  *
  * Plotly draws points in data order, so the last point appears on top.
