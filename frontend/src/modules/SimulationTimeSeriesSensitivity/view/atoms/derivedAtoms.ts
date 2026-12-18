@@ -6,7 +6,7 @@ import {
     vectorDataQueryAtom,
 } from "./queryAtoms";
 
-export const queryIsFetchingAtom = atom((get) => {
+export const isAnyQueryFetchingAtom = atom((get) => {
     const vectorDataQuery = get(vectorDataQueryAtom);
     const statisticalVectorSensitivityDataQuery = get(statisticalVectorSensitivityDataQueryAtom);
     const historicalVectorDataQuery = get(historicalVectorDataQueryAtom);
