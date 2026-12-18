@@ -21,7 +21,13 @@ import type { Figure } from "@modules/_shared/Figure";
 import { makeSubplots } from "@modules/_shared/Figure";
 import { makeHistogramTrace } from "@modules/_shared/histogram";
 import { formatNumber } from "@modules/_shared/utils/numberFormatting";
-import { DIMMED_OPACITY, lightenColor, moveItemAtIndexToEnd } from "@modules/_shared/utils/plotly/realizationHighlight";
+import {
+    DIMMED_OPACITY,
+    HIGHLIGHTED_BORDER_WIDTH,
+    HIGHLIGHTED_POINT_SIZE,
+    moveItemAtIndexToEnd,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
+import { makeRealizationRugTrace } from "@modules/_shared/utils/plotly/rugTrace";
 
 import { highlightedRealizationAtom } from "./atoms/dashboardSettingAtoms";
 import type { Interfaces } from "./interfaces";
@@ -30,9 +36,7 @@ import { makeHoverText, makeHoverTextWithColor, makeTitleFromChannelContent } fr
 import { calcTextSize } from "./utils/textSize";
 
 const MAX_NUM_PLOTS = 12;
-const DIMMED_RUG_LIGHTNESS = 0.6;
 const SCATTER_MARKER_SIZE = 10;
-const HIGHLIGHTED_SCATTER_MARKER_SIZE = 14;
 const HIGHLIGHTED_COLOR_MAPPED_SCATTER_MARKER_SIZE = 18;
 
 export const View = ({ viewContext, workbenchSettings }: ModuleViewProps<Interfaces>) => {
@@ -262,12 +266,14 @@ function renderHistogramPlot(options: HistogramPlotOptions): React.ReactElement 
 
         if (showRealizationPoints) {
             figure.addTrace(
-                makeRugTrace(
-                    xValues,
-                    data.dataArray.map((el) => el.key) as number[],
-                    colorSet.getFirstColor(),
+                makeRealizationRugTrace({
+                    values: xValues,
+                    realizations: data.dataArray.map((el) => el.key as number),
+                    color: colorSet.getFirstColor(),
                     highlightedRealization,
-                ),
+                    y: -2,
+                    hovertemplate: "Value: %{x}<br>Realization: %{customdata}<extra></extra>",
+                }),
                 rowIndex + 1,
                 colIndex + 1,
             );
@@ -287,41 +293,6 @@ function renderHistogramPlot(options: HistogramPlotOptions): React.ReactElement 
     });
 
     return <Plot data={figure.makeData()} layout={figure.makeLayout()} />;
-}
-
-/** Ticks below the histogram, one per realization. The highlighted realization gets a larger, fully opaque tick. */
-function makeRugTrace(
-    xValues: number[],
-    realizations: number[],
-    color: string,
-    highlightedRealization: number | null,
-): Partial<ScatterData> {
-    const isHighlighted = (i: number) => highlightedRealization !== null && realizations[i] === highlightedRealization;
-    const hasHighlighted = realizations.includes(highlightedRealization ?? NaN);
-    // Dimmed ticks are lightened instead of made transparent, as overlapping transparent ticks would darken
-    // to look like the highlighted one
-    const dimmedColor = hasHighlighted ? lightenColor(color, DIMMED_RUG_LIGHTNESS) : color;
-    const getColor = (i: number) => (isHighlighted(i) || !hasHighlighted ? color : dimmedColor);
-    return {
-        x: xValues,
-        y: xValues.map(() => -2),
-        type: "scatter",
-        mode: "markers",
-        marker: {
-            color: xValues.map((_, i) => getColor(i)),
-            symbol: "line-ns-open",
-            line: {
-                width: xValues.map((_, i) => (isHighlighted(i) ? 3 : 1)),
-                color: xValues.map((_, i) => getColor(i)),
-            },
-            size: xValues.map((_, i) => (isHighlighted(i) ? 14 : 10)),
-            opacity: hasHighlighted ? 1 : 0.6,
-        },
-        showlegend: false,
-        name: "Realizations",
-        customdata: realizations,
-        hovertemplate: "Value: %{x}<br>Realization: %{customdata}<extra></extra>",
-    };
 }
 
 // --- Bar Chart ---
@@ -498,7 +469,7 @@ function renderScatterPlot(options: ScatterPlotOptions): React.ReactElement {
                         isHighlightedMarker(i)
                             ? dataColor
                                 ? HIGHLIGHTED_COLOR_MAPPED_SCATTER_MARKER_SIZE
-                                : HIGHLIGHTED_SCATTER_MARKER_SIZE
+                                : HIGHLIGHTED_POINT_SIZE
                             : SCATTER_MARKER_SIZE,
                     ),
                     // The fill is semi-transparent, except for the highlighted marker
@@ -518,7 +489,9 @@ function renderScatterPlot(options: ScatterPlotOptions): React.ReactElement {
                             return dataColor ? "#444" : markerLineColor;
                         }),
                         // Only the color mapped plot gets a thick border, as it can't be dimmed to stand out
-                        width: traceData.realizations.map((_, i) => (dataColor && isHighlightedMarker(i) ? 2 : 1)),
+                        width: traceData.realizations.map((_, i) =>
+                            dataColor && isHighlightedMarker(i) ? HIGHLIGHTED_BORDER_WIDTH : 1,
+                        ),
                     },
                     colorscale: dataColor ? colorScale : undefined,
                     colorbar:
