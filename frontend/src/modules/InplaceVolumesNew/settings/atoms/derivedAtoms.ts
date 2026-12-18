@@ -1,6 +1,6 @@
 import { atom } from "jotai";
 
-import { EnsembleSetAtom } from "@framework/GlobalAtoms";
+import { EnsembleSetAtom, ValidEnsembleRealizationsFunctionAtom } from "@framework/GlobalAtoms";
 import { getSelectionForOfferedIndexColumns } from "@modules/_shared/InplaceVolumes/indexWithValuesUtils";
 import type {
     SensitivityCaseIdent,
@@ -23,6 +23,20 @@ import {
     selectedTableNamesAtom,
 } from "./persistableFixableAtoms";
 import { tableDefinitionsQueryAtom } from "./queryAtoms";
+
+/** Valid realizations (after the realization filter) of all selected ensembles, sorted. */
+export const validRealizationNumbersAtom = atom<number[]>((get) => {
+    const selectedEnsembleIdents = get(selectedEnsembleIdentsAtom).value;
+    const validEnsembleRealizationsFunction = get(ValidEnsembleRealizationsFunctionAtom);
+
+    const realizationSet = new Set<number>();
+    for (const ensembleIdent of selectedEnsembleIdents) {
+        for (const realization of validEnsembleRealizationsFunction(ensembleIdent)) {
+            realizationSet.add(realization);
+        }
+    }
+    return Array.from(realizationSet).sort((a, b) => a - b);
+});
 
 export const sensitivityModeAtom = atom<SensitivityMode>((get) => {
     return resolveSensitivityMode(get(EnsembleSetAtom), get(selectedEnsembleIdentsAtom).value);
@@ -66,6 +80,15 @@ export const offeredSelectedIndicesWithValuesAtom = atom((get) => {
         get(selectedIndicesWithValuesAtom).value,
         get(tableDefinitionsAccessorAtom).getCommonIndicesWithValues(),
     );
+});
+
+// False when the selected ensembles offer no table sources (none at all, or none in common). The selected table names
+// are retained when they become unavailable, so they cannot tell this.
+export const areTableNamesAvailableAtom = atom<boolean>((get) => {
+    if (get(tableDefinitionsQueryAtom).isLoading) {
+        return true;
+    }
+    return get(tableDefinitionsAccessorAtom).getTableNamesIntersection().length > 0;
 });
 
 export const areTableDefinitionSelectionsValidAtom = atom<boolean>((get) => {

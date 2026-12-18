@@ -3,6 +3,7 @@ import type { Dash, HistogramData, ScatterData } from "plotly.js";
 import { makeHistogramTrace } from "@modules/_shared/histogram";
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { computeStatistics } from "@modules/_shared/utils/math/statistics";
+import { makeRealizationRugTrace } from "@modules/_shared/utils/plotly/rugTrace";
 
 type HistogramTrace = Partial<HistogramData> & { type: "histogram" };
 type ScatterTrace = Partial<ScatterData> & { type: "scatter" };
@@ -18,6 +19,7 @@ export type PlotlyHistogramTracesOptions = {
     showRealizationPoints: boolean;
     showStatisticalLabels: boolean;
     showPercentageInBar: boolean;
+    highlightedRealization: number | null;
 };
 export function makePlotlyHistogramTraces({
     title,
@@ -30,6 +32,7 @@ export function makePlotlyHistogramTraces({
     showRealizationPoints,
     showStatisticalLabels,
     showPercentageInBar,
+    highlightedRealization,
 }: PlotlyHistogramTracesOptions): (HistogramTrace | ScatterTrace)[] {
     const finiteValues = values.filter(Number.isFinite);
     if (finiteValues.length === 0) {
@@ -37,17 +40,18 @@ export function makePlotlyHistogramTraces({
     }
     const data: (HistogramTrace | ScatterTrace)[] = [];
 
+    const baseOpacity = showStatisticalMarkers ? 0.8 : 1;
     const histogram = makeHistogramTrace({
         xValues: finiteValues,
         numBins: numBins,
         color,
         showPercentageInBar,
-        opacity: showStatisticalMarkers ? 0.6 : 1,
+        opacity: baseOpacity,
     });
+    histogram.hovertemplate = `<b>${title}</b><br>Range: %{x}<br>Percentage: %{y:.2f}%<extra></extra>`;
 
     histogram.name = title;
     histogram.showlegend = true;
-    histogram.hovertemplate = `<b>${title}</b><br>Range: %{x}<br>Percentage: %{y:.2f}%<extra></extra>`;
 
     if (showStatisticalMarkers) {
         const statisticLines = createStatisticLinesForHistogram(
@@ -62,7 +66,14 @@ export function makePlotlyHistogramTraces({
     }
     data.push(histogram);
     if (showRealizationPoints) {
-        const rugTrace = createRugTraceForHistogram(values, realizations, title, color);
+        const rugTrace = makeRealizationRugTrace({
+            values,
+            realizations,
+            color,
+            highlightedRealization,
+            y: -2,
+            hovertemplate: `<b>${title}</b><br>Value: %{x}<br>Realization: %{customdata}<extra></extra>`,
+        });
         data.push(rugTrace);
     }
 
@@ -122,31 +133,4 @@ function createStatisticLinesForHistogram(
     }
 
     return [createLine(p10, "P10", "dash"), createLine(mean, "Mean", "solid"), createLine(p90, "P90", "dash")];
-}
-/**
- * Creates a rug trace showing individual realization points
- */
-function createRugTraceForHistogram(
-    xValues: number[],
-    realizations: number[],
-    title: string,
-    color: string,
-): ScatterTrace {
-    return {
-        x: xValues,
-        y: new Array(xValues.length).fill(-2),
-        type: "scatter",
-        mode: "markers",
-        marker: {
-            color,
-            symbol: "line-ns-open",
-            line: { width: 1, color },
-            size: 10,
-            opacity: 0.6,
-        },
-        showlegend: false,
-        name: "Realizations",
-        customdata: realizations,
-        hovertemplate: `<b>${title}</b><br>Value: %{x}<br>Realization: %{customdata}<extra></extra>`,
-    };
 }

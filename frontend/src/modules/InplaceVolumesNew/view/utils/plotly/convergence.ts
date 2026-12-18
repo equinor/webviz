@@ -9,12 +9,14 @@ export type PlotlyConvergenceTracesOptions = {
     realValues: number[];
     resultValues: number[];
     color: string;
+    highlightedRealization: number | null;
 };
 export function makePlotlyConvergenceTraces({
     title,
     realValues,
     resultValues,
     color,
+    highlightedRealization,
 }: PlotlyConvergenceTracesOptions): Partial<ScatterData>[] {
     const data: Partial<ScatterData>[] = [];
 
@@ -79,6 +81,25 @@ export function makePlotlyConvergenceTraces({
             ),
         },
     );
+
+    const highlightedPoint = convergenceArr.find((point) => point.realization === highlightedRealization);
+    if (highlightedRealization !== null && highlightedPoint) {
+        // A vertical line through the P10, mean and P90 of the highlighted realization
+        const yValues = [highlightedPoint.p10, highlightedPoint.mean, highlightedPoint.p90];
+        data.push({
+            x: yValues.map(() => highlightedPoint.realization),
+            y: yValues,
+            type: "scatter",
+            mode: "lines",
+            line: { color, width: 1 },
+            showlegend: false,
+            name: `Realization ${highlightedRealization}`,
+            hovertemplate: ["P10", "Mean", "P90"].map(
+                (label, i) =>
+                    `${title}</br>Realization: ${highlightedPoint.realization} (highlighted)<br>${label}: ${formatInplaceVolumesValue(yValues[i])}<extra></extra>`,
+            ),
+        });
+    }
 
     return data;
 }

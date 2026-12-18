@@ -17,5 +17,6 @@ export const subplotByAtom = atom<string>(TableOriginKey.ENSEMBLE);
 export const plotTypeAtom = atom<PlotType>(PlotType.HISTOGRAM);
 export const colorByAtom = atom<string>(TableOriginKey.TABLE_NAME);
 export const areTableDefinitionSelectionsValidAtom = atom(false);
+export const areTableNamesAvailableAtom = atom(true);
 export const sensitivitySelectionAtom = atom<SensitivitySelection | null>(null);
 export const isSensitivityEnsembleSelectionBlockedAtom = atom(false);
