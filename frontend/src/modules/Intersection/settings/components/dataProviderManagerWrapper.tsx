@@ -296,6 +296,11 @@ const SHARED_SETTINGS_CHILDREN = [
         icon: <Icon data={settings} size={16} />,
         label: "Time steps (difference)",
     },
+    {
+        identifier: "seismic-color-scale",
+        icon: <Icon data={color_palette} size={16} />,
+        label: "Seismic color scale",
+    },
 ];
 
 const SHARED_SETTINGS_ACTION_GROUP: ActionGroup = {
@@ -375,11 +380,6 @@ const VIEW_ACTIONS: ActionGroup[] = [
                 identifier: "color-scale",
                 icon: <Icon data={color_palette} size={16} />,
                 label: "Color scale",
-            },
-            {
-                identifier: "seismic-color-scale",
-                icon: <Icon data={color_palette} size={16} />,
-                label: "Seismic color scale",
             },
         ],
     },
