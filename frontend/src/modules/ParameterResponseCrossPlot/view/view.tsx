@@ -1,51 +1,34 @@
 import React from "react";
 
-import { Input, Warning } from "@mui/icons-material";
+import { useAtomValue } from "jotai";
 
 import type { Parameter } from "@framework/EnsembleParameters";
 import { ParameterIdent } from "@framework/EnsembleParameters";
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { KeyKind } from "@framework/types/dataChannnel";
-import { Tag } from "@lib/components/Tag";
 import { useElementSize } from "@lib/hooks/useElementSize";
-import type { Size2D } from "@lib/utils/geometry";
-import { ContentWarning } from "@modules/_shared/components/ContentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { Plot } from "@modules/_shared/components/Plot";
 import { isVaryingNumericParameter } from "@modules/_shared/parameterUtils";
 
 import type { Interfaces } from "../interfaces";
 import { PlotType } from "../typesAndEnums";
 
+import { highlightedRealizationAtom } from "./atoms/dashboardSettingAtoms";
 import type { scatterPlotParameterResponseData } from "./utils/scatterPlotParameterResponseFigure";
 import { ScatterPlotParameterResponseFigure } from "./utils/scatterPlotParameterResponseFigure";
 
 const MAX_NUM_PLOTS = 12;
 
-function MaxNumberPlotsExceededMessage() {
-    return (
-        <ContentWarning>
-            <Warning fontSize="large" className="mb-sm" />
-            Too many plots to display. Due to performance limitations, the number of plots is limited to {MAX_NUM_PLOTS}
-            .
-        </ContentWarning>
-    );
-}
-
 export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfaces>) {
-    const [content, setContent] = React.useState<React.ReactNode>(null);
-    const [revNumberResponse, setRevNumberResponse] = React.useState<number>(0);
-    const [prevPlotType, setPrevPlotType] = React.useState<PlotType | null>(null);
-    const [prevParameterIdentString, setPrevParameterIdentString] = React.useState<string | null>(null);
-    const [prevSize, setPrevSize] = React.useState<Size2D | null>(null);
-    const [prevShowTrendline, setPrevShowTrendline] = React.useState<boolean>(false);
-
     const plotType = viewContext.useSettingsToViewInterfaceValue("plotType");
     const parameterIdentString = viewContext.useSettingsToViewInterfaceValue("parameterIdentString");
     const showTrendline = viewContext.useSettingsToViewInterfaceValue("showTrendline");
+    const highlightedRealization = useAtomValue(highlightedRealizationAtom);
 
     const ensembleSet = workbenchSession.getEnsembleSet();
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
 
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
     const wrapperDivSize = useElementSize(wrapperDivRef);
@@ -57,154 +40,146 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
 
     statusWriter.setLoading(receiverResponse.isPending);
 
-    if (
-        receiverResponse.revisionNumber !== revNumberResponse ||
-        plotType !== prevPlotType ||
-        parameterIdentString !== prevParameterIdentString ||
-        prevShowTrendline !== showTrendline ||
-        wrapperDivSize !== prevSize
-    ) {
-        setRevNumberResponse(receiverResponse.revisionNumber);
-        setPrevParameterIdentString(parameterIdentString);
-        setPrevPlotType(plotType);
-        setPrevShowTrendline(showTrendline);
+    const { warningMessage, subplots } = React.useMemo(
+        function makeContent() {
+            const channel = receiverResponse.channel;
+            const channelContents = channel?.contents ?? [];
+            const numContents = channelContents.length;
+            const parameterIdent = ParameterIdent.fromString(parameterIdentString ?? "");
 
-        setPrevSize(wrapperDivSize);
-
-        if (!receiverResponse.channel) {
-            setContent(
-                <ContentWarning>
-                    <span>
-                        Data channel required for use. Add a main module to the workbench and use the data channels icon{" "}
-                        <Input fontSize="small" />
-                    </span>
-                    <Tag label="Response" />
-                </ContentWarning>,
-            );
-            return;
-        }
-
-        if (receiverResponse.channel.contents.length === 0) {
-            setContent(
-                <ContentWarning>
-                    No data on <Tag label={receiverResponse.displayName} />
-                </ContentWarning>,
-            );
-            return;
-        }
-
-        const parameterIdent = ParameterIdent.fromString(parameterIdentString ?? "");
-
-        const numContents = receiverResponse.channel.contents.length;
-        if (numContents > MAX_NUM_PLOTS) {
-            setContent(<MaxNumberPlotsExceededMessage />);
-            return;
-        }
-
-        if (plotType === PlotType.ParameterResponseCrossPlot) {
             // Create a lookup map for ensemble parameters
             const ensembleParametersMap = new Map<string, Parameter>();
-            receiverResponse.channel.contents.forEach((content) => {
+            let hasInvalidEnsemble = false;
+            let isParameterMissing = false;
+            let isParameterNotVarying = false;
+            for (const content of channelContents) {
                 const ensembleIdentString = content.metaData.ensembleIdentString;
                 const ensemble = ensembleSet.findEnsembleByIdentString(ensembleIdentString);
                 if (!ensemble) {
-                    setContent(
-                        <ContentWarning>
-                            <p>Invalid ensemble detected in the data channel.</p>
-                            <p>Unable to compute parameter correlations.</p>
-                        </ContentWarning>,
-                    );
-                    return;
+                    hasInvalidEnsemble = true;
+                    continue;
                 }
-
                 const parameter = ensemble.getParameters().findParameter(parameterIdent);
                 if (!parameter) {
-                    setContent(
-                        <ContentWarning>Parameter not found. Please select a parameter to plot.</ContentWarning>,
-                    );
-                    return;
+                    isParameterMissing = true;
+                    continue;
                 }
                 if (!isVaryingNumericParameter(parameter)) {
-                    setContent(<ContentWarning>Please select a varying numeric parameter to plot.</ContentWarning>);
-                    return;
+                    isParameterNotVarying = true;
+                    continue;
                 }
                 ensembleParametersMap.set(ensembleIdentString, parameter);
-            });
-
-            if (ensembleParametersMap.size === 0) {
-                setContent(<ContentWarning>Parameter not found. Please select a parameter to plot.</ContentWarning>);
-                return;
             }
 
-            const numCols = Math.floor(Math.sqrt(numContents));
-            const numRows = Math.ceil(numContents / numCols);
+            // Later messages take priority over earlier ones
+            let warningMessage: string | null = null;
+            if (ensembleParametersMap.size === 0) {
+                warningMessage = "Parameter not found. Please select a parameter to plot.";
+            }
+            if (isParameterNotVarying) {
+                warningMessage = "Please select a varying numeric parameter to plot.";
+            }
+            if (isParameterMissing) {
+                warningMessage = "Parameter not found. Please select a parameter to plot.";
+            }
+            if (hasInvalidEnsemble) {
+                warningMessage =
+                    "Invalid ensemble detected in the data channel. Unable to compute parameter correlations.";
+            }
+            if (numContents > MAX_NUM_PLOTS) {
+                warningMessage = `Too many plots to display. Due to performance limitations, the number of plots is limited to ${MAX_NUM_PLOTS}.`;
+            }
+            if (channel && numContents === 0) {
+                warningMessage = `No data on ${receiverResponse.displayName}`;
+            }
+            if (!channel) {
+                warningMessage =
+                    "Data channel required for use. Add a main module to the workbench and use the data channels icon to connect the Response channel.";
+            }
 
-            const figure = new ScatterPlotParameterResponseFigure(wrapperDivSize, numCols, numRows, showTrendline);
+            // Skip computation if there is a warning message
+            const subplots: { data: scatterPlotParameterResponseData; title: string }[] = [];
+            if (warningMessage !== null) {
+                return { warningMessage, subplots };
+            }
 
-            let cellIndex = 0;
-            for (let rowIndex = 0; rowIndex < numRows; rowIndex++) {
-                for (let colIndex = 0; colIndex < numCols; colIndex++) {
-                    if (cellIndex >= numContents) {
-                        break;
+            for (const responseChannelData of channelContents) {
+                const parameterData = ensembleParametersMap.get(responseChannelData.metaData.ensembleIdentString);
+                if (!parameterData) {
+                    continue;
+                }
+
+                const responseValueMap = new Map<number, number>(
+                    responseChannelData.dataArray.map((dataPoint) => [
+                        dataPoint.key as number,
+                        dataPoint.value as number,
+                    ]),
+                );
+
+                const responseValues: number[] = [];
+                const parameterValues: number[] = [];
+                const realizationValues: number[] = [];
+
+                parameterData.realizations.forEach((realization, index) => {
+                    const parameterValue = parameterData.values[index];
+                    const responseValue = responseValueMap.get(realization);
+
+                    if (responseValue !== undefined && typeof parameterValue === "number") {
+                        responseValues.push(responseValue);
+                        parameterValues.push(parameterValue);
+                        realizationValues.push(realization);
                     }
+                });
 
-                    const responseChannelData = receiverResponse.channel.contents[cellIndex];
-
-                    const parameterData = ensembleParametersMap.get(responseChannelData.metaData.ensembleIdentString);
-                    if (!parameterData) {
-                        return;
-                    }
-
-                    const responseValueMap = new Map<number, number>(
-                        responseChannelData.dataArray.map((dataPoint) => [
-                            dataPoint.key as number,
-                            dataPoint.value as number,
-                        ]),
-                    );
-
-                    const responseValues: number[] = [];
-                    const parameterValues: number[] = [];
-                    const realizationValues: number[] = [];
-
-                    parameterData.realizations.forEach((realization, index) => {
-                        const parameterValue = parameterData.values[index];
-                        const responseValue = responseValueMap.get(realization);
-
-                        if (responseValue !== undefined && typeof parameterValue === "number") {
-                            responseValues.push(responseValue);
-                            parameterValues.push(parameterValue);
-                            realizationValues.push(realization);
-                        }
-                    });
-
-                    const responseName = responseChannelData.displayName;
-                    const parameterName = parameterData.name;
-                    const color = responseChannelData.metaData.preferredColor ?? "#000000";
-                    const scatterPlotData: scatterPlotParameterResponseData = {
+                subplots.push({
+                    data: {
                         responseValues,
                         parameterValues,
                         realizationValues,
-                        parameterName,
-                        responseName,
-                        color,
-                    };
+                        parameterName: parameterData.name,
+                        responseName: responseChannelData.displayName,
+                        color: responseChannelData.metaData.preferredColor ?? "#000000",
+                    },
+                    title: `${parameterIdent.name} / <b>${responseChannelData.metaData.displayString}`,
+                });
+            }
+            return { warningMessage, subplots };
+        },
+        // The channel object is recreated every render, so the revision number tracks changes to its data
+        // eslint-disable-next-line @eslint-react/exhaustive-deps
+        [receiverResponse.revisionNumber, receiverResponse.displayName, ensembleSet, parameterIdentString],
+    );
 
-                    const channelTitle = `${parameterIdent.name} / <b>${responseChannelData.metaData.displayString}`;
-
-                    figure.addSubplot(scatterPlotData, rowIndex + 1, colIndex + 1, cellIndex + 1, channelTitle);
-
-                    cellIndex++;
-                }
+    // Only the figure depends on the size, so resizing doesn't prepare the data again
+    const content = React.useMemo(
+        function makeContent() {
+            if (plotType !== PlotType.ParameterResponseCrossPlot || subplots.length === 0) {
+                return null;
             }
 
-            setContent(<Plot data={figure.makePlotData()} layout={figure.makePlotLayout()} />);
-            return;
-        }
-    }
+            const numCols = Math.floor(Math.sqrt(subplots.length));
+            const numRows = Math.ceil(subplots.length / numCols);
+            const figure = new ScatterPlotParameterResponseFigure(wrapperDivSize, numCols, numRows, showTrendline);
+
+            subplots.forEach((subplot, index) => {
+                figure.addSubplot(
+                    subplot.data,
+                    Math.floor(index / numCols) + 1,
+                    (index % numCols) + 1,
+                    index + 1,
+                    subplot.title,
+                    highlightedRealization,
+                );
+            });
+
+            return <Plot data={figure.makePlotData()} layout={figure.makePlotLayout()} />;
+        },
+        [subplots, plotType, showTrendline, highlightedRealization, wrapperDivSize],
+    );
 
     return (
         <div className="h-full w-full" ref={wrapperDivRef}>
-            {content}
+            <ContentMessageWrapper warningMessage={warningMessage ?? undefined}>{content}</ContentMessageWrapper>
         </div>
     );
 }
