@@ -5,7 +5,7 @@ import type { LayoutAxis } from "plotly.js";
 import { Plot } from "@modules/_shared/components/Plot";
 import type { Figure, MakeSubplotOptions } from "@modules/_shared/Figure";
 import { calcNumRowsAndCols, CoordinateDomain, makeSubplots } from "@modules/_shared/Figure";
-import { HistogramType } from "@modules/_shared/histogram";
+import type { HistogramType } from "@modules/_shared/histogram";
 import { PlotType } from "@modules/InplaceVolumesNew/typesAndEnums";
 
 import type { ColorEntry, GroupedTableData } from "./GroupedTableData";
@@ -79,7 +79,7 @@ export class PlotBuilder {
         this._uiRevision = uiRevision;
     }
 
-    private updateLayout(figure: Figure, hideXTickLabels: boolean, hasSubplotWithMultipleTraces: boolean) {
+    private updateLayout(figure: Figure, hideXTickLabels: boolean) {
         const numRows = figure.getNumRows();
         const numCols = figure.getNumColumns();
         const numSubplots = this._groupedData.getNumSubplots();
@@ -132,9 +132,6 @@ export class PlotBuilder {
         if (this._histogramType) {
             figure.updateLayout({
                 barmode: this._histogramType,
-                // Like Plotly's default for native histograms: grouped traces get a gap between the groups, the other
-                // modes none. Set explicitly, as Plotly only defaults to no gap when native histogram traces are present.
-                bargap: this._histogramType === HistogramType.Group && hasSubplotWithMultipleTraces ? 0.2 : 0,
             });
         }
         // Anchored to the figure bottom, the legend reserves its own margin below the x axes.
@@ -178,7 +175,7 @@ export class PlotBuilder {
                 width,
                 ...options,
             });
-            this.updateLayout(figure, false, false);
+            this.updateLayout(figure, false);
             return figure;
         }
 
@@ -273,19 +270,7 @@ export class PlotBuilder {
             );
         }
 
-        const tracesPerSubplot = new Map<string, number>();
-        // Only histogram and bar traces are grouped, not e.g. the statistical markers
-        for (const { row, col, trace } of traces) {
-            if (trace.type !== "histogram" && trace.type !== "bar") continue;
-            const key = `${row}-${col}`;
-            tracesPerSubplot.set(key, (tracesPerSubplot.get(key) ?? 0) + 1);
-        }
-        const hasSubplotWithMultipleTraces = [...tracesPerSubplot.values()].some((count) => count > 1);
-        this.updateLayout(
-            figure,
-            !spacing.showTickLabels && xAxisOptions.showticklabels !== false,
-            hasSubplotWithMultipleTraces,
-        );
+        this.updateLayout(figure, !spacing.showTickLabels && xAxisOptions.showticklabels !== false);
         return figure;
     }
 }
