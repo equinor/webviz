@@ -6,6 +6,7 @@ import type { SensitivityColorMap } from "@modules/_shared/sensitivityColors";
 import type { SensitivityResponseDataset, SensitivityResponse } from "@modules/_shared/SensitivityProcessing";
 import { formatWithLargeValuePrefixes, makeLargeValuePrefixAxisFormat } from "@modules/_shared/utils/numberFormatting";
 import {
+    DIMMED_POINT_LIGHTNESS,
     HIGHLIGHTED_BORDER_WIDTH,
     HIGHLIGHTED_POINT_SIZE,
     getIndicesOfHighlightedRealization,
@@ -23,9 +24,6 @@ import {
     createSensitivityMeanPointsTrace,
     type SelectedBar,
 } from "../utils/traceUtils";
-
-/** Fraction of white mixed into the realization points that are not highlighted */
-const DIMMED_POINT_LIGHTNESS = 0.2;
 
 export class SensitivityChartFigure {
     private _figure: Figure;
