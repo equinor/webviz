@@ -1,17 +1,20 @@
-import { useAtom, useAtomValue } from "jotai";
+import React from "react";
+
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 
 import { VfpType_api } from "@api";
 import { EnsembleDropdown } from "@framework/components/EnsembleDropdown";
+import { DashboardControlledSetting } from "@framework/DashboardSettings/components/DashboardControlledSetting";
+import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
 import type { ModuleSettingsProps } from "@framework/Module";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleRealizationFilterFunc, useEnsembleSet } from "@framework/WorkbenchSession";
 import { Combobox } from "@lib/components/Combobox";
 import type { ComboboxItems } from "@lib/components/Combobox/types";
 import { RadioCompositions } from "@lib/components/Radio/compositions";
 import { Select, type SelectOption } from "@lib/components/Select";
+import type { SettingAnnotation } from "@lib/components/Setting";
 import { Setting } from "@lib/components/Setting";
 import { useMakePersistableFixableAtomAnnotations } from "@modules/_shared/hooks/useMakePersistableFixableAtomAnnotations";
-import { propagateQueryErrorToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
 import { PressureOption, VfpParam, VfpType } from "../types";
@@ -29,20 +32,18 @@ import {
     selectedColorByAtom,
     selectedEnsembleIdentAtom,
     selectedGfrIndicesAtom,
+    effectiveRealizationNumberAtom,
+    isRealizationDashboardControlledAtom,
     selectedRealizationNumberAtom,
     selectedThpIndicesAtom,
     selectedVfpTableNumberAtom,
     selectedVfpTypeAtom,
     selectedWfrIndicesAtom,
 } from "./atoms/persistableFixableAtoms";
-import { vfpTablesQueryAtom, vfpTableQueryAtom } from "./atoms/queryAtoms";
+import { useMakeSettingsStatusWriterMessages } from "./hooks/useMakeSettingsStatusWriterMessages";
 
 export function Settings({ workbenchSession, settingsContext }: ModuleSettingsProps<Interfaces>) {
-    const statusWriter = useSettingsStatusWriter(settingsContext);
     const ensembleSet = useEnsembleSet(workbenchSession);
-
-    const vfpTableQuery = useAtomValue(vfpTableQueryAtom);
-    const vfpTablesQuery = useAtomValue(vfpTablesQueryAtom);
 
     const vfpDataAccessorWithStatus = useAtomValue(tableDataAccessorWithStatusFlagsAtom);
     const vfpDataAccessor = vfpDataAccessorWithStatus.tableDataAccessor;
@@ -50,7 +51,9 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
     const [userSelectedPressureOption, setUserSelectedPressureOption] = useAtom(selectedPressureOptionAtom);
 
     const [selectedEnsembleIdent, setSelectedEnsembleIdent] = useAtom(selectedEnsembleIdentAtom);
-    const [selectedRealizationNumber, setSelectedRealizationNumber] = useAtom(selectedRealizationNumberAtom);
+    const setSelectedRealizationNumber = useSetAtom(selectedRealizationNumberAtom);
+    const effectiveRealizationNumber = useAtomValue(effectiveRealizationNumberAtom);
+    const isRealizationDashboardControlled = useAtomValue(isRealizationDashboardControlledAtom);
     const [selectedVfpType, setSelectedVfpType] = useAtom(selectedVfpTypeAtom);
     const [selectedVfpTableNumber, setSelectedVfpTableNumber] = useAtom(selectedVfpTableNumberAtom);
     const [selectedThpIndices, setSelectedThpIndices] = useAtom(selectedThpIndicesAtom);
@@ -63,13 +66,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
     const availableVfpTypes = useAtomValue(availableVfpTypesAtom);
     const availableVfpTableNumbers = useAtomValue(availableVfpTableNumbersAtom);
 
-    // A disabled query keeps its cached error, which must not be reported for an invalid selection
-    if (vfpTableQuery.isEnabled) {
-        propagateQueryErrorToStatusWriter(vfpTableQuery, statusWriter);
-    }
-    if (vfpTablesQuery.isEnabled) {
-        propagateQueryErrorToStatusWriter(vfpTablesQuery, statusWriter);
-    }
+    const { handlePanelAnnotationsChange } = useMakeSettingsStatusWriterMessages(settingsContext);
 
     function handleThpIndicesSelectionChange(thpIndices: string[]) {
         const thpIndicesNumbers = thpIndices.map((value) => parseInt(value));
@@ -112,6 +109,17 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
     const selectedEnsembleIdentAnnotations = useMakePersistableFixableAtomAnnotations(selectedEnsembleIdentAtom);
     const selectedRealizationNumberAnnotations =
         useMakePersistableFixableAtomAnnotations(selectedRealizationNumberAtom);
+
+    // Not in effect while the dashboard controls the realization. No realizations to choose blocks the settings below
+    const hasNoRealizationsToChoose =
+        selectedEnsembleIdent.isValidInContext && availableRealizationNumbers.length === 0;
+    const noRealizationsAnnotations: SettingAnnotation[] = hasNoRealizationsToChoose
+        ? [{ type: "warning", message: "No realizations available. Check the realization filter." }]
+        : [];
+    const realizationAnnotations = isRealizationDashboardControlled
+        ? []
+        : [...selectedRealizationNumberAnnotations, ...noRealizationsAnnotations];
+
     const selectedVfpTypeAnnotations = useMakePersistableFixableAtomAnnotations(selectedVfpTypeAtom);
     const selectedVfpTableNumberAnnotations = useMakePersistableFixableAtomAnnotations(selectedVfpTableNumberAtom);
     const selectedThpIndicesAnnotations = useMakePersistableFixableAtomAnnotations(selectedThpIndicesAtom);
@@ -122,7 +130,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
 
     return (
         <Setting.ScrollArea>
-            <Setting.Panel>
+            <Setting.Panel onAnnotationsChange={handlePanelAnnotationsChange}>
                 <Setting.Section title="Data" defaultOpen>
                     <Setting.Field label="Ensemble" annotations={selectedEnsembleIdentAnnotations}>
                         <EnsembleDropdown
@@ -132,37 +140,34 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                             onValueChange={setSelectedEnsembleIdent}
                         />
                     </Setting.Field>
-                    <Setting.Field
+                    <DashboardControlledSetting
                         label="Realization"
-                        annotations={
-                            // Without a realization to choose (e.g. all excluded by the realization filter), the
-                            // settings below are blocked - so point at the cause
-                            selectedEnsembleIdent.isValidInContext && availableRealizationNumbers.length === 0
-                                ? [
-                                      ...selectedRealizationNumberAnnotations,
-                                      {
-                                          type: "warning",
-                                          message: "No realizations available. Check the realization filter.",
-                                      },
-                                  ]
-                                : selectedRealizationNumberAnnotations
-                        }
+                        value={effectiveRealizationNumber.value}
+                        isValueValidHere={effectiveRealizationNumber.isValidInContext}
+                        controlledBy={REALIZATION_DASHBOARD_SETTING}
+                        isControlled={isRealizationDashboardControlled}
                     >
-                        <Combobox<number>
-                            items={availableRealizationNumbers.map((real) => {
-                                return { value: real, label: real.toString() };
-                            })}
-                            value={selectedRealizationNumber.value}
-                            onValueChange={setSelectedRealizationNumber}
-                        />
-                    </Setting.Field>
+                        {function renderRealizationField(label, wrapSetting) {
+                            return (
+                                <Setting.Field label={label} annotations={realizationAnnotations}>
+                                    {wrapSetting(
+                                        <Combobox<number>
+                                            items={availableRealizationNumbers.map((real) => {
+                                                return { value: real, label: real.toString() };
+                                            })}
+                                            value={effectiveRealizationNumber.value}
+                                            onValueChange={setSelectedRealizationNumber}
+                                        />,
+                                    )}
+                                </Setting.Field>
+                            );
+                        }}
+                    </DashboardControlledSetting>
                     <Setting.Field
                         label="VFP Type"
                         annotations={selectedVfpTypeAnnotations}
                         loadingOverlay={selectedVfpType.isLoading}
-                        errorOverlay={
-                            selectedVfpType.depsHaveError ? "Error loading VFP tables. See log for details." : undefined
-                        }
+                        errorOverlay={selectedVfpType.depsHaveError ? "Error loading options" : undefined}
                     >
                         <RadioCompositions.GroupWithLabels
                             value={selectedVfpType.value}
@@ -181,11 +186,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                         label="VFP Table Number"
                         annotations={selectedVfpTableNumberAnnotations}
                         loadingOverlay={selectedVfpTableNumber.isLoading}
-                        errorOverlay={
-                            selectedVfpTableNumber.depsHaveError
-                                ? "Error loading table numbers. See log for details."
-                                : undefined
-                        }
+                        errorOverlay={selectedVfpTableNumber.depsHaveError ? "Error loading options" : undefined}
                     >
                         <Combobox<number>
                             items={availableVfpTableNumbers.map((tableNumber) => {
@@ -193,6 +194,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                             })}
                             value={selectedVfpTableNumber.value}
                             onValueChange={setSelectedVfpTableNumber}
+                            isValueAvailable={selectedVfpTableNumber.isLoading ? () => true : undefined}
                         />
                     </Setting.Field>
                 </Setting.Section>
@@ -212,27 +214,20 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                         label="Color By"
                         annotations={selectedColorByAnnotations}
                         loadingOverlay={selectedColorBy.isLoading}
-                        errorOverlay={
-                            selectedColorBy.depsHaveError
-                                ? "Error loading VFP parameter values. See log for details."
-                                : undefined
-                        }
+                        errorOverlay={selectedColorBy.depsHaveError ? "Error loading options" : undefined}
                     >
                         <Combobox
                             items={makeColorByItems(vfpType, vfpDataAccessor)}
                             value={selectedColorBy.value}
                             onValueChange={(v) => v && setSelectedColorBy(v)}
+                            isValueAvailable={selectedColorBy.isLoading ? () => true : undefined}
                         />
                     </Setting.Field>
                     <Setting.Field
                         label={thpLabel}
                         annotations={selectedThpIndicesAnnotations}
                         loadingOverlay={selectedThpIndices.isLoading}
-                        errorOverlay={
-                            selectedThpIndices.depsHaveError
-                                ? "Error loading THP values. See log for details."
-                                : undefined
-                        }
+                        errorOverlay={selectedThpIndices.depsHaveError ? "Error loading options" : undefined}
                     >
                         <Select
                             options={makeFilterOptions(vfpDataAccessor?.getVfpParamValues(VfpParam.THP))}
@@ -247,11 +242,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                         label={wfrLabel}
                         annotations={vfpDataAccessor?.isInjTable() ? undefined : selectedWfrIndicesAnnotations}
                         loadingOverlay={selectedWfrIndices.isLoading}
-                        errorOverlay={
-                            selectedWfrIndices.depsHaveError
-                                ? "Error loading WFR values. See log for details."
-                                : undefined
-                        }
+                        errorOverlay={selectedWfrIndices.depsHaveError ? "Error loading options" : undefined}
                         infoOverlay={tableDataInfoMessage}
                     >
                         <Select
@@ -271,11 +262,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                         label={gfrLabel}
                         annotations={vfpDataAccessor?.isInjTable() ? undefined : selectedGfrIndicesAnnotations}
                         loadingOverlay={selectedGfrIndices.isLoading}
-                        errorOverlay={
-                            selectedGfrIndices.depsHaveError
-                                ? "Error loading GFR values. See log for details."
-                                : undefined
-                        }
+                        errorOverlay={selectedGfrIndices.depsHaveError ? "Error loading options" : undefined}
                         infoOverlay={tableDataInfoMessage}
                     >
                         <Select
@@ -295,11 +282,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                         label={alqLabel}
                         annotations={vfpDataAccessor?.isInjTable() ? undefined : selectedAlqIndicesAnnotations}
                         loadingOverlay={selectedAlqIndices.isLoading}
-                        errorOverlay={
-                            selectedAlqIndices.depsHaveError
-                                ? "Error loading ALQ values. See log for details."
-                                : undefined
-                        }
+                        errorOverlay={selectedAlqIndices.depsHaveError ? "Error loading options" : undefined}
                         infoOverlay={tableDataInfoMessage}
                     >
                         <Select
