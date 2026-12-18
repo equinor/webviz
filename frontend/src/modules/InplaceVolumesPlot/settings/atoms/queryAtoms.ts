@@ -1,10 +1,12 @@
 import type { InplaceVolumesTableDefinition_api } from "@api";
 import { getInplaceTableDefinitionsOptions } from "@api";
+import { EnsembleSetAtom } from "@framework/GlobalAtoms";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import type { PersistableAtomDependenciesState } from "@framework/utils/atomUtils";
 import { atomWithQueries, computeQueriesDependenciesState } from "@framework/utils/atomUtils";
 import type { KeyedQueryResult } from "@framework/utils/queryUtils";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
+import { makeDistinguishableEnsembleDisplayNameFunc } from "@modules/_shared/ensembleNameUtils";
 
 import { selectedEnsembleIdentsAtom } from "./persistableFixableAtoms";
 
@@ -14,6 +16,7 @@ export type TableDefinitionsQueryResult = {
         tableDefinitions: InplaceVolumesTableDefinition_api[];
     }[];
     isLoading: boolean;
+    /** TODO: Remove when all inplace modules use `queryResults` for error reporting instead of the legacy status writer */
     errors: Error[];
     /**
      * For the settings' computeDependenciesState - unlike isLoading, it isn't "loaded" while a query is disabled or
@@ -25,8 +28,10 @@ export type TableDefinitionsQueryResult = {
 
 export const tableDefinitionsQueryAtom = atomWithQueries((get) => {
     const { value: selectedEnsembleIdents, isValidInContext: ensembleIdentsValid } = get(selectedEnsembleIdentsAtom);
+    const makeEnsembleDisplayName = makeDistinguishableEnsembleDisplayNameFunc(get(EnsembleSetAtom));
 
     const queries = selectedEnsembleIdents.map((ensembleIdent) => {
+        const label = `table definitions for ${makeEnsembleDisplayName(ensembleIdent)}`;
         const options = getInplaceTableDefinitionsOptions({
             query: {
                 case_uuid: ensembleIdent.getCaseUuid(),
@@ -38,7 +43,7 @@ export const tableDefinitionsQueryAtom = atomWithQueries((get) => {
             ...options,
             enabled: ensembleIdentsValid,
             meta: {
-                label: `loading table definitions for ${ensembleIdent.toString()}`,
+                label,
             },
         });
     });

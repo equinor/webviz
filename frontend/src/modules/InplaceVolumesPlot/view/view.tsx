@@ -4,7 +4,6 @@ import { useAtomValue } from "jotai";
 
 import { HoverTopic, useHoverValue } from "@framework/HoverService";
 import type { ModuleViewProps } from "@framework/Module";
-import { useStatusWriter, useViewStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { useColorSet } from "@framework/WorkbenchSettings";
 import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
@@ -21,7 +20,6 @@ import { usePublishToDataChannels } from "./hooks/usePublishToDataChannels";
 
 export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
-    const statusWriter = useStatusWriter(props.viewContext);
     const colorSet = useColorSet(props.workbenchSettings);
 
     const moduleInstanceId = props.viewContext.getInstanceIdString();
@@ -36,8 +34,7 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const aggregatedTableDataQueries = useAtomValue(aggregatedTableDataQueriesAtom);
     const areSelectedTablesComparable = useAtomValue(areSelectedTablesComparableAtom);
 
-    statusWriter.setLoading(aggregatedTableDataQueries.isFetching);
-    useMakeViewStatusWriterMessages();
+    useMakeViewStatusWriterMessages(props.viewContext);
     const colorBy = useAtomValue(colorByAtom);
     const plotAndTableData = useBuildPlotAndTable(
         props.viewContext,
