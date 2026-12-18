@@ -18,7 +18,7 @@ import { useColorSet } from "@framework/WorkbenchSettings";
 import { Button } from "@lib/components/Button";
 import { Combobox } from "@lib/components/Combobox";
 import { RadioCompositions } from "@lib/components/Radio/compositions";
-import { Setting } from "@lib/components/Setting";
+import { Setting, type SettingAnnotation } from "@lib/components/Setting";
 import { Slider } from "@lib/components/Slider";
 import { SwitchCompositions } from "@lib/components/Switch/compositions";
 import { TextInput } from "@lib/components/TextInput";
@@ -191,6 +191,15 @@ export const Settings = (props: ModuleSettingsProps<Interfaces>) => {
         selectedCompletionDateIndexRange,
     });
 
+    // The selected realization is only used (and validated) in single realization mode
+    const realizationAnnotations: SettingAnnotation[] = isSingleRealizationMode
+        ? selectedRealizationAnnotations
+        : [
+              {
+                  type: "info",
+                  message: "Only available in single realization mode.",
+              },
+          ];
     return (
         <Setting.ScrollArea>
             <Setting.Panel onAnnotationsChange={handlePanelAnnotationsChange}>
@@ -240,19 +249,7 @@ export const Settings = (props: ModuleSettingsProps<Interfaces>) => {
                                         }
                                     />
                                     <Setting.Field
-                                        annotations={
-                                            // The selected realization is only used (and validated) in single realization mode
-                                            isSingleRealizationMode
-                                                ? isRealizationDashboardControlled
-                                                    ? []
-                                                    : selectedRealizationAnnotations
-                                                : [
-                                                      {
-                                                          type: "info",
-                                                          message: "Only available in single realization mode.",
-                                                      },
-                                                  ]
-                                        }
+                                        annotations={isRealizationDashboardControlled ? [] : realizationAnnotations}
                                     >
                                         {wrapSetting(
                                             <Combobox
@@ -298,7 +295,9 @@ export const Settings = (props: ModuleSettingsProps<Interfaces>) => {
                                 ? isoStringToTimestampUtcMs(sortedCompletionDates[effectiveCompletionDateIndex.value])
                                 : null
                         }
-                        isValueValidHere={effectiveCompletionDateIndex.isLoading || effectiveCompletionDateIndex.isValidInContext}
+                        isValueValidHere={
+                            effectiveCompletionDateIndex.isLoading || effectiveCompletionDateIndex.isValidInContext
+                        }
                         controlledBy={TIME_DASHBOARD_SETTING}
                         isControlled={isTimeDashboardControlled}
                     >
