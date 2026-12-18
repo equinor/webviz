@@ -3,10 +3,12 @@ import React from "react";
 import { useAtomValue } from "jotai";
 
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
+import { useLogQueries } from "@framework/utils/queryLogging";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import type { Interfaces } from "../interfaces";
 
@@ -18,7 +20,7 @@ import { useWaterfallComputation } from "./hooks/useWaterfallComputation";
 
 export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
-    const statusWriter = useViewStatusWriter(props.viewContext);
+    const statusWriter = useStatusWriter(props.viewContext);
     const showTable = useAtomValue(showTableAtom);
     const statisticalDataQueries = useAtomValue(waterfallStatisticalDataQueriesAtom);
 
@@ -29,7 +31,9 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
         statusWriter.addWarning(warning);
     }
 
+    reportQueryErrors(statusWriter, statisticalDataQueries.queryResults);
     propagateWarningsToStatusWriter(statisticalDataQueries.warnings, statusWriter);
+    useLogQueries(props.viewContext, statisticalDataQueries.queryResults);
 
     const infoMessage = waterfall.message?.reason === "incomplete-selection" ? waterfall.message.text : null;
     const errorMessage = waterfall.message?.reason === "failure" ? waterfall.message.text : undefined;
