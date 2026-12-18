@@ -118,7 +118,6 @@ export function useBuildPlotAndTable(
         showStatisticalLabels,
         showSubplotLabelInHover: subplotBy !== colorBy,
         highlightedRealization,
-        histogramType,
     };
 
     const plotBuilder = new PlotBuilder(groupedData, makePlotData(plotDataOptions));

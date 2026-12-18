@@ -1,6 +1,5 @@
 import type { BarData, BoxData, HistogramData, ScatterData, ViolinData } from "plotly.js";
 
-import { HistogramType, makeHistogramBins, type HistogramBins } from "@modules/_shared/histogram";
 import type { Table } from "@modules/_shared/InplaceVolumes/Table";
 import { PlotType } from "@modules/InplaceVolumesNew/typesAndEnums";
 
@@ -28,7 +27,6 @@ export type MakePlotDataOptions = {
     /** Realization to mark in the plots, if it is in the data. */
     highlightedRealization: number | null;
     /** Plotly only shares histogram bins between traces when the bars are not overlaid. */
-    histogramType?: HistogramType;
 };
 
 /**
@@ -47,24 +45,15 @@ export function makePlotData({
     showStatisticalLabels,
     showSubplotLabelInHover = false,
     highlightedRealization,
-    histogramType,
 }: MakePlotDataOptions): (colorEntries: ColorEntry[], subplotLabel?: string) => PlotTrace[] {
     return (colorEntries: ColorEntry[], subplotLabel?: string): PlotTrace[] => {
         const data: PlotTrace[] = [];
-        // Plotly bins all histogram traces of a subplot like the first one, so highlighted bars must do the same
-        let sharedBins: HistogramBins | null = null;
 
         for (const entry of colorEntries) {
             const { colorLabel: title, color, table } = entry;
             const firstEntryTraceIndex = data.length;
 
             if (plotType === PlotType.HISTOGRAM) {
-                if (!sharedBins && histogramType !== HistogramType.Overlay) {
-                    const finiteValues = (
-                        (table.getColumn(firstResultName)?.getAllRowValues() ?? []) as number[]
-                    ).filter(Number.isFinite);
-                    sharedBins = finiteValues.length > 0 ? makeHistogramBins(finiteValues, histogramBins) : null;
-                }
                 data.push(
                     ...makeHistogram(
                         title,
@@ -77,7 +66,6 @@ export function makePlotData({
                         showPercentageInBar,
                         showStatisticalLabels,
                         highlightedRealization,
-                        sharedBins,
                     ),
                 );
             } else if (plotType === PlotType.CONVERGENCE) {
@@ -231,7 +219,6 @@ function makeHistogram(
     showPercentageInBar: boolean,
     showStatisticalLabels: boolean,
     highlightedRealization: number | null,
-    sharedBins: HistogramBins | null,
 ): PlotTrace[] {
     const resultColumn = table.getColumn(resultName);
     if (!resultColumn) {
@@ -239,7 +226,6 @@ function makeHistogram(
     }
 
     return makePlotlyHistogramTraces({
-        sharedBins,
         title,
         values: resultColumn.getAllRowValues() as number[],
         realizations: getRealizations(table),

@@ -35,6 +35,9 @@ export function makePlotlyDensityTraces({
     const data: (Partial<ViolinData> | Partial<ScatterData>)[] = [];
     const highlightedValues = getValuesOfHighlightedRealization(values, realizations, highlightedRealization);
 
+    // The highlight belongs to the realization points, so nothing is highlighted or dimmed without them
+    const isHighlightActive = showRealizationPoints && highlightedRealization !== null && highlightedValues.length > 0;
+
     const violinTrace: Partial<ViolinData> = {
         x: values,
         name: title,
@@ -71,12 +74,12 @@ export function makePlotlyDensityTraces({
                 color,
                 resultName,
                 showStatisticalLabels,
-                highlightedValues.length > 0 ? DIMMED_OPACITY : 1,
+                isHighlightActive ? DIMMED_OPACITY : 1,
             ),
         );
     }
 
-    if (highlightedRealization !== null && highlightedValues.length > 0) {
+    if (isHighlightActive && highlightedRealization !== null) {
         data.push(
             makeHighlightMarkerTrace({
                 title,

@@ -40,6 +40,9 @@ export function makePlotlyBoxPlotTraces(options: PlotlyBoxPlotTracesOptions): (B
     const data: (BoxTrace | MarkerTrace)[] = [];
     const highlightedValues = getValuesOfHighlightedRealization(values, realizations, highlightedRealization);
 
+    // The highlight belongs to the realization points, so nothing is highlighted or dimmed without them
+    const isHighlightActive = showRealizationPoints && highlightedRealization !== null && highlightedValues.length > 0;
+
     const boxTrace: BoxTrace = {
         x: values,
         y: values.map(() => title),
@@ -70,12 +73,12 @@ export function makePlotlyBoxPlotTraces(options: PlotlyBoxPlotTracesOptions): (B
                 resultName,
                 values,
                 color,
-                highlightedValues.length > 0 ? DIMMED_OPACITY : 1,
+                isHighlightActive ? DIMMED_OPACITY : 1,
             ),
         );
     }
 
-    if (highlightedRealization !== null && highlightedValues.length > 0) {
+    if (isHighlightActive && highlightedRealization !== null) {
         data.push(
             makeHighlightMarkerTrace({
                 title,

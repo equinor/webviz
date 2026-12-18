@@ -145,7 +145,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
             name: string,
         ) => traces.filter((trace) => trace.name === name);
 
-        test("box gets a marker at the value, and highlights the point only when points are shown", () => {
+        test("box highlights only when points are shown, with a marker at the value", () => {
             const make = (showRealizationPoints: boolean) =>
                 makePlotlyBoxPlotTraces({
                     ...common,
@@ -156,14 +156,15 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                 });
 
             const withoutPoints = make(false);
-            const marker = findByName(withoutPoints, `Realization ${HIGHLIGHTED}`)[0];
+            expect(findByName(withoutPoints, `Realization ${HIGHLIGHTED}`)).toHaveLength(0);
+            const marker = findByName(make(true), `Realization ${HIGHLIGHTED}`)[0];
             expect(marker.x).toEqual([20]);
             expect(marker.y).toEqual([TITLE]);
             expect(withoutPoints[0]).not.toHaveProperty("selectedpoints");
             expect(make(true)[0]).toHaveProperty("selectedpoints", [1]);
         });
 
-        test("violin gets a marker at the value, and highlights the point only when points are shown", () => {
+        test("violin highlights only when points are shown, with a marker at the value", () => {
             const make = (showRealizationPoints: boolean) =>
                 makePlotlyDensityTraces({
                     ...common,
@@ -175,7 +176,8 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                 });
 
             const withoutPoints = make(false);
-            const line = findByName(withoutPoints, `Realization ${HIGHLIGHTED}`)[0] as Partial<ScatterData>;
+            expect(findByName(withoutPoints, `Realization ${HIGHLIGHTED}`)).toHaveLength(0);
+            const line = findByName(make(true), `Realization ${HIGHLIGHTED}`)[0] as Partial<ScatterData>;
             expect(line.mode).toBe("markers");
             expect(line.marker?.color).toBe("red");
             expect(line.x).toEqual([20]);
@@ -183,7 +185,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
             expect(make(true)[0]).toHaveProperty("selectedpoints", [1]);
         });
 
-        test("histogram highlights the bin holding the value, and highlights the rug point only when shown", () => {
+        test("histogram never highlights bins, and highlights the rug point only when shown", () => {
             const make = (showRealizationPoints: boolean) =>
                 makePlotlyHistogramTraces({
                     ...common,
@@ -198,13 +200,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
 
             const withoutPoints = make(false);
             expect(findByName(withoutPoints, "Realizations")).toHaveLength(0);
-            // The bin size is marginally above 10, so 10 and 20 share the first bin
-            const bars = withoutPoints.find((trace) => trace.type === "bar")!;
-            expect((bars.y as number[])[0]).toBeCloseTo((2 / 3) * 100, 5);
-            expect((bars.marker!.opacity as number[])[0]).toBe(1);
-            expect((bars.marker!.opacity as number[])[1]).toBe(0.7);
-            expect((bars.hovertemplate as string[])[0]).toContain(`Realization ${HIGHLIGHTED}`);
-            expect((bars.hovertemplate as string[])[1]).not.toContain("Realization");
+            expect(withoutPoints.map((trace) => trace.type)).toEqual(["histogram"]);
 
             const rug = findByName(make(true), "Realizations")[0] as Partial<ScatterData>;
             expect((rug.marker!.size as number[])[1]).toBeGreaterThan((rug.marker!.size as number[])[0]);
@@ -262,7 +258,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                     ...common,
                     resultName: "STOIIP",
                     showStatisticalMarkers: true,
-                    showRealizationPoints: false,
+                    showRealizationPoints: true,
                     highlightedRealization,
                 }).filter((trace) => trace.name !== `Realization ${HIGHLIGHTED}` && trace.type === "scatter")[0].marker
                     ?.opacity;
