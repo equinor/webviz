@@ -23,7 +23,6 @@ import {
     filterVectorSpecificationAndIndividualStatisticsDataArray,
 } from "../utils/vectorSpecificationsAndQueriesUtils";
 
-
 import { useMakeEnsembleDisplayNameFunc } from "./useMakeEnsembleDisplayNameFunc";
 
 export function usePlotBuilder(
@@ -56,7 +55,6 @@ export function usePlotBuilder(
     const effectiveTimestampUtcMs = useAtomValue(effectiveTimestampUtcMsAtom).value;
     const highlightedRealization = useAtomValue(highlightedRealizationAtom);
 
-
     // Do not assemble plot for invalid statistical resampling frequency
     if (isInvalidStatisticsResampleFrequency(resampleFrequency, visualizationMode)) {
         return null;
@@ -81,7 +79,12 @@ export function usePlotBuilder(
         subplotLimitation.maxDirectionElements,
         scatterType,
     );
-    plotBuilder.setHighlightedRealizationNumber(highlightedRealization);
+
+    // No highlight is active when none of the shown realization data has the realization, i.e. nothing is dimmed
+    const isHighlightedRealizationInData = loadedVectorSpecificationsAndRealizationData.some((elm) =>
+        elm.data.some((realizationData) => realizationData.realization === highlightedRealization),
+    );
+    plotBuilder.setHighlightedRealizationNumber(isHighlightedRealizationInData ? highlightedRealization : null);
 
     // Add traces based on visualization mode
     if (

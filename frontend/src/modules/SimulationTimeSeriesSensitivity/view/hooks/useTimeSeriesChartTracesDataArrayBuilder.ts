@@ -57,6 +57,18 @@ export function useTimeSeriesChartTracesDataArrayBuilder(colorSet: ColorSet): Ti
         const sensitivitiesWithStatTraces = new Set<string>();
         const sensitivitiesWithRealizationTraces = new Set<string>();
 
+        // No highlight is active when none of the shown realizations is the highlighted one, i.e. nothing is dimmed
+        const isHighlightedRealizationShown =
+            highlightedRealization !== null &&
+            selectedSensitivityNames.some((sensitivityName) =>
+                ensemble
+                    .getSensitivities()
+                    ?.getSensitivityByName(sensitivityName)
+                    ?.cases.some((sensCase) => sensCase.realizations.includes(highlightedRealization)),
+            ) &&
+            Boolean(vectorDataQuery.data?.value?.some((vec) => vec.realization === highlightedRealization));
+        const activeHighlightedRealization = isHighlightedRealizationShown ? highlightedRealization : null;
+
         selectedSensitivityNames.forEach((sensitivityName) => {
             const color = sensitivitiesColorMap[sensitivityName];
 
@@ -86,7 +98,7 @@ export function useTimeSeriesChartTracesDataArrayBuilder(colorSet: ColorSet): Ti
                             realizationData,
                             sensitivity.name,
                             color,
-                            highlightedRealization ?? undefined,
+                            activeHighlightedRealization ?? undefined,
                         );
                         traceDataArr.push(...traces);
                     }
