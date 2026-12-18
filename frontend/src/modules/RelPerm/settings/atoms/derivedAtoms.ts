@@ -1,5 +1,7 @@
 import { atom } from "jotai";
 
+import { ValidEnsembleRealizationsFunctionAtom } from "@framework/GlobalAtoms";
+
 import { ColorBy, CurveType, GroupBy, type RelPermEnsembleTableDefinition } from "../../typesAndEnums";
 
 import {
@@ -18,11 +20,20 @@ import {
     selectedSatnumsAtom,
     selectedTableNameAtom,
 } from "./persistableFixableAtoms";
-import {
-    relPermRealizationDataQueriesAtom,
-    relPermTableDefinitionQueriesAtom,
-    relPermTableNamesQueriesAtom,
-} from "./queryAtoms";
+import { relPermTableDefinitionQueriesAtom, relPermTableNamesQueriesAtom } from "./queryAtoms";
+
+export const validRealizationNumbersAtom = atom<number[]>((get) => {
+    const selectedEnsembleIdents = get(selectedEnsembleIdentsAtom).value;
+    const validEnsembleRealizationsFunction = get(ValidEnsembleRealizationsFunctionAtom);
+
+    const realizationSet = new Set<number>();
+    for (const ensembleIdent of selectedEnsembleIdents) {
+        for (const realization of validEnsembleRealizationsFunction(ensembleIdent)) {
+            realizationSet.add(realization);
+        }
+    }
+    return Array.from(realizationSet).sort((a, b) => a - b);
+});
 
 function intersectArrays<T>(arrays: T[][]): T[] {
     if (arrays.length === 0) {
@@ -136,7 +147,9 @@ export const availableSatnumsAtom = atom<number[]>((get) => {
     return intersectArrays(satnumsPerDefinition);
 });
 
-export const relPermDataAccessorStatusAtom = atom((get) => get(relPermRealizationDataQueriesAtom));
+export const tableDefinitionRealizationsAtom = atom<(number[] | null)[]>((get) => {
+    return get(relPermTableDefinitionQueriesAtom).map((query) => query.data?.realizations ?? null);
+});
 
 export const visualizationSettingsAtom = atom((get) => {
     const selectedGroupBy = get(selectedGroupByAtom);

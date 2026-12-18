@@ -1,36 +1,53 @@
 import React from "react";
 
+import { useAtomValue } from "jotai";
+
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
+import { useLogQueries } from "@framework/utils/queryLogging";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { useColorSet } from "@framework/WorkbenchSettings";
-import { CircularProgress } from "@lib/components/CircularProgress";
 import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
-import { ContentMessage, ContentMessageType } from "@modules/_shared/components/ContentMessage/contentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { Plot } from "@modules/_shared/components/Plot";
-import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import type { Interfaces } from "../interfaces";
 
+import {
+    curveNamesAtom,
+    ensembleIdentsAtom,
+    satnumsAtom,
+    saturationAxisNameAtom,
+    tableNameAtom,
+} from "./atoms/baseAtoms";
+import { relPermRealizationDataQueriesAtom } from "./atoms/queryAtoms";
 import { makeRelPermPlotTitle } from "./utils/createTitle";
 import { RelPermPlotBuilder } from "./utils/RelPermPlotBuilder";
 
 export function View({ viewContext, workbenchSession, workbenchSettings }: ModuleViewProps<Interfaces>) {
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
     const wrapperDivSize = useElementBoundingRect(wrapperDivRef);
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
     const ensembleSet = useEnsembleSet(workbenchSession);
     const colorSet = useColorSet(workbenchSettings);
 
-    const tableName = viewContext.useSettingsToViewInterfaceValue("tableName");
-    const saturationAxisName = viewContext.useSettingsToViewInterfaceValue("saturationAxisName");
-    const curveNames = viewContext.useSettingsToViewInterfaceValue("curveNames");
-    const satnums = viewContext.useSettingsToViewInterfaceValue("satnums");
+    const { isValidInContext: ensembleIdentsValid } = useAtomValue(ensembleIdentsAtom);
+    const { isValidInContext: tableNameValid } = useAtomValue(tableNameAtom);
+    const { value: saturationAxisName, isValidInContext: saturationAxisNameValid } =
+        useAtomValue(saturationAxisNameAtom);
+    const { value: curveNames, isValidInContext: curveNamesValid } = useAtomValue(curveNamesAtom);
+    const { isValidInContext: satnumsValid } = useAtomValue(satnumsAtom);
     const curveType = viewContext.useSettingsToViewInterfaceValue("curveType");
     const visualizationSettings = viewContext.useSettingsToViewInterfaceValue("visualizationSettings");
-    const relPermDataAccessorStatus = viewContext.useSettingsToViewInterfaceValue("relPermDataAccessorStatus");
-    const propagatedErrorMessages = propagateAllApiErrorsToStatusWriter(relPermDataAccessorStatus.errors, statusWriter);
-    const propagatedErrorMessage = propagatedErrorMessages[0] ?? null;
+    const highlightedRealization = viewContext.useSettingsToViewInterfaceValue("highlightedRealization");
+    const relPermDataAccessorStatus = useAtomValue(relPermRealizationDataQueriesAtom);
+
+    reportQueryErrors(statusWriter, relPermDataAccessorStatus.queryResults);
+    useLogQueries(viewContext, relPermDataAccessorStatus.queryResults);
+    for (const warning of new Set(relPermDataAccessorStatus.warnings)) {
+        statusWriter.addWarning(warning, { log: true });
+    }
 
     const instanceTitle = makeRelPermPlotTitle(curveType, curveNames, visualizationSettings.groupBy);
 
@@ -43,37 +60,14 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
         [instanceTitle, viewContext],
     );
 
-    function makeContent() {
-        if (!tableName) {
-            return <ContentMessage type={ContentMessageType.INFO}>No relperm table selected.</ContentMessage>;
-        }
+    const hasData = (relPermDataAccessorStatus.dataAccessor?.getEntries().length ?? 0) > 0;
+    const isSelectionInvalid =
+        ensembleSet.hasAnyRegularEnsembles() &&
+        (!ensembleIdentsValid || !tableNameValid || !saturationAxisNameValid || !curveNamesValid || !satnumsValid);
 
-        if (!saturationAxisName || curveNames.length === 0 || satnums.length === 0) {
-            return <ContentMessage type={ContentMessageType.INFO}>No relperm curve selection.</ContentMessage>;
-        }
-
-        if (relPermDataAccessorStatus.isFetching) {
-            return (
-                <ContentMessage type={ContentMessageType.INFO}>
-                    <CircularProgress />
-                </ContentMessage>
-            );
-        }
-
-        const hasPartialData = (relPermDataAccessorStatus.dataAccessor?.getEntries().length ?? 0) > 0;
-        if (relPermDataAccessorStatus.isError && !hasPartialData) {
-            return (
-                <ContentMessage type={ContentMessageType.ERROR}>
-                    {propagatedErrorMessage ?? "Could not load relperm data."}
-                </ContentMessage>
-            );
-        }
-
-        if (
-            !relPermDataAccessorStatus.dataAccessor ||
-            relPermDataAccessorStatus.dataAccessor.getEntries().length === 0
-        ) {
-            return <ContentMessage type={ContentMessageType.INFO}>No relperm data loaded.</ContentMessage>;
+    function makePlot(): React.ReactNode {
+        if (isSelectionInvalid || !relPermDataAccessorStatus.dataAccessor || !hasData) {
+            return null;
         }
 
         const selectedEnsembles = relPermDataAccessorStatus.dataAccessor.getEntries().flatMap((entry) => {
@@ -99,18 +93,20 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
                       shownLegendColorByValues,
                   )
                 : []),
-            ...(visualizationSettings.showIndividualRealizations
+            // A highlighted realization is shown even when the individual realizations are hidden
+            ...(visualizationSettings.showIndividualRealizations || highlightedRealization !== null
                 ? plotBuilder.makeIndividualRealizationTraces(
                       visualizationSettings.colorBy,
                       visualizationSettings.groupBy,
                       shownLegendColorByValues,
+                      highlightedRealization,
+                      !visualizationSettings.showIndividualRealizations,
+                      // Only while highlighting - otherwise the individual realizations keep their regular color
+                      highlightedRealization !== null &&
+                          (visualizationSettings.showStatisticalLines || visualizationSettings.showStatisticalFan),
                   )
                 : []),
         ];
-
-        if (plotData.length === 0) {
-            return <ContentMessage type={ContentMessageType.INFO}>No relperm plot layers selected.</ContentMessage>;
-        }
 
         return (
             <Plot
@@ -127,9 +123,33 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
         );
     }
 
+    // Ordered from lowest to highest priority within each kind, as a later message overrides an earlier one.
+    // While fetching, the wrapper's blocking overlay covers the not yet available content instead.
+    let infoMessage: string | undefined;
+    let errorMessage: string | undefined;
+
+    if (!relPermDataAccessorStatus.isFetching && !hasData) {
+        infoMessage = "No relperm data loaded.";
+    }
+    if (isSelectionInvalid) {
+        infoMessage = "Invalid selection - see the settings.";
+    }
+
+    if (!relPermDataAccessorStatus.isFetching && relPermDataAccessorStatus.isError && !hasData) {
+        errorMessage = "Could not load relperm data.";
+    }
+
     return (
         <div className="h-full w-full overflow-hidden" ref={wrapperDivRef}>
-            <div style={{ height: wrapperDivSize.height }}>{makeContent()}</div>
+            <div style={{ height: wrapperDivSize.height }}>
+                <ContentMessageWrapper
+                    blocking={relPermDataAccessorStatus.isFetching}
+                    infoMessage={infoMessage}
+                    errorMessage={errorMessage}
+                >
+                    {makePlot()}
+                </ContentMessageWrapper>
+            </div>
         </div>
     );
 }

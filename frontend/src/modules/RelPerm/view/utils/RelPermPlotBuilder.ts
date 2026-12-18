@@ -1,3 +1,4 @@
+import { formatHex, hsl as toHsl } from "culori";
 import type { Layout, ScatterData } from "plotly.js";
 
 import type { RegularEnsemble } from "@framework/RegularEnsemble";
@@ -92,18 +93,37 @@ export class RelPermPlotBuilder {
         colorBy: ColorBy,
         groupBy: GroupBy,
         shownLegendColorByValues = new Set<string>(),
+        highlightedRealization: number | null = null,
+        onlyShowHighlighted = false,
+        useIncreasedBrightness = false,
     ): Partial<ScatterData>[] {
         const colorByValueMap = this.makeColorByValueMap(colorBy);
         const subplotIndexMap = this.makeSubplotIndexMap(groupBy);
+        const entries = this._dataAccessor.getEntries();
 
-        return this._dataAccessor.getEntries().map((entry) => {
+        // A highlighted realization that isn't among the plotted ones highlights nothing, and dims nothing
+        const activeHighlightedRealization = entries.some((entry) => entry.realization === highlightedRealization)
+            ? highlightedRealization
+            : null;
+
+        const regularTraces: Partial<ScatterData>[] = [];
+        const highlightedTraces: Partial<ScatterData>[] = [];
+
+        for (const entry of entries) {
+            const isHighlighted =
+                activeHighlightedRealization !== null && entry.realization === activeHighlightedRealization;
+            if (onlyShowHighlighted && !isHighlighted) {
+                continue;
+            }
+
+            const isDimmed = activeHighlightedRealization !== null && !isHighlighted;
             const colorByValue = this.makeColorByValue(entry, colorBy);
-            const color = colorByValueMap.get(colorByValue) ?? this._colorSet.getFirstColor();
+            const baseColor = colorByValueMap.get(colorByValue) ?? this._colorSet.getFirstColor();
             const ensembleDisplayName = this.makeEnsembleDisplayName(entry.ensembleIdent);
             const axisReferences = makeAxisReferences(subplotIndexMap.get(this.makeSubplotValue(entry, groupBy)) ?? 0);
             const showLegend = shouldShowLegend(colorByValue, shownLegendColorByValues);
 
-            return {
+            const trace: Partial<ScatterData> = {
                 x: entry.saturationValues,
                 y: entry.curveValues,
                 xaxis: axisReferences.xaxis,
@@ -113,8 +133,12 @@ export class RelPermPlotBuilder {
                 name: this.makeColorByDisplayName(entry, colorBy),
                 legendgroup: colorByValue,
                 showlegend: showLegend,
-                opacity: 0.35,
-                line: { color, width: 0.75 },
+                opacity: isDimmed ? 0.3 : isHighlighted ? 1 : 0.35,
+                line: {
+                    // Lighter than the statistics, which keep the regular color
+                    color: useIncreasedBrightness ? scaleColorLightness(baseColor, 1.15) : baseColor,
+                    width: isHighlighted ? 2.5 : 0.75,
+                },
                 hovertemplate:
                     `<b>${entry.curveName}</b>` +
                     `<br>Ensemble: ${ensembleDisplayName}` +
@@ -123,7 +147,12 @@ export class RelPermPlotBuilder {
                     `<br>${entry.saturationName}: %{x}` +
                     "<br>Value: %{y}<extra></extra>",
             };
-        });
+
+            (isHighlighted ? highlightedTraces : regularTraces).push(trace);
+        }
+
+        // Highlighted traces last, so they are drawn on top
+        return [...regularTraces, ...highlightedTraces];
     }
 
     makeStatisticLineTraces(
@@ -545,6 +574,14 @@ function getStatisticLineDash(statistic: RelPermStatistic): NonNullable<ScatterD
 
 function arraysAreEqual(left: number[], right: number[]): boolean {
     return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+function scaleColorLightness(color: string, scale: number): string {
+    const hsl = toHsl(color);
+    if (!hsl) {
+        return color;
+    }
+    return formatHex({ ...hsl, l: Math.min(1, (hsl.l ?? 0) * scale) }) ?? color;
 }
 
 function makeTransparentColor(color: string, opacity: number): string {
