@@ -20,47 +20,37 @@ const options = (highlightedRealization: number | null, plotType: ParameterDistr
 });
 
 describe("ParameterDistributions realization highlight", () => {
-    test("adds a cross for the highlighted realization and dims the statistical markers", () => {
+    test("does not add highlight marker traces or dim the statistical markers", () => {
         for (const plotType of [
             ParameterDistributionPlotType.BOX_PLOT,
             ParameterDistributionPlotType.DISTRIBUTION_PLOT,
         ]) {
             const opts = { ...options(2, plotType), showPercentilesAndMeanLines: true };
             const traces = generateTracesForParameter(parameterData, opts) as any[];
-            const cross = traces.filter((t) => t.marker?.symbol === "x" && t.marker.line?.width === 3);
-            expect(cross).toHaveLength(1);
-            expect(cross[0].x).toEqual([1]);
-            const stats = traces.filter((t) => t.marker?.symbol === "x" && t.marker.line === undefined);
-            expect(stats.filter((t) => t.marker.opacity === 0.6)).toHaveLength(3);
-            expect(stats.filter((t) => t.marker.opacity === 1)).toHaveLength(3);
+            const crosses = traces.filter((t) => t.marker?.symbol === "x");
+            expect(crosses).toHaveLength(6);
+            expect(crosses.every((t) => t.marker.opacity === undefined && t.marker.line === undefined)).toBe(true);
         }
     });
 
-    test("rug marker of the highlighted realization is wider and taller", () => {
-        const opts = {
-            ...options(2, ParameterDistributionPlotType.DISTRIBUTION_PLOT),
-            showIndividualRealizationValues: true,
-        };
-        const rug = (generateTracesForParameter(parameterData, opts) as any[]).find(
-            (t) => t.mode === "markers" && Array.isArray(t.marker.line?.width),
-        );
-        expect(rug.marker.line.width).toEqual([1, 3, 1, 1]);
-        expect(rug.marker.size).toEqual([6, 9, 6, 6]);
-        expect(rug.marker.opacity).toEqual([0.6, 1, 0.6, 0.6]);
-    });
+    test.each([ParameterDistributionPlotType.DISTRIBUTION_PLOT, ParameterDistributionPlotType.HISTOGRAM])(
+        "rug of the highlighted realization is larger and thicker, the others lightened (%s)",
+        (plotType) => {
+            const opts = { ...options(2, plotType), showIndividualRealizationValues: true };
+            const rug = (generateTracesForParameter(parameterData, opts) as any[]).find(
+                (t) => t.mode === "markers" && Array.isArray(t.marker.line?.width),
+            );
+            expect(rug.marker.line.width).toEqual([1, 3, 1, 1]);
+            expect(rug.marker.size).toEqual([9, 14, 9, 9]);
+            expect(rug.marker.color[1]).toBe("red");
+            expect(rug.marker.color[0]).not.toBe("red");
+        },
+    );
 
-    test("histogram uses bars with only the bin holding the realization highlighted", () => {
+    test("histogram stays a plain histogram when a realization is highlighted", () => {
         const plotType = ParameterDistributionPlotType.HISTOGRAM;
-        const [withRealization, without] = generateTracesForParameter(parameterData, options(2, plotType)) as any[];
-        expect(withRealization.type).toBe("bar");
-        expect(without.type).toBe("bar");
-        const widths: number[] = withRealization.marker.line.width;
-        expect(widths.filter((w) => w === 3)).toHaveLength(1);
-        expect(new Set(withRealization.marker.color).size).toBe(2);
-        expect(new Set(without.marker.color).size).toBe(1);
-        expect(without.marker.line.width.every((w: number) => w === 1)).toBe(true);
-        expect(generateTracesForParameter(parameterData, options(null, plotType))[0]).toMatchObject({
-            type: "histogram",
-        });
+        const traces = generateTracesForParameter(parameterData, options(2, plotType)) as any[];
+        expect(traces.map((t) => t.type)).toEqual(["histogram", "histogram"]);
+        expect(traces).toEqual(generateTracesForParameter(parameterData, options(null, plotType)));
     });
 });
