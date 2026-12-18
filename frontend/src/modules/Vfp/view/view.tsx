@@ -1,13 +1,8 @@
 import React from "react";
 
 import type { ModuleViewProps } from "@framework/Module";
-import { CircularProgress } from "@lib/components/CircularProgress";
 import { useElementSize } from "@lib/hooks/useElementSize";
-import {
-    ContentError,
-    ContentMessage,
-    ContentMessageType,
-} from "@modules/_shared/components/ContentMessage/contentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { Plot } from "@modules/_shared/components/Plot";
 
 import type { Interfaces } from "../interfaces";
@@ -24,25 +19,27 @@ export function View({ viewContext, workbenchSettings }: ModuleViewProps<Interfa
 
     const vfpPlotData = usePlotBuilder(viewContext, workbenchSettings, wrapperDivSize);
 
-    let content;
+    const isFetching = tableDataStatus.isFetching || tablesStatus.isFetching;
+
+    let infoMessage: string | undefined;
+    let errorMessage: string | undefined;
+
+    // While fetching, the wrapper's blocking overlay covers the not yet available content instead
+    if (!isFetching && vfpPlotData === null) {
+        infoMessage = "Select valid data to display - see the settings.";
+    }
     if (tableDataStatus.isError || tablesStatus.isError) {
         const source = tableDataStatus.isError ? "data" : "numbers";
-        content = <ContentError>Error when loading VFP table {source}. See the log for details.</ContentError>;
-    } else if (tableDataStatus.isFetching || tablesStatus.isFetching) {
-        content = (
-            <ContentMessage type={ContentMessageType.INFO}>
-                <CircularProgress />
-            </ContentMessage>
-        );
-    } else if (vfpPlotData === null) {
-        content = <ContentMessage type={ContentMessageType.INFO}>Select valid data to display.</ContentMessage>;
-    } else {
-        content = <Plot layout={vfpPlotData.layout} data={vfpPlotData.data} />;
+        errorMessage = `Error when loading VFP table ${source}. See the log for details.`;
     }
+
+    const plot = vfpPlotData ? <Plot layout={vfpPlotData.layout} data={vfpPlotData.data} /> : null;
 
     return (
         <div ref={wrapperDivRef} className="h-full w-full">
-            {content}
+            <ContentMessageWrapper blocking={isFetching} infoMessage={infoMessage} errorMessage={errorMessage}>
+                {plot}
+            </ContentMessageWrapper>
         </div>
     );
 }
