@@ -1,10 +1,13 @@
+import React from "react";
+
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { xor } from "lodash";
 
 import { EnsemblePicker } from "@framework/components/EnsemblePicker";
+import { DashboardControlledSetting } from "@framework/DashboardSettings/components/DashboardControlledSetting";
+import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 import type { ModuleSettingsProps } from "@framework/Module";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
 import { timestampUtcMsToCompactIsoString } from "@framework/utils/timestampUtils";
 import { useEnsembleRealizationFilterFunc, useEnsembleSet } from "@framework/WorkbenchSession";
 import { CheckboxCompositions } from "@lib/components/Checkbox/compositions";
@@ -16,11 +19,6 @@ import { Setting, type SettingAnnotation } from "@lib/components/Setting";
 import { SwitchCompositions } from "@lib/components/Switch/compositions";
 import { useDebouncedOnChange } from "@lib/hooks/usedDebouncedStateEmit";
 import { useMakePersistableFixableAtomAnnotations } from "@modules/_shared/hooks/useMakePersistableFixableAtomAnnotations";
-import {
-    propagateAllApiErrorsToStatusWriter,
-    propagateQueryErrorsToStatusWriter,
-} from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
-import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
 import { RFT_STATISTIC_LABELS, type RftStatistic } from "../typesAndEnums";
@@ -34,6 +32,7 @@ import {
     showStatisticalFanAtom,
     showStatisticalLinesAtom,
 } from "./atoms/baseAtoms";
+import { effectiveTimestampUtcMsAtom, isTimestampDashboardControlledAtom } from "./atoms/dashboardSettingAtoms";
 import {
     availableResponseNamesAtom,
     availableTimestampsUtcMsAtom,
@@ -46,15 +45,11 @@ import {
     selectedTimestampUtcMsAtom,
     selectedWellNameAtom,
 } from "./atoms/persistableFixableAtoms";
-import {
-    rftObservationsQueriesAtom,
-    rftRealizationDataQueriesAtom,
-    rftTableDefinitionQueriesAtom,
-} from "./atoms/queryAtoms";
+import { rftTableDefinitionQueriesAtom } from "./atoms/queryAtoms";
+import { useMakeSettingsStatusWriterMessages } from "./hooks/useMakeSettingsStatusWriterMessages";
 
 export function Settings({ workbenchSession, settingsContext }: ModuleSettingsProps<Interfaces>) {
     const ensembleSet = useEnsembleSet(workbenchSession);
-    const statusWriter = useSettingsStatusWriter(settingsContext);
     const filterEnsembleRealizationsFunc = useEnsembleRealizationFilterFunc(workbenchSession);
 
     const selectedEnsembleIdents = useAtomValue(selectedEnsembleIdentsAtom).value;
@@ -74,13 +69,6 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
     const selectedTimestampAnnotations = useMakePersistableFixableAtomAnnotations(selectedTimestampUtcMsAtom);
 
     const tableDefinitionQueries = useAtomValue(rftTableDefinitionQueriesAtom);
-    propagateQueryErrorsToStatusWriter(tableDefinitionQueries, statusWriter);
-
-    const rftRealizationDataResult = useAtomValue(rftRealizationDataQueriesAtom);
-    const rftObservationsResult = useAtomValue(rftObservationsQueriesAtom);
-    propagateAllApiErrorsToStatusWriter(rftRealizationDataResult.errors, statusWriter);
-    propagateWarningsToStatusWriter(rftRealizationDataResult.warnings, statusWriter);
-    propagateAllApiErrorsToStatusWriter(rftObservationsResult.errors, statusWriter);
 
     const availableResponseNames = useAtomValue(availableResponseNamesAtom);
     const selectedResponseName = useAtomValue(selectedResponseNameAtom).value;
@@ -91,7 +79,8 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
     const setSelectedWellName = useSetAtom(selectedWellNameAtom);
 
     const availableTimestampsUtcMs = useAtomValue(availableTimestampsUtcMsAtom);
-    const selectedTimestampUtcMs = useAtomValue(selectedTimestampUtcMsAtom).value;
+    const effectiveTimestamp = useAtomValue(effectiveTimestampUtcMsAtom);
+    const isTimestampDashboardControlled = useAtomValue(isTimestampDashboardControlledAtom);
     const setSelectedTimestampUtcMs = useSetAtom(selectedTimestampUtcMsAtom);
 
     const ensembleTableDefinitions = useAtomValue(ensembleTableDefinitionsAtom);
@@ -155,6 +144,8 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
             },
     ].filter(Boolean) as SettingAnnotation[];
 
+    const { handlePanelAnnotationsChange } = useMakeSettingsStatusWriterMessages(settingsContext);
+
     const timestampSetsPerEnsemble = selectedWellName
         ? ensembleTableDefinitions.map((definition) => {
               const wellInfo = definition.tableDefinition.well_infos.find(
@@ -172,8 +163,10 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
         Boolean(selectedWellName) &&
         isSelectedWellNameValid &&
         availableTimestampsUtcMs.length === 0;
+    // While the dashboard controls the time, the module's own selection is not used
+    const effectiveTimestampAnnotations = isTimestampDashboardControlled ? [] : selectedTimestampAnnotations;
     const timestampAnnotations: SettingAnnotation[] = [
-        ...selectedTimestampAnnotations,
+        ...effectiveTimestampAnnotations,
         commonTimestampsAreMissing && {
             type: "error" as const,
             message: "Selected ensembles have no dates in common for this well.",
@@ -187,7 +180,7 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
 
     return (
         <Setting.ScrollArea>
-            <Setting.Panel>
+            <Setting.Panel onAnnotationsChange={handlePanelAnnotationsChange}>
                 <Setting.Section title="Data" defaultOpen>
                     <Setting.Field label="Ensembles" annotations={selectedEnsembleIdentsAnnotations} stacked>
                         <EnsemblePicker
@@ -230,21 +223,39 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                             size={Math.max(1, Math.min(availableWellNames.length, 10))}
                         />
                     </Setting.Field>
-                    <Setting.Field
+                    <DashboardControlledSetting
                         label="Date"
-                        annotations={timestampAnnotations}
-                        loadingOverlay={tableDefinitionsArePending}
-                        errorOverlay={tableDefinitionsErrorMessage}
-                        stacked
+                        value={effectiveTimestamp.value}
+                        isValueValidHere={
+                            effectiveTimestamp.value === null ||
+                            effectiveTimestamp.isLoading ||
+                            effectiveTimestamp.isValidInContext
+                        }
+                        controlledBy={TIME_DASHBOARD_SETTING}
+                        isControlled={isTimestampDashboardControlled}
                     >
-                        <Select<number>
-                            options={makeTimestampOptions(availableTimestampsUtcMs)}
-                            value={selectedTimestampUtcMs !== null ? [selectedTimestampUtcMs] : []}
-                            onValueChange={handleTimestampChange}
-                            filter={availableTimestampsUtcMs.length > 6}
-                            size={Math.max(3, Math.min(availableTimestampsUtcMs.length, 6))}
-                        />
-                    </Setting.Field>
+                        {function renderDateField(label, wrapSetting) {
+                            return (
+                                <Setting.Field
+                                    label={label}
+                                    annotations={timestampAnnotations}
+                                    loadingOverlay={tableDefinitionsArePending}
+                                    errorOverlay={tableDefinitionsErrorMessage}
+                                    stacked
+                                >
+                                    {wrapSetting(
+                                        <Select<number>
+                                            options={makeTimestampOptions(availableTimestampsUtcMs)}
+                                            value={effectiveTimestamp.value !== null ? [effectiveTimestamp.value] : []}
+                                            onValueChange={handleTimestampChange}
+                                            filter={availableTimestampsUtcMs.length > 6}
+                                            size={Math.max(3, Math.min(availableTimestampsUtcMs.length, 6))}
+                                        />,
+                                    )}
+                                </Setting.Field>
+                            );
+                        }}
+                    </DashboardControlledSetting>
                 </Setting.Section>
                 <Setting.Section title="Plot" defaultOpen>
                     <Setting.Field label="Display" stacked contentClassName="flex flex-col gap-y-xs">

@@ -1,3 +1,4 @@
+import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import type { InterfaceInitialization } from "@framework/UniDirectionalModuleComponentsInterface";
 
 import {
@@ -8,23 +9,35 @@ import {
     showStatisticalFanAtom,
     showStatisticalLinesAtom,
 } from "./settings/atoms/baseAtoms";
+import { effectiveTimestampUtcMsAtom, highlightedRealizationAtom } from "./settings/atoms/dashboardSettingAtoms";
+import { validRealizationNumbersAtom } from "./settings/atoms/derivedAtoms";
 import {
+    selectedEnsembleIdentsAtom,
     selectedResponseNameAtom,
-    selectedTimestampUtcMsAtom,
     selectedWellNameAtom,
 } from "./settings/atoms/persistableFixableAtoms";
-import { rftObservationsQueriesAtom, rftRealizationDataQueriesAtom } from "./settings/atoms/queryAtoms";
-import type { RftDataAccessorLike, RftEnsembleObservationsData, VisualizationSettings } from "./typesAndEnums";
+import type {
+    SettingValueWithValidity,
+    SettingValueWithValidityAndLoading,
+    VisualizationSettings,
+} from "./typesAndEnums";
 
-type SettingsToViewInterface = {
-    wellName: string | null;
-    responseName: string | null;
-    timestampUtcMs: number | null;
+function toSettingValueWithValidity<TValue>(setting: {
+    value: TValue;
+    isValidInContext: boolean;
+}): SettingValueWithValidity<TValue> {
+    return { value: setting.value, isValidInContext: setting.isValidInContext };
+}
+
+export type SettingsToViewInterface = {
+    ensembleIdents: SettingValueWithValidity<RegularEnsembleIdent[]>;
+    wellName: SettingValueWithValidity<string | null>;
+    responseName: SettingValueWithValidity<string | null>;
+    timestamp: SettingValueWithValidityAndLoading<number | null>;
+    validRealizationNumbers: number[];
+    highlightedRealization: number | null;
     visualizationSettings: VisualizationSettings;
     showDepthLine: boolean;
-    dataAccessor: RftDataAccessorLike | null;
-    observationsData: RftEnsembleObservationsData[];
-    isFetching: boolean;
 };
 
 export type Interfaces = {
@@ -32,9 +45,15 @@ export type Interfaces = {
 };
 
 export const settingsToViewInterfaceInitialization: InterfaceInitialization<SettingsToViewInterface> = {
-    wellName: (get) => get(selectedWellNameAtom).value,
-    responseName: (get) => get(selectedResponseNameAtom).value,
-    timestampUtcMs: (get) => get(selectedTimestampUtcMsAtom).value,
+    ensembleIdents: (get) => toSettingValueWithValidity(get(selectedEnsembleIdentsAtom)),
+    wellName: (get) => toSettingValueWithValidity(get(selectedWellNameAtom)),
+    responseName: (get) => toSettingValueWithValidity(get(selectedResponseNameAtom)),
+    timestamp: (get) => {
+        const { value, isValidInContext, isLoading } = get(effectiveTimestampUtcMsAtom);
+        return { value, isValidInContext, isLoading };
+    },
+    validRealizationNumbers: (get) => get(validRealizationNumbersAtom),
+    highlightedRealization: (get) => get(highlightedRealizationAtom),
     visualizationSettings: (get) => ({
         showIndividualRealizations: get(showIndividualRealizationsAtom),
         showStatisticalLines: get(showStatisticalLinesAtom),
@@ -43,8 +62,4 @@ export const settingsToViewInterfaceInitialization: InterfaceInitialization<Sett
         selectedStatistics: get(selectedStatisticsAtom),
     }),
     showDepthLine: (get) => get(showDepthLineAtom),
-    dataAccessor: (get) => get(rftRealizationDataQueriesAtom).dataAccessor,
-    observationsData: (get) => get(rftObservationsQueriesAtom).observationsData,
-    isFetching: (get) =>
-        get(rftRealizationDataQueriesAtom).isFetching || get(rftObservationsQueriesAtom).isFetching,
 };
