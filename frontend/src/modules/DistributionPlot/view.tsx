@@ -21,14 +21,7 @@ import type { Figure } from "@modules/_shared/Figure";
 import { makeSubplots } from "@modules/_shared/Figure";
 import { makeHistogramTrace } from "@modules/_shared/histogram";
 import { formatNumber } from "@modules/_shared/utils/numberFormatting";
-import {
-    DIMMED_OPACITY,
-    HIGHLIGHTED_BORDER_WIDTH,
-    HISTOGRAM_BIN_OPACITY,
-    type HistogramBins,
-    makeHistogramBarTraceWithHighlightedBin,
-    moveItemAtIndexToEnd,
-} from "@modules/_shared/utils/plotly/realizationHighlight";
+import { DIMMED_OPACITY, lightenColor, moveItemAtIndexToEnd } from "@modules/_shared/utils/plotly/realizationHighlight";
 
 import { highlightedRealizationAtom } from "./atoms/dashboardSettingAtoms";
 import type { Interfaces } from "./interfaces";
@@ -37,6 +30,7 @@ import { makeHoverText, makeHoverTextWithColor, makeTitleFromChannelContent } fr
 import { calcTextSize } from "./utils/textSize";
 
 const MAX_NUM_PLOTS = 12;
+const DIMMED_RUG_LIGHTNESS = 0.6;
 const SCATTER_MARKER_SIZE = 10;
 const HIGHLIGHTED_SCATTER_MARKER_SIZE = 14;
 const HIGHLIGHTED_COLOR_MAPPED_SCATTER_MARKER_SIZE = 18;
@@ -51,6 +45,7 @@ export const View = ({ viewContext, workbenchSettings }: ModuleViewProps<Interfa
     const numBins = viewContext.useSettingsToViewInterfaceValue("numBins");
     const orientation = viewContext.useSettingsToViewInterfaceValue("orientation");
     const barSortBy = viewContext.useSettingsToViewInterfaceValue("barSortBy");
+    const showRealizationPoints = viewContext.useSettingsToViewInterfaceValue("showRealizationPoints");
     const highlightedRealization = useAtomValue(highlightedRealizationAtom);
 
     const statusWriter = useStatusWriter(viewContext);
@@ -114,6 +109,7 @@ export const View = ({ viewContext, workbenchSettings }: ModuleViewProps<Interfa
                 sharedYAxes,
                 numBins,
                 colorSet,
+                showRealizationPoints,
                 highlightedRealization,
             });
         }
@@ -165,6 +161,7 @@ export const View = ({ viewContext, workbenchSettings }: ModuleViewProps<Interfa
         wrapperDivSize,
         colorSet,
         seqColorScale,
+        showRealizationPoints,
         highlightedRealization,
     ]);
 
@@ -218,11 +215,21 @@ interface HistogramPlotOptions {
     sharedYAxes: boolean;
     numBins: number;
     colorSet: ColorSet;
+    showRealizationPoints: boolean;
     highlightedRealization: number | null;
 }
 
 function renderHistogramPlot(options: HistogramPlotOptions): React.ReactElement {
-    const { channelX, size, sharedXAxes, sharedYAxes, numBins, colorSet, highlightedRealization } = options;
+    const {
+        channelX,
+        size,
+        sharedXAxes,
+        sharedYAxes,
+        numBins,
+        colorSet,
+        showRealizationPoints,
+        highlightedRealization,
+    } = options;
 
     const numContents = channelX.contents.length;
     if (numContents > MAX_NUM_PLOTS) {
@@ -242,37 +249,29 @@ function renderHistogramPlot(options: HistogramPlotOptions): React.ReactElement 
         margin: { t: 0, r: 20, b: 50, l: 90 },
     });
 
-    let hasBarTraces = false;
     channelX.contents.forEach((data, cellIndex) => {
         const rowIndex = Math.floor(cellIndex / numCols);
         const colIndex = cellIndex % numCols;
         const xValues = data.dataArray.map((el) => el.value);
 
-        const histogramTrace = makeHistogramTrace({
-            xValues,
-            numBins,
-            color: colorSet.getFirstColor(),
-            opacity: HISTOGRAM_BIN_OPACITY,
-        });
-        const highlightedElement =
-            highlightedRealization === null
-                ? undefined
-                : data.dataArray.find((el) => el.key === highlightedRealization);
+        figure.addTrace(
+            makeHistogramTrace({ xValues, numBins, color: colorSet.getFirstColor() }),
+            rowIndex + 1,
+            colIndex + 1,
+        );
 
-        // Plotly's native histogram can't style single bins, so draw it as bars while a realization is highlighted
-        const drawAsBars = highlightedElement !== undefined && histogramTrace.xbins !== undefined;
-        hasBarTraces ||= drawAsBars;
-        const trace = drawAsBars
-            ? makeHistogramBarTraceWithHighlightedBin({
-                  values: xValues,
-                  bins: histogramTrace.xbins as HistogramBins,
-                  color: colorSet.getFirstColor(),
-                  highlightedValue: highlightedElement.value as number,
-                  highlightedRealization: highlightedElement.key as number,
-              })
-            : histogramTrace;
-
-        figure.addTrace(trace, rowIndex + 1, colIndex + 1);
+        if (showRealizationPoints) {
+            figure.addTrace(
+                makeRugTrace(
+                    xValues,
+                    data.dataArray.map((el) => el.key) as number[],
+                    colorSet.getFirstColor(),
+                    highlightedRealization,
+                ),
+                rowIndex + 1,
+                colIndex + 1,
+            );
+        }
 
         const xAxisKey = `xaxis${cellIndex + 1}` as const;
         const yAxisKey = `yaxis${cellIndex + 1}` as const;
@@ -287,12 +286,42 @@ function renderHistogramPlot(options: HistogramPlotOptions): React.ReactElement 
         figure.updateLayout(layoutPatch);
     });
 
-    if (hasBarTraces) {
-        // Unlike native histograms, bars get a gap by default
-        figure.updateLayout({ bargap: 0 });
-    }
-
     return <Plot data={figure.makeData()} layout={figure.makeLayout()} />;
+}
+
+/** Ticks below the histogram, one per realization. The highlighted realization gets a larger, fully opaque tick. */
+function makeRugTrace(
+    xValues: number[],
+    realizations: number[],
+    color: string,
+    highlightedRealization: number | null,
+): Partial<ScatterData> {
+    const isHighlighted = (i: number) => highlightedRealization !== null && realizations[i] === highlightedRealization;
+    const hasHighlighted = realizations.includes(highlightedRealization ?? NaN);
+    // Dimmed ticks are lightened instead of made transparent, as overlapping transparent ticks would darken
+    // to look like the highlighted one
+    const dimmedColor = hasHighlighted ? lightenColor(color, DIMMED_RUG_LIGHTNESS) : color;
+    const getColor = (i: number) => (isHighlighted(i) || !hasHighlighted ? color : dimmedColor);
+    return {
+        x: xValues,
+        y: xValues.map(() => -2),
+        type: "scatter",
+        mode: "markers",
+        marker: {
+            color: xValues.map((_, i) => getColor(i)),
+            symbol: "line-ns-open",
+            line: {
+                width: xValues.map((_, i) => (isHighlighted(i) ? 3 : 1)),
+                color: xValues.map((_, i) => getColor(i)),
+            },
+            size: xValues.map((_, i) => (isHighlighted(i) ? 14 : 10)),
+            opacity: hasHighlighted ? 1 : 0.6,
+        },
+        showlegend: false,
+        name: "Realizations",
+        customdata: realizations,
+        hovertemplate: "Value: %{x}<br>Realization: %{customdata}<extra></extra>",
+    };
 }
 
 // --- Bar Chart ---
@@ -489,9 +518,7 @@ function renderScatterPlot(options: ScatterPlotOptions): React.ReactElement {
                             return dataColor ? "#444" : markerLineColor;
                         }),
                         // Only the color mapped plot gets a thick border, as it can't be dimmed to stand out
-                        width: traceData.realizations.map((_, i) =>
-                            dataColor && isHighlightedMarker(i) ? HIGHLIGHTED_BORDER_WIDTH : 1,
-                        ),
+                        width: traceData.realizations.map((_, i) => (dataColor && isHighlightedMarker(i) ? 2 : 1)),
                     },
                     colorscale: dataColor ? colorScale : undefined,
                     colorbar:
