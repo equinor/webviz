@@ -215,7 +215,6 @@ export function makeAggregatedStatisticalTableDataQueryOptionsFromSources(
             errors: errors,
             queryResults: results,
             warnings,
-            queryResults: results,
         };
     }
 
