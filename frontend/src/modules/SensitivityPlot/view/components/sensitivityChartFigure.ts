@@ -5,6 +5,13 @@ import { makeSubplots, type Figure } from "@modules/_shared/Figure";
 import type { SensitivityColorMap } from "@modules/_shared/sensitivityColors";
 import type { SensitivityResponseDataset, SensitivityResponse } from "@modules/_shared/SensitivityProcessing";
 import { formatWithLargeValuePrefixes, makeLargeValuePrefixAxisFormat } from "@modules/_shared/utils/numberFormatting";
+import {
+    DIMMED_POINT_LIGHTNESS,
+    HIGHLIGHTED_BORDER_WIDTH,
+    HIGHLIGHTED_POINT_SIZE,
+    getIndicesOfHighlightedRealization,
+    lightenColor,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 import { ColorBy } from "../../typesAndEnums";
 import type { SensitivityDataScaler } from "../utils/sensitivityDataScaler";
@@ -26,6 +33,7 @@ export class SensitivityChartFigure {
     private _sensitivityResponses: SensitivityResponse[];
     private _referenceAverage: number;
     private _colorBy: ColorBy;
+    private _highlightedRealization: number | null;
     private _hasRealizationTraces = false;
     private _hasMeanPointTrace = false;
     private readonly _lowBarOrMonteCarloColor = "#1f77b4";
@@ -40,6 +48,7 @@ export class SensitivityChartFigure {
         options: {
             selectedBar?: SelectedBar | null;
             colorBy: ColorBy;
+            highlightedRealization?: number | null;
         },
     ) {
         // Calculate dynamic left margin based on y-axis labels
@@ -72,6 +81,7 @@ export class SensitivityChartFigure {
         this._scaler = sensitivityDataScaler;
         this._selectedBar = options.selectedBar || null;
         this._colorBy = options.colorBy;
+        this._highlightedRealization = options.highlightedRealization ?? null;
     }
 
     private _updateLayout() {
@@ -123,22 +133,62 @@ export class SensitivityChartFigure {
     }
     public buildRealizationTraces() {
         this._hasRealizationTraces = true;
-        this._figure.addTrace(
-            createHighRealizationPointsTrace(
-                this._createHighRealizationsValues(),
-                this._createHighRealizationsLabels(),
-                this.createHighRealizationPointsColors(),
-                this._getHighRealizations(),
-            ),
-        );
-        this._figure.addTrace(
-            createLowRealizationPointsTrace(
-                this._createLowRealizationsValues(),
-                this._createLowRealizationsLabels(),
-                this.createLowRealizationPointsColors(),
-                this._getLowRealizations(),
-            ),
-        );
+        const traces = [
+            {
+                realizations: this._getHighRealizations(),
+                xValues: this._createHighRealizationsValues(),
+                yLabels: this._createHighRealizationsLabels(),
+                colors: this.createHighRealizationPointsColors(),
+                createTrace: createHighRealizationPointsTrace,
+            },
+            {
+                realizations: this._getLowRealizations(),
+                xValues: this._createLowRealizationsValues(),
+                yLabels: this._createLowRealizationsLabels(),
+                colors: this.createLowRealizationPointsColors(),
+                createTrace: createLowRealizationPointsTrace,
+            },
+        ];
+
+        // Lightens the points instead of using opacity, as overlapping transparent points look darker
+        const isHighlighting = this._highlightedRealization !== null;
+        for (const { realizations, xValues, yLabels, colors, createTrace } of traces) {
+            const displayColors = isHighlighting ? colors.map((c) => lightenColor(c, DIMMED_POINT_LIGHTNESS)) : colors;
+            this._figure.addTrace(createTrace(xValues, yLabels, displayColors, realizations));
+        }
+
+        // The highlighted points are added last, in their original colors, to be drawn on top
+        if (isHighlighting) {
+            const highlighted = {
+                xValues: new Array<number>(),
+                yLabels: new Array<string>(),
+                colors: new Array<string>(),
+                realizations: new Array<number>(),
+            };
+            for (const { realizations, xValues, yLabels, colors } of traces) {
+                for (const i of getIndicesOfHighlightedRealization(realizations, this._highlightedRealization)) {
+                    highlighted.xValues.push(xValues[i]);
+                    highlighted.yLabels.push(yLabels[i]);
+                    highlighted.colors.push(colors[i]);
+                    highlighted.realizations.push(realizations[i]);
+                }
+            }
+            const trace = createHighRealizationPointsTrace(
+                highlighted.xValues,
+                highlighted.yLabels,
+                highlighted.colors,
+                highlighted.realizations,
+            );
+            this._figure.addTrace({
+                ...trace,
+                name: "Highlighted realization",
+                marker: {
+                    ...trace.marker,
+                    size: HIGHLIGHTED_POINT_SIZE + HIGHLIGHTED_BORDER_WIDTH,
+                    line: { color: "white", width: HIGHLIGHTED_BORDER_WIDTH },
+                },
+            });
+        }
     }
     public buildMeanPointTrace() {
         this._hasMeanPointTrace = true;
