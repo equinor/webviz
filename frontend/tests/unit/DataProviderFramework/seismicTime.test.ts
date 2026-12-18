@@ -183,6 +183,25 @@ function layerState(dataProviderType: string, settings: Record<string, string>) 
     } as const;
 }
 
+test.each([
+    { samples: [NaN, 5, -3, NaN, 9], range: [-3, 9] },
+    { samples: [NaN, 4, 4], range: [4, 4] },
+    { samples: [NaN, NaN], range: null },
+    { samples: [], range: null },
+])("seismic fence range ignores missing samples in $samples", async ({ samples, range }) => {
+    const manager = createManager();
+    const bytes = new Uint8Array(new Float32Array(samples).buffer);
+    vi.spyOn(ScopedQueryController.prototype, "fetchQuery").mockResolvedValue({
+        fence_traces_b64arr: { element_type: "float32", data_b64str: btoa(String.fromCharCode(...bytes)) },
+    });
+    manager.deserializeState(managerState([layerState(DataProviderType.INTERSECTION_SEISMIC, { intersection })]));
+    await settle(manager);
+
+    const provider = findProvider(manager, DataProviderType.INTERSECTION_SEISMIC);
+    expect(provider.getData()).not.toBeNull();
+    expect(provider.getDataValueRange()).toEqual(range);
+});
+
 test("dashboard seismic colors override local and group scales without refetching or affecting other scales", async () => {
     const service = new DashboardSettingsService();
     const fence = createManager(service);

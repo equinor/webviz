@@ -2,6 +2,7 @@ import { isEqual } from "lodash-es";
 
 import { postGetSeismicFenceOptions } from "@api";
 import { assertNonNull } from "@lib/utils/assertNonNull";
+import { MinMax } from "@lib/utils/MinMax";
 import type { SetupBindingsContext } from "@modules/_shared/DataProviderFramework/interfacesAndTypes/customSettingsHandler";
 import type { PolylineWithSectionLengths } from "@modules/_shared/Intersection/intersectionPolylineTypes";
 import { createSectionWiseResampledPolylineWithSectionLengths } from "@modules/_shared/Intersection/intersectionPolylineUtils";
@@ -83,20 +84,13 @@ export class IntersectionSeismicProvider implements CustomDataProviderImplementa
             return null;
         }
 
-        // Fill value is NaN
-        const minValue = data.fenceTracesFloat32Arr
-            .filter((value) => !Number.isNaN(value))
-            .reduce((acc, value) => Math.min(acc, value), Infinity);
-        const maxValue = data.fenceTracesFloat32Arr
-            .filter((value) => !Number.isNaN(value))
-            .reduce((acc, value) => Math.max(acc, value), -Infinity);
-
-        // Discard infinite scales
-        if (minValue === Infinity || maxValue === -Infinity) {
+        // MinMax compares each sample once; NaN fill values never update either bound.
+        const { min, max } = MinMax.fromNumericValues(data.fenceTracesFloat32Arr);
+        if (min === Infinity || max === -Infinity) {
             return null;
         }
 
-        return [minValue, maxValue];
+        return [min, max];
     }
 
     areCurrentSettingsValid({

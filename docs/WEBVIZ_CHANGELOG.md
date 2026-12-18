@@ -16,7 +16,7 @@
 
 ### Changed
 
-- **Intersection**: Seismic fences render faster when switching surveys or time intervals and when editing the color scale.
+- **Intersection**: Large seismic fences load and render faster when switching surveys or time intervals and when editing the color scale.
 - **3D and Intersection viewers**: Seismic layers now use a separate color scale from grids. In older sessions, add a shared "Seismic color scale" to replace a shared "Color scale" for seismic layers.
 - **3D and Intersection viewers**: Seismic and grid layers can now share a time step or stored time interval. In older sessions, replace a shared "Date" with "Time step" or "Time interval" and keep "Time type" separate if a grid needs a computed interval.
 - **Design matrix parameters**: Numeric design matrix parameters are now treated as continuous instead of discrete, and are shown on a logarithmic axis when their values resemble a log distribution.

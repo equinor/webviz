@@ -13,7 +13,7 @@ import {
     SeismicCanvasLayer as EsvSeismicCanvasLayer,
     WellborepathLayer as EsvWellborepathLayer,
 } from "@equinor/esv-intersection";
-import { cloneDeep, isEqual } from "lodash-es";
+import { cloneDeep, cloneDeepWith, isEqual } from "lodash-es";
 
 import type { Viewport } from "@framework/types/viewport";
 import { fuzzyCompare } from "@lib/utils/fuzzyCompare";
@@ -482,9 +482,10 @@ export class EsvIntersectionController implements PublishSubscribe<EsvIntersecti
         for (const userLayer of this._layers) {
             const existingEsvLayer = this._esvLayerMap.get(userLayer.id);
             const prevUserLayer = this._userLayerMap.get(userLayer.id);
+            const clone = userLayer.layerType === EsvLayerType.SEISMIC ? cloneSeismicLayerValue : cloneDeep;
 
             if (!existingEsvLayer) {
-                const opts = cloneDeep(userLayer.options);
+                const opts = clone(userLayer.options);
                 if (opts.order !== undefined) {
                     opts.order += 1;
                 }
@@ -509,7 +510,7 @@ export class EsvIntersectionController implements PublishSubscribe<EsvIntersecti
                     this._layersPendingReferenceSystem.delete(userLayer.id);
                     this._esvLayerMap.delete(userLayer.id);
 
-                    const opts = cloneDeep(userLayer.options);
+                    const opts = clone(userLayer.options);
                     if (opts.order !== undefined) {
                         opts.order += 1;
                     }
@@ -521,7 +522,7 @@ export class EsvIntersectionController implements PublishSubscribe<EsvIntersecti
                     }
                     this.resizeLayerElement(newEsvLayer);
                 } else {
-                    existingEsvLayer.onUpdate({ data: cloneDeep((userLayer.options as any).data) });
+                    existingEsvLayer.onUpdate({ data: clone(userLayer.options.data) });
                     if (userLayer.options.order !== undefined) {
                         existingEsvLayer.order = userLayer.options.order + 1;
                     }
@@ -538,9 +539,11 @@ export class EsvIntersectionController implements PublishSubscribe<EsvIntersecti
                 if (userLayer.hoverable) {
                     this.registerLayerForInteraction(existingEsvLayer);
                 }
+            } else if (prevUserLayer.name === userLayer.name && prevUserLayer.layerType === userLayer.layerType) {
+                continue;
             }
 
-            this._userLayerMap.set(userLayer.id, cloneDeep(userLayer));
+            this._userLayerMap.set(userLayer.id, clone(userLayer));
         }
 
         this.ensurePixiCanvasInDom();
@@ -681,6 +684,11 @@ export class EsvIntersectionController implements PublishSubscribe<EsvIntersecti
             this._resizeInProgress = false;
         });
     }
+}
+
+function cloneSeismicLayerValue<T>(value: T): T {
+    // Keep the renderer and change-detection snapshot isolated without visiting every trace sample in Lodash.
+    return cloneDeepWith(value, (item: unknown) => (item instanceof Float32Array ? item.slice() : undefined));
 }
 
 function makeEsvLayerInstance(
