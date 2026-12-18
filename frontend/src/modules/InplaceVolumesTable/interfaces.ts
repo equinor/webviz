@@ -11,6 +11,7 @@ import {
 import {
     areSelectedTablesComparableAtom,
     areTableDefinitionSelectionsValidAtom,
+    areTableNamesAvailableAtom,
     isSensitivityEnsembleSelectionBlockedAtom,
     offeredSelectedIndicesWithValuesAtom,
     sensitivitySelectionAtom,
@@ -31,6 +32,7 @@ export type SettingsToViewInterface = {
     statisticOptions: InplaceVolumesStatistic_api[];
     statisticsLayout: StatisticsLayout;
     areTableDefinitionSelectionsValid: boolean;
+    areTableNamesAvailable: boolean;
     sensitivitySelection: SensitivitySelection | null;
     isSensitivityEnsembleSelectionBlocked: boolean;
 };
@@ -55,6 +57,7 @@ export const settingsToViewInterfaceInitialization: InterfaceInitialization<Sett
     statisticOptions: (get) => get(selectedStatisticOptionsAtom),
     statisticsLayout: (get) => get(selectedStatisticsLayoutAtom),
     areTableDefinitionSelectionsValid: (get) => get(areTableDefinitionSelectionsValidAtom),
+    areTableNamesAvailable: (get) => get(areTableNamesAvailableAtom),
     sensitivitySelection: (get) => get(sensitivitySelectionAtom),
     isSensitivityEnsembleSelectionBlocked: (get) => get(isSensitivityEnsembleSelectionBlockedAtom),
 };

@@ -213,8 +213,8 @@ export function makeAggregatedStatisticalTableDataQueryOptionsFromSources(
             isFetching: results.some((result) => result.isFetching),
             allQueriesFailed: results.length > 0 && results.every((result) => result.isError),
             errors: errors,
-            warnings,
             queryResults: results,
+            warnings,
         };
     }
 

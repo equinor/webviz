@@ -2,7 +2,9 @@ import { useAtomValue } from "jotai";
 
 import type { InplaceVolumesStatisticalTableData_api, InplaceVolumesTableData_api } from "@api";
 import type { EnsembleSet } from "@framework/EnsembleSet";
-import type { ViewStatusWriter } from "@framework/StatusWriter";
+import type { ViewContext } from "@framework/ModuleContext";
+import { useStatusWriter } from "@framework/StatusWriter";
+import { useLogQueries } from "@framework/utils/queryLogging";
 import {
     makeDeltaRealizationAlignmentWarnings,
     makeDeltaRealizationCountWarnings,
@@ -16,9 +18,9 @@ import {
     makeSensitivityCasesWithoutRealizationsWarning,
     SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE,
 } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
-import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
-import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
+import type { Interfaces } from "../../interfaces";
 import { filterAtom, isSensitivityEnsembleSelectionBlockedAtom, resultNamesAtom } from "../atoms/baseAtoms";
 import {
     activeQueriesResultAtom,
@@ -40,7 +42,8 @@ function isInplaceVolumesStatisticalTableData(
     return obj && typeof obj === "object" && "resultColumnStatistics" in obj;
 }
 
-export function useMakeViewStatusWriterMessages(statusWriter: ViewStatusWriter, ensembleSet: EnsembleSet) {
+export function useMakeViewStatusWriterMessages(viewContext: ViewContext<Interfaces>, ensembleSet: EnsembleSet) {
+    const statusWriter = useStatusWriter(viewContext);
     const activeQueriesResult = useAtomValue(activeQueriesResultAtom);
     const indicesValues = useAtomValue(indicesWithValuesAtom);
     const resultNames = useAtomValue(resultNamesAtom);
@@ -48,20 +51,28 @@ export function useMakeViewStatusWriterMessages(statusWriter: ViewStatusWriter, 
     const isSensitivityEnsembleSelectionBlocked = useAtomValue(isSensitivityEnsembleSelectionBlockedAtom);
     const sensitivityCasesWithoutRealizations = useAtomValue(sensitivityCasesWithoutRealizationsAtom);
 
-    propagateAllApiErrorsToStatusWriter(activeQueriesResult.errors, statusWriter);
+    statusWriter.setLoading(activeQueriesResult.isFetching);
+    reportQueryErrors(statusWriter, activeQueriesResult.queryResults);
+    useLogQueries(viewContext, activeQueriesResult.queryResults);
 
-    propagateWarningsToStatusWriter(activeQueriesResult.warnings, statusWriter);
+    for (const warning of new Set(activeQueriesResult.warnings)) {
+        statusWriter.addWarning(warning, { log: true });
+    }
 
     if (isSensitivityEnsembleSelectionBlocked) {
         statusWriter.addError(SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE);
     }
 
     if (activeQueriesResult.numDroppedSensitivityRows > 0) {
-        statusWriter.addWarning(makeDroppedSensitivityRowsWarning(activeQueriesResult.numDroppedSensitivityRows));
+        statusWriter.addWarning(makeDroppedSensitivityRowsWarning(activeQueriesResult.numDroppedSensitivityRows), {
+            log: true,
+        });
     }
 
     if (sensitivityCasesWithoutRealizations.length > 0) {
-        statusWriter.addWarning(makeSensitivityCasesWithoutRealizationsWarning(sensitivityCasesWithoutRealizations));
+        statusWriter.addWarning(makeSensitivityCasesWithoutRealizationsWarning(sensitivityCasesWithoutRealizations), {
+            log: true,
+        });
     }
 
     for (const elm of indicesValues) {
@@ -71,19 +82,19 @@ export function useMakeViewStatusWriterMessages(statusWriter: ViewStatusWriter, 
     }
 
     for (const warning of makeDeltaRealizationCountWarnings(filter?.ensembleIdents ?? [], ensembleSet)) {
-        statusWriter.addWarning(warning);
+        statusWriter.addWarning(warning, { log: true });
     }
 
     for (const warning of makeDeltaRealizationAlignmentWarnings(filter?.ensembleIdents ?? [], ensembleSet)) {
-        statusWriter.addWarning(warning);
+        statusWriter.addWarning(warning, { log: true });
     }
 
     for (const warning of makeDroppedFluidSelectionWarnings(activeQueriesResult.droppedFluidSelections, ensembleSet)) {
-        statusWriter.addWarning(warning);
+        statusWriter.addWarning(warning, { log: true });
     }
 
     for (const warning of makeUnmatchedDeltaRowWarnings(activeQueriesResult.unmatchedRows, ensembleSet)) {
-        statusWriter.addWarning(warning);
+        statusWriter.addWarning(warning, { log: true });
     }
 
     // Due to no throw in back-end for missing/non-existing result for specific tables, we should compare

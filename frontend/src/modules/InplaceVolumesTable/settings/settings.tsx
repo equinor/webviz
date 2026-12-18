@@ -5,7 +5,6 @@ import { useAtom, useAtomValue } from "jotai";
 import { InplaceVolumesStatistic_api } from "@api";
 import { useApplyInitialSettingsToState } from "@framework/InitialSettings";
 import type { ModuleSettingsProps } from "@framework/Module";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
 import type { InplaceVolumesFilterSettings } from "@framework/types/inplaceVolumesFilterSettings";
 import { FIXUP } from "@framework/utils/atomUtils";
 import { areEnsembleIdentListsEqual } from "@framework/utils/ensembleIdentUtils";
@@ -21,6 +20,7 @@ import {
     SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE,
 } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
 import { IndexValueCriteria } from "@modules/_shared/InplaceVolumes/TableDefinitionsAccessor";
+import { makeTableNamesWarning } from "@modules/_shared/InplaceVolumes/tableNamesWarning";
 import {
     InplaceVolumesStatisticEnumToStringMapping,
     isFluidSpecificResultName,
@@ -29,7 +29,6 @@ import {
     TableTypeToStringMapping,
 } from "@modules/_shared/InplaceVolumes/types";
 import { createHoverTextForVolume } from "@modules/_shared/InplaceVolumes/volumeStringUtils";
-import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
 import { StatisticsLayout, StatisticsLayoutToStringMapping } from "../types";
@@ -50,12 +49,12 @@ import {
     selectedTableNamesAtom,
 } from "./atoms/persistableFixableAtoms";
 import { tableDefinitionsQueryAtom } from "./atoms/queryAtoms";
+import { useMakeSettingsStatusWriterMessages } from "./hooks/useMakeSettingsStatusWriterMessages";
 
 const DEBOUNCE_TIME_MS = 1500;
 
 export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNode {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
-    const statusWriter = useSettingsStatusWriter(props.settingsContext);
 
     const tableDefinitionsQuery = useAtomValue(tableDefinitionsQueryAtom);
     const tableDefinitionsAccessor = useAtomValue(tableDefinitionsAccessorAtom);
@@ -103,7 +102,9 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
         DEBOUNCE_TIME_MS,
     );
 
-    propagateAllApiErrorsToStatusWriter(tableDefinitionsQuery.errors, statusWriter);
+    const { handlePanelAnnotationsChange, handlePanelBannerMessagesChange } = useMakeSettingsStatusWriterMessages(
+        props.settingsContext,
+    );
 
     useApplyInitialSettingsToState(
         props.initialSettings,
@@ -251,7 +252,10 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
 
     return (
         <Setting.ScrollArea>
-            <Setting.Panel>
+            <Setting.Panel
+                onAnnotationsChange={handlePanelAnnotationsChange}
+                onBannerMessagesChange={handlePanelBannerMessagesChange}
+            >
                 <InplaceVolumesFilterComponent
                     debounceMs={DEBOUNCE_TIME_MS}
                     ensembleSet={ensembleSet}
@@ -274,11 +278,14 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
                     }
                     selectedSensitivityCases={selectedSensitivityCases.value}
                     sensitivityCasesAnnotations={selectedSensitivityCasesAnnotations}
-                    dataAnnotations={
-                        sensitivityMode.kind === "blocked"
-                            ? [{ type: "error", message: SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE }]
-                            : undefined
-                    }
+                    ensembleDataWarning={[
+                        sensitivityMode.kind === "blocked" ? SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE : null,
+                        tableDefinitionsQuery.isLoading
+                            ? null
+                            : makeTableNamesWarning(tableDefinitionsQuery.data, ensembleSet),
+                    ]
+                        .filter(Boolean)
+                        .join(" ")}
                     additionalSettings={tableSettings}
                     areCurrentlySelectedTablesComparable={tableDefinitionsAccessor.getAreTablesComparable()}
                     selectionAnnotations={selectedIndicesWithValuesAnnotations}
