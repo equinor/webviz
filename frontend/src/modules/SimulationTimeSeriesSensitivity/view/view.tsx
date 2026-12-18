@@ -4,7 +4,6 @@ import { useAtomValue, useSetAtom } from "jotai";
 
 import { HoverTopic, useHoverValue, usePublishHoverValue } from "@framework/HoverService";
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
 import { useColorSet } from "@framework/WorkbenchSettings";
 import { useElementSize } from "@lib/hooks/useElementSize";
 import { simulationVectorDescription } from "@modules/_shared/reservoirSimulationStringUtils";
@@ -24,8 +23,6 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
     const wrapperDivSize = useElementSize(wrapperDivRef);
 
-    const statusWriter = useViewStatusWriter(viewContext);
-
     const showTimestampMarker = viewContext.useSettingsToViewInterfaceValue("showTimestampMarker");
     const setActiveTimestampUtcMs = useSetAtom(activeTimestampUtcMsAtom);
     const effectiveTimestampUtcMs = useAtomValue(effectiveTimestampUtcMsAtom);
@@ -43,7 +40,7 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
     const setHoveredTimestamp = usePublishHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
     const setHoveredRealization = usePublishHoverValue(HoverTopic.REALIZATION, hoverService, moduleInstanceId);
 
-    useMakeViewStatusWriterMessages(statusWriter);
+    useMakeViewStatusWriterMessages(viewContext);
     usePublishToDataChannels(viewContext);
 
     const colorSet = useColorSet(workbenchSettings);

@@ -17,6 +17,7 @@ export const vectorListQueryAtom = atomWithQuery((get) => {
                 ...makeCacheBustingQueryParam(selectedEnsembleIdent),
             },
         }),
+        meta: { label: `vector list for ${selectedEnsembleIdent?.toString() ?? "unknown ensemble"}` },
         enabled:
             !!(selectedEnsembleIdent?.getCaseUuid() && selectedEnsembleIdent?.getEnsembleName()) && ensembleIdentValid,
     };
