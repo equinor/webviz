@@ -12,6 +12,7 @@ import { CheckboxCompositions } from "@lib/components/Checkbox/compositions";
 import { Combobox } from "@lib/components/Combobox";
 import { Hidden } from "@lib/components/Hidden";
 import { Setting } from "@lib/components/Setting";
+import { SwitchCompositions } from "@lib/components/Switch/compositions";
 import { ParametersSelector } from "@modules/_shared/components/ParameterSelector";
 import { useMakePersistableFixableAtomAnnotations } from "@modules/_shared/hooks/useMakePersistableFixableAtomAnnotations";
 
@@ -283,14 +284,13 @@ export function Settings({ workbenchSession, settingsContext }: ModuleSettingsPr
                         />
                     </Setting.Field>
                     <Setting.Field label="Additional markers" stacked>
-                        <CheckboxCompositions.WithLabel
-                            label="Show individual realization values"
-                            disabled={selectedVisualizationType === ParameterDistributionPlotType.HISTOGRAM}
+                        <SwitchCompositions.WithLabel
+                            label="Show realization points"
                             checked={showIndividualRealizationValues}
                             onCheckedChange={setShowIndividualRealizationValues}
                             size="small"
                         />
-                        <CheckboxCompositions.WithLabel
+                        <SwitchCompositions.WithLabel
                             label="Show markers for P10, Mean, P90"
                             checked={showPercentilesAndMeanLines}
                             onCheckedChange={setShowPercentilesAndMeanLines}
