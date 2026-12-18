@@ -47,17 +47,17 @@ export function useMakeTimeStepSliderSettingProps(params: UseMakeTimeStepSetting
     return React.useMemo(() => {
         const label = isSingleTimeStepMode ? "Time" : "Time range";
 
+        const activeAnnotations = isSingleTimeStepMode
+            ? selectedCompletionDateIndexAnnotations
+            : selectedCompletionDateIndexRangeAnnotations;
+
         return {
             sliderValue: isSingleTimeStepMode
                 ? (selectedCompletionDateIndex.value ?? undefined)
                 : (selectedCompletionDateIndexRange.value ?? undefined),
             settingWrapper: {
                 label,
-                annotations: isSingleTimeStepMode
-                    ? isDashboardControlled
-                        ? []
-                        : selectedCompletionDateIndexAnnotations
-                    : selectedCompletionDateIndexRangeAnnotations,
+                annotations: isDashboardControlled ? [] : activeAnnotations,
                 loadingOverlay: isSingleTimeStepMode
                     ? selectedCompletionDateIndex.isLoading
                     : selectedCompletionDateIndexRange.isLoading,

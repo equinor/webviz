@@ -105,5 +105,6 @@ export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsCon
         [annotationsStatusWriter],
     );
 
+    // Return object containing named handlers for panel annotations and other status updates
     return { handlePanelAnnotationsChange };
 }
