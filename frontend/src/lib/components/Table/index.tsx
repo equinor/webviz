@@ -16,7 +16,10 @@ export const Table = {
     Column,
 };
 
-export type { TableBodyProps } from "./_components/body";
+export { useTableSelectionContext } from "./_contexts/tableSelectionContext";
+export { useTableRowFocusContext } from "./_contexts/tableRowFocusContext";
+
+export type { TableBodyProps, RowRenderContext } from "./_components/body";
 export type { TableHeadProps } from "./_components/head";
 export type { TableRootProps } from "./_components/root";
 export type { TableRowProps } from "./_components/row";

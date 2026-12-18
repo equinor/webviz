@@ -227,13 +227,14 @@ test.describe("InplaceVolumesTable layout", () => {
             <InplaceVolumesTableHarness mode="statistical" columnsConfig={columnsConfig} rows={rows} />,
         );
 
-        // The label is the first child; the always-mounted sort badge would add its own text
-        const headerLabels = await cmp
-            .locator('thead th[role="button"]')
-            .evaluateAll((cells) => cells.map((cell) => cell.childNodes[0]?.textContent ?? ""));
-        const statisticHeaders = headerLabels.filter((label) => ALL_STATISTIC_LABELS.includes(label));
+        const headers = await cmp.locator('thead th[role="button"]');
+        const count = await headers.count();
 
-        expect(statisticHeaders).toEqual(ALL_STATISTIC_LABELS);
+        // The locator will pick up the main "table_name" and "zone" columns as well, so we skip the first two
+        for (let i = 2; i < count; i++) {
+            // The order should be the same
+            await expect(headers.nth(i)).toHaveAccessibleName(ALL_STATISTIC_LABELS[i - 2]);
+        }
     });
 });
 
