@@ -3,6 +3,8 @@ import type { BarData, BoxData, HistogramData, ScatterData, ViolinData } from "p
 
 /** Opacity of everything that is not the highlighted realization, while one is highlighted. */
 export const DIMMED_OPACITY = 0.6;
+/** Fraction of white mixed into the points that are not highlighted, when lightening them instead of using opacity */
+export const DIMMED_POINT_LIGHTNESS = 0.2;
 /** Size of a highlighted point in a scatter-like trace */
 export const HIGHLIGHTED_POINT_SIZE = 14;
 /** Size of a highlighted point in box, violin and rug traces, whose points are smaller */
@@ -11,6 +13,7 @@ export const HIGHLIGHTED_SMALL_POINT_SIZE = 9;
 export const HIGHLIGHTED_BORDER_WIDTH = 2;
 /** Width of a highlighted line in a rug trace */
 export const HIGHLIGHTED_RUG_LINE_WIDTH = 3;
+
 /** Moves the item at `index` to the end of a new array, leaving the original unchanged.
  *
  * Plotly draws points in data order, so the last point appears on top.
