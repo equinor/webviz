@@ -1,20 +1,15 @@
 import React from "react";
 
-import { Input, Warning } from "@mui/icons-material";
-import { isEqual } from "lodash-es";
-
 import { ParameterIdent } from "@framework/EnsembleParameters";
 import type { EnsembleSet } from "@framework/EnsembleSet";
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { KeyKind } from "@framework/types/dataChannnel";
 import type { ChannelReceiverChannelContent } from "@framework/types/dataChannnel";
 import { useContinuousColorScale } from "@framework/WorkbenchSettings";
-import { Tag } from "@lib/components/Tag";
 import { useElementSize } from "@lib/hooks/useElementSize";
 import { ColorScaleGradientType } from "@lib/utils/ColorScale";
-import type { Size2D } from "@lib/utils/geometry";
-import { ContentWarning } from "@modules/_shared/components/ContentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { Plot } from "@modules/_shared/components/Plot";
 import { getVaryingNumericParameters } from "@modules/_shared/parameterUtils";
 import type { ResponseData } from "@modules/_shared/rankParameter";
@@ -32,31 +27,7 @@ import { createResponseParameterCorrelationMatrix } from "./utils/parameterCorre
 
 const MAX_NUM_PLOTS = 12;
 
-function MaxNumberPlotsExceededMessage() {
-    return (
-        <ContentWarning>
-            <Warning fontSize="large" className="mb-sm" />
-            Too many plots to display. Due to performance limitations, the number of plots is limited to {MAX_NUM_PLOTS}
-            .
-        </ContentWarning>
-    );
-}
-
 export function View({ viewContext, workbenchSession, workbenchSettings }: ModuleViewProps<Interfaces>) {
-    const [isPending, startTransition] = React.useTransition();
-    const [content, setContent] = React.useState<React.ReactNode>(null);
-    const [revNumberResponses, setRevNumberResponses] = React.useState<number[]>([]);
-    const [prevShowLabels, setPrevShowLabels] = React.useState<boolean | null>(null);
-    const [prevSize, setPrevSize] = React.useState<Size2D | null>(null);
-    const [prevParameterIdents, setPrevParameterIdents] = React.useState<ParameterIdent[]>([]);
-    const [prevFixedColorRange, setPrevFixedColorRange] = React.useState<boolean>(true);
-    const [prevColorScaleWithGradient, setPrevColorScaleWithGradient] = React.useState<[number, string][]>([]);
-    const [prevPlotType, setPrevPlotType] = React.useState<PlotType>(PlotType.ParameterResponseMatrix);
-    const [prevCorrelationThreshold, setPrevCorrelationThreshold] = React.useState<number | null>(null);
-    const [prevHideIndividualCells, setPrevHideIndividualCells] = React.useState<boolean>(true);
-    const [prevFilterColumns, setPrevFilterColumns] = React.useState<boolean>(true);
-    const [prevFilterRows, setPrevFilterRows] = React.useState<boolean>(true);
-
     const parameterIdents = viewContext.useSettingsToViewInterfaceValue("parameterIdents");
     const plotType = viewContext.useSettingsToViewInterfaceValue("plotType");
     const showLabels = viewContext.useSettingsToViewInterfaceValue("showLabels");
@@ -67,13 +38,15 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
     const filterRows = viewContext.useSettingsToViewInterfaceValue("filterRows");
     const ensembleSet = workbenchSession.getEnsembleSet();
 
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
 
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
     const wrapperDivSize = useElementSize(wrapperDivRef);
-    const colorScaleWithGradient = useContinuousColorScale(workbenchSettings, {
+
+    const colorScale = useContinuousColorScale(workbenchSettings, {
         gradientType: ColorScaleGradientType.Diverging,
-    }).getPlotlyColorScale();
+    });
+    const colorScaleWithGradient = React.useMemo(() => colorScale.getPlotlyColorScale(), [colorScale]);
 
     const receiverResponses = [
         viewContext.useChannelReceiver({
@@ -90,139 +63,78 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
         }),
     ];
 
-    statusWriter.setLoading(isPending || receiverResponses.some((r) => r.isPending));
-    const receiverResponseRevisionNumbers = receiverResponses.map((response) => response.revisionNumber);
+    statusWriter.setLoading(receiverResponses.some((r) => r.isPending));
 
-    const hasParameterIdentsChanged =
-        parameterIdents.length !== prevParameterIdents.length ||
-        !parameterIdents.every((ident, index) => ident.equals(prevParameterIdents[index]));
-    if (
-        !isEqual(receiverResponseRevisionNumbers, revNumberResponses) ||
-        hasParameterIdentsChanged ||
-        showLabels !== prevShowLabels ||
-        wrapperDivSize !== prevSize ||
-        fixedColorRange !== prevFixedColorRange ||
-        !isEqual(colorScaleWithGradient, prevColorScaleWithGradient) ||
-        plotType !== prevPlotType ||
-        correlationThreshold !== prevCorrelationThreshold ||
-        hideIndividualCells !== prevHideIndividualCells ||
-        filterColumns !== prevFilterColumns ||
-        filterRows !== prevFilterRows
-    ) {
-        setRevNumberResponses(receiverResponseRevisionNumbers);
+    const usedChannels = receiverResponses.filter((response) => response.channel);
+    const usedChannelsWithoutData = usedChannels.filter((response) => response.channel?.contents.length === 0);
+    if (usedChannelsWithoutData.length > 0 && usedChannelsWithoutData.length < usedChannels.length) {
+        statusWriter.addWarning(
+            `Some channels have no data: ${usedChannelsWithoutData.map((response) => response.displayName).join(", ")}`,
+        );
+    }
 
-        setPrevParameterIdents(parameterIdents);
-        setPrevShowLabels(showLabels);
-        setPrevSize(wrapperDivSize);
-        setPrevFixedColorRange(fixedColorRange);
-        setPrevColorScaleWithGradient(colorScaleWithGradient);
-        setPrevPlotType(plotType);
-        setPrevCorrelationThreshold(correlationThreshold);
-        setPrevHideIndividualCells(hideIndividualCells);
-        setPrevFilterColumns(filterColumns);
-        setPrevFilterRows(filterRows);
+    const receiverRevisionKey = receiverResponses.map((response) => response.revisionNumber).join(",");
 
-        startTransition(function makeContent() {
-            // Content when no data channels are defined
-
-            if (receiverResponses.every((response) => !response.channel)) {
-                setContent(
-                    <ContentWarning>
-                        <div className="text-body-sm gap-sm flex flex-col">
-                            <p className="font-medium">Data channel required for use.</p>
-                            <p>Add a module supporting data channels to the dashboard and connect it to this module.</p>
-                            <p>
-                                Modules supporting data channels have an <Input fontSize="small" className="mx-xs" />{" "}
-                                icon on their toolbar.
-                            </p>
-                            <p>Drag from this icon to a response below:</p>
-                            <div className="gap-sm flex flex-wrap items-center justify-center">
-                                <Tag label="Response" />
-                                <Tag label="Response" />
-                                <Tag label="Response" />
-                            </div>
-                        </div>
-                    </ContentWarning>,
-                );
-                return;
-            }
-            if (parameterIdents.length === 0) {
-                setContent(
-                    <ContentWarning>
-                        <Warning fontSize="large" className="mb-sm" />
-                        No parameters selected or available. Please select parameters in the settings pane. If no
-                        parameters are available, ensure that the connected ensembles have numeric and varying
-                        parameters.
-                    </ContentWarning>,
-                );
-                return;
-            }
-            if (parameterIdents.length > MAX_NUMBER_OF_PARAMETERS_IN_MATRIX) {
-                setContent(
-                    <ContentWarning>
-                        <Warning fontSize="large" className="mb-sm" />
-                        {`Too many parameters selected. Please select ${MAX_NUMBER_OF_PARAMETERS_IN_MATRIX} or fewer parameters to display the correlation
-                        matrix.`}
-                    </ContentWarning>,
-                );
-                return;
-            }
-            const usedChannels = receiverResponses.filter((response) => response.channel);
-            const usedChannelsWithoutData = receiverResponses.filter(
-                (response) => response.channel && response.channel.contents.length === 0,
-            );
-            // Content when no data is received on any of the channels
-            if (usedChannels.length === usedChannelsWithoutData.length) {
-                setContent(<ContentWarning>No data received on any of the channels.</ContentWarning>);
-                return;
-            }
-            // Add a warning when some channels have no data
-            if (usedChannelsWithoutData.length > 0) {
-                statusWriter.addWarning(
-                    `Some channels have no data:) ${usedChannelsWithoutData
-                        .map((response) => response.displayName)
-                        .join(", ")}`,
-                );
-            }
-
-            // Create a map to group responses by ensemble
+    const { warningMessage, receiveResponsesPerEnsembleIdent } = React.useMemo(
+        function groupResponsesPerEnsemble() {
             const receiveResponsesPerEnsembleIdent = new Map<
                 string,
                 ChannelReceiverChannelContent<KeyKind.REALIZATION[]>[]
             >();
+            let warningMessage: string | null = null;
 
-            receiverResponses.forEach((response) => {
-                if (!response.channel || !response.channel.contents) {
-                    return;
-                }
-                response.channel.contents.forEach((content) => {
+            // Later assignments win, so the highest priority message is assigned last
+            if (usedChannels.length > 0 && usedChannelsWithoutData.length === usedChannels.length) {
+                warningMessage = "No data received on any of the channels.";
+            }
+
+            for (const response of usedChannels) {
+                for (const content of response.channel?.contents ?? []) {
                     const ensembleIdentString = content.metaData.ensembleIdentString;
                     if (!receiveResponsesPerEnsembleIdent.has(ensembleIdentString)) {
                         receiveResponsesPerEnsembleIdent.set(ensembleIdentString, []);
                     }
                     receiveResponsesPerEnsembleIdent.get(ensembleIdentString)?.push(content);
-                });
-            });
+                }
+            }
 
-            // Content when no parameters are selected
+            if (receiveResponsesPerEnsembleIdent.size > MAX_NUM_PLOTS) {
+                warningMessage = `Too many plots to display. Due to performance limitations, the number of plots is limited to ${MAX_NUM_PLOTS}.`;
+            }
+            for (const ensembleIdentString of receiveResponsesPerEnsembleIdent.keys()) {
+                if (!ensembleSet.findEnsembleByIdentString(ensembleIdentString)) {
+                    warningMessage =
+                        "Invalid ensemble detected in the data channel. Unable to compute parameter correlations.";
+                }
+            }
+            if (parameterIdents.length > MAX_NUMBER_OF_PARAMETERS_IN_MATRIX) {
+                warningMessage = `Too many parameters selected. Please select ${MAX_NUMBER_OF_PARAMETERS_IN_MATRIX} or fewer parameters to display the 
+                correlation matrix.`;
+            }
             if (parameterIdents.length === 0) {
-                setContent(
-                    <ContentWarning>
-                        <Warning fontSize="large" className="mb-sm" />
-                        No parameters selected or available. Please select parameters in the settings pane. If
-                        parameters are selected but not available, ensure that the connected ensembles have numeric and
-                        varying parameters.
-                    </ContentWarning>,
-                );
-                return;
+                warningMessage =
+                    "No parameters selected or available. Please select parameters in the settings pane. " +
+                    "If parameters are selected but not available, ensure that the connected ensembles have numeric and varying parameters.";
+            }
+            if (usedChannels.length === 0) {
+                warningMessage =
+                    "Data channel required for use. Add a module supporting data channels to the dashboard and connect its response channels to this module.";
+            }
+
+            return { warningMessage, receiveResponsesPerEnsembleIdent };
+        },
+        // The channel objects are recreated every render, so the revision numbers track changes to their data
+        // eslint-disable-next-line @eslint-react/exhaustive-deps
+        [receiverRevisionKey, ensembleSet, parameterIdents],
+    );
+
+    const content = React.useMemo(
+        function makeContent() {
+            if (warningMessage || receiveResponsesPerEnsembleIdent.size === 0) {
+                return null;
             }
 
             const numContents = receiveResponsesPerEnsembleIdent.size;
-
-            if (numContents > MAX_NUM_PLOTS) {
-                setContent(<MaxNumberPlotsExceededMessage />);
-                return;
-            }
             const numCols = Math.floor(Math.sqrt(numContents));
             const numRows = Math.ceil(numContents / numCols);
             const figure = new ParameterCorrelationMatrixFigure({
@@ -233,18 +145,6 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
                 showLabels,
                 fixedColorRange,
             });
-            for (const ensembleIdentString of receiveResponsesPerEnsembleIdent.keys()) {
-                const ensemble = ensembleSet.findEnsembleByIdentString(ensembleIdentString);
-                if (!ensemble) {
-                    setContent(
-                        <ContentWarning>
-                            <p>Invalid ensemble detected in the data channel.</p>
-                            <p>Unable to compute parameter correlations.</p>
-                        </ContentWarning>,
-                    );
-                    return;
-                }
-            }
             fillParameterCorrelationMatrixFigure(
                 figure,
                 parameterIdents,
@@ -255,17 +155,32 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
                 plotType,
                 { threshold: correlationThreshold, hideIndividualCells, filterColumns, filterRows },
             );
-            setContent(<Plot layout={figure.makePlotLayout()} data={figure.makePlotData()} />);
-            return;
-        });
-    }
+            return <Plot layout={figure.makePlotLayout()} data={figure.makePlotData()} />;
+        },
+        [
+            warningMessage,
+            receiveResponsesPerEnsembleIdent,
+            wrapperDivSize,
+            plotType,
+            showLabels,
+            fixedColorRange,
+            parameterIdents,
+            colorScaleWithGradient,
+            ensembleSet,
+            correlationThreshold,
+            hideIndividualCells,
+            filterColumns,
+            filterRows,
+        ],
+    );
 
     return (
         <div className="h-full w-full" ref={wrapperDivRef}>
-            {content}
+            <ContentMessageWrapper warningMessage={warningMessage ?? undefined}>{content}</ContentMessageWrapper>
         </div>
     );
 }
+
 type CorrelationSettings = {
     threshold: number | null;
     hideIndividualCells: boolean;
