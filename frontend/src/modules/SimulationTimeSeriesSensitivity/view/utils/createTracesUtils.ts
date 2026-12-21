@@ -4,6 +4,7 @@ import type {
     VectorRealizationData_api,
     VectorStatisticSensitivityData_api,
 } from "@api";
+import { DIMMED_TRACE_OPACITY, HIGHLIGHTED_TRACE_LINE_WIDTH } from "@modules/_shared/utils/plotly/realizationHighlight";
 import {
     createHistoricalVectorTrace,
     createVectorRealizationTrace,
@@ -11,9 +12,6 @@ import {
 } from "@modules/_shared/utils/vectorTraces/createVectorTracesUtils";
 import { createLegendTrace, createLineTrace } from "@modules/_shared/utils/vectorTraces/genericTraceUtils";
 import type { TimeSeriesPlotData } from "@modules/_shared/utils/vectorTraces/timeSeriesPlotData";
-
-// Opacity for dimmed realization traces
-const DIMMED_REALIZATION_OPACITY = 0.2;
 
 export type TimeSeriesPlotlyTrace = Partial<TimeSeriesPlotData> & {
     realizationNumber?: number | null;
@@ -57,7 +55,7 @@ export function createRealizationLineTraces(
     const traces: TimeSeriesPlotlyTrace[] = [];
     let highlightedTrace: TimeSeriesPlotlyTrace | null = null;
     realizationData.forEach((vec) => {
-        const lineWidth = highlightedRealization === vec.realization ? 3 : 1;
+        const lineWidth = highlightedRealization === vec.realization ? HIGHLIGHTED_TRACE_LINE_WIDTH : 1;
         const isHighlighted = vec.realization === highlightedRealization;
 
         const trace: TimeSeriesPlotlyTrace = createVectorRealizationTrace({
@@ -67,7 +65,7 @@ export function createRealizationLineTraces(
             lineWidth,
             lineShape: getTraceLineShape(vec),
             legendGroup: sensitivityName,
-            opacity: highlightedRealization !== undefined && !isHighlighted ? DIMMED_REALIZATION_OPACITY : undefined,
+            opacity: highlightedRealization !== undefined && !isHighlighted ? DIMMED_TRACE_OPACITY : undefined,
             hoverTemplate: `Sensitivity:<b>${sensitivityName}</b><br>Value: %{y} <br>Date: %{x}<br>`,
             hideTraceNameInHover: true,
         });
