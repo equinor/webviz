@@ -94,9 +94,8 @@ export class RftPlotBuilder {
             const ensembleDisplayName = this.makeEnsembleDisplayName(entry.ensembleIdent);
             const ensembleColor = this.makeEnsembleColor(entry.ensembleIdent);
 
-            // The other realizations are lightened while one is highlighted
-            const realizationColor =
-                highlightedRealization !== null ? lightenColor(ensembleColor, DIMMED_TRACE_LIGHTNESS) : ensembleColor;
+            // Lightened at all times, so the statistic lines stand out and the colors don't change on highlight
+            const lightenedColor = lightenColor(ensembleColor, DIMMED_TRACE_LIGHTNESS);
 
             const trace: Partial<ScatterData> = {
                 x: entry.values,
@@ -107,7 +106,7 @@ export class RftPlotBuilder {
                 legendgroup: ensembleKey,
                 showlegend: shouldShowLegend(ensembleKey, shownLegendEnsembles),
                 line: {
-                    color: isHighlighted ? ensembleColor : realizationColor,
+                    color: isHighlighted ? ensembleColor : lightenedColor,
                     width: isHighlighted ? HIGHLIGHTED_TRACE_LINE_WIDTH : 0.75,
                 },
                 hovertemplate:

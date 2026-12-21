@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { HIGHLIGHTED_RUG_LINE_WIDTH } from "@modules/_shared/utils/plotly/realizationHighlight";
+import { HIGHLIGHTED_TRACE_LINE_WIDTH } from "@modules/_shared/utils/plotly/realizationHighlight";
 import { makeRftDepthDataGenerator } from "@modules/Rft/dataGenerators";
 import { RftDataAccessor } from "@modules/Rft/utils/RftDataAccessor";
 import { makeRftPlotTitle } from "@modules/Rft/view/utils/createTitle";
@@ -195,21 +195,22 @@ describe("RftPlotBuilder.makeIndividualRealizationTraces", () => {
         return Number(String(trace.hovertemplate).match(/Realization: (\d+)/)![1]);
     }
 
-    it("draws every realization with the regular color and width when nothing is highlighted", () => {
+    it("draws every realization with the same lightened color and width when nothing is highlighted", () => {
         const traces = builder.makeIndividualRealizationTraces("Pressure");
         expect(traces.map(getRealizationOf)).toEqual([0, 1, 2]);
         expect(traces.every((trace) => trace.line?.width === 0.75)).toBe(true);
+        expect(new Set(traces.map((trace) => trace.line?.color)).size).toBe(1);
     });
 
-    it("treats realization 0 as a highlight and lightens the others", () => {
-        const regularColor = builder.makeIndividualRealizationTraces("Pressure")[0].line?.color;
+    it("treats realization 0 as a highlight, drawn wider and in the full ensemble color", () => {
+        const lightenedColor = builder.makeIndividualRealizationTraces("Pressure")[0].line?.color;
         const traces = builder.makeIndividualRealizationTraces("Pressure", new Set(), 0);
-        const highlighted = traces.filter((trace) => trace.line?.width === HIGHLIGHTED_RUG_LINE_WIDTH);
+        const highlighted = traces.filter((trace) => trace.line?.width === HIGHLIGHTED_TRACE_LINE_WIDTH);
         expect(highlighted.map(getRealizationOf)).toEqual([0]);
-        expect(highlighted[0].line?.color).toBe(regularColor);
-        const others = traces.filter((trace) => trace.line?.width !== HIGHLIGHTED_RUG_LINE_WIDTH);
+        expect(highlighted[0].line?.color).not.toBe(lightenedColor);
+        const others = traces.filter((trace) => trace.line?.width !== HIGHLIGHTED_TRACE_LINE_WIDTH);
         expect(others).toHaveLength(2);
-        expect(others.every((trace) => trace.line?.color !== regularColor)).toBe(true);
+        expect(others.every((trace) => trace.line?.color === lightenedColor)).toBe(true);
     });
 
     it("places the highlighted trace after the regular traces", () => {
