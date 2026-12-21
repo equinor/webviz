@@ -74,22 +74,20 @@ export function useRftPlotBuilder(params: UseRftPlotBuilderParams): RftPlotConte
                 ...(visualizationSettings.showStatisticalFan
                     ? plotBuilder.makeStatisticFanTraces(shownLegendEnsembles)
                     : []),
+                // Highlighting only applies to the individual realizations
+                ...(visualizationSettings.showIndividualRealizations
+                    ? plotBuilder.makeIndividualRealizationTraces(
+                          responseName,
+                          shownLegendEnsembles,
+                          highlightedRealization,
+                      )
+                    : []),
+                // Statistic lines are drawn on top of the individual realizations
                 ...(visualizationSettings.showStatisticalLines
                     ? plotBuilder.makeStatisticLineTraces(
                           responseName,
                           visualizationSettings.selectedStatistics,
                           shownLegendEnsembles,
-                      )
-                    : []),
-                // A highlighted realization is shown even when the individual realizations are hidden
-                ...(visualizationSettings.showIndividualRealizations || highlightedRealization !== null
-                    ? plotBuilder.makeIndividualRealizationTraces(
-                          responseName,
-                          shownLegendEnsembles,
-                          highlightedRealization,
-                          !visualizationSettings.showIndividualRealizations,
-                          highlightedRealization !== null &&
-                              (visualizationSettings.showStatisticalLines || visualizationSettings.showStatisticalFan),
                       )
                     : []),
                 ...(visualizationSettings.showObservations

@@ -51,18 +51,18 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
     const highlightedRealization = useAtomValue(highlightedRealizationAtom);
     const visualizationSettings = useAtomValue(visualizationSettingsAtom);
     const showDepthLine = useAtomValue(showDepthLineAtom);
-    const realizationDataResult = useAtomValue(rftRealizationDataQueriesAtom);
-    const observationsResult = useAtomValue(rftObservationsQueriesAtom);
-    const dataAccessor = realizationDataResult.dataAccessor;
-    const observationsData = observationsResult.observationsData;
-    const isFetching = realizationDataResult.isFetching || observationsResult.isFetching;
+    const realizationDataQueries = useAtomValue(rftRealizationDataQueriesAtom);
+    const observationQueries = useAtomValue(rftObservationsQueriesAtom);
+    const dataAccessor = realizationDataQueries.dataAccessor;
+    const observationsData = observationQueries.observationsData;
+    const isFetching = realizationDataQueries.isFetching || observationQueries.isFetching;
 
     const statusWriter = useStatusWriter(viewContext);
     statusWriter.setLoading(isFetching);
-    reportQueryErrors(statusWriter, realizationDataResult.queryResults);
-    reportQueryErrors(statusWriter, observationsResult.queryResults);
-    useLogQueries(viewContext, [...realizationDataResult.queryResults, ...observationsResult.queryResults]);
-    for (const warning of new Set(realizationDataResult.warnings)) {
+    reportQueryErrors(statusWriter, realizationDataQueries.queryResults);
+    reportQueryErrors(statusWriter, observationQueries.queryResults);
+    useLogQueries(viewContext, [...realizationDataQueries.queryResults, ...observationQueries.queryResults]);
+    for (const warning of new Set(realizationDataQueries.warnings)) {
         statusWriter.addWarning(warning, { log: true });
     }
 

@@ -1,4 +1,4 @@
-import { formatHex, formatRgb, hsl as toHsl, parse } from "culori";
+import { formatRgb, parse } from "culori";
 import type { Layout, ScatterData } from "plotly.js";
 
 import type { RegularEnsemble } from "@framework/RegularEnsemble";
@@ -6,6 +6,11 @@ import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import type { Size2D } from "@lib/utils/geometry";
 import { makeDistinguishableEnsembleDisplayName } from "@modules/_shared/ensembleNameUtils";
 import { computeP50, computeReservesP10, computeReservesP90 } from "@modules/_shared/utils/math/statistics";
+import {
+    DIMMED_TRACE_LIGHTNESS,
+    HIGHLIGHTED_TRACE_LINE_WIDTH,
+    lightenColor,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 import {
     RFT_STATISTIC_LABELS,
@@ -79,22 +84,19 @@ export class RftPlotBuilder {
         responseName: string,
         shownLegendEnsembles = new Set<string>(),
         highlightedRealization: number | null = null,
-        onlyShowHighlighted = false,
-        useIncreasedBrightness = false,
     ): Partial<ScatterData>[] {
         const regularTraces: Partial<ScatterData>[] = [];
         const highlightedTraces: Partial<ScatterData>[] = [];
 
         for (const entry of this._dataAccessor.getEntries()) {
             const isHighlighted = highlightedRealization !== null && entry.realization === highlightedRealization;
-            if (onlyShowHighlighted && !isHighlighted) {
-                continue;
-            }
-
-            const isDimmed = highlightedRealization !== null && !isHighlighted;
             const ensembleKey = entry.ensembleIdent.toString();
             const ensembleDisplayName = this.makeEnsembleDisplayName(entry.ensembleIdent);
             const ensembleColor = this.makeEnsembleColor(entry.ensembleIdent);
+
+            // The other realizations are lightened while one is highlighted
+            const realizationColor =
+                highlightedRealization !== null ? lightenColor(ensembleColor, DIMMED_TRACE_LIGHTNESS) : ensembleColor;
 
             const trace: Partial<ScatterData> = {
                 x: entry.values,
@@ -104,11 +106,9 @@ export class RftPlotBuilder {
                 name: ensembleDisplayName,
                 legendgroup: ensembleKey,
                 showlegend: shouldShowLegend(ensembleKey, shownLegendEnsembles),
-                opacity: isDimmed ? 0.3 : isHighlighted ? 1 : 0.35,
                 line: {
-                    // Lighter than the statistics, which keep the regular color
-                    color: useIncreasedBrightness ? scaleColorLightness(ensembleColor, 1.15) : ensembleColor,
-                    width: isHighlighted ? 2.5 : 0.75,
+                    color: isHighlighted ? ensembleColor : realizationColor,
+                    width: isHighlighted ? HIGHLIGHTED_TRACE_LINE_WIDTH : 0.75,
                 },
                 hovertemplate:
                     `<b>${ensembleDisplayName}</b>` +
@@ -440,14 +440,6 @@ function getStatisticLineDash(statistic: RftStatistic): NonNullable<ScatterData[
     if (statistic === RftStatistic.P50) return "dot";
     if (statistic === RftStatistic.MIN || statistic === RftStatistic.MAX) return "dash";
     return "dashdot";
-}
-
-function scaleColorLightness(color: string, scale: number): string {
-    const hsl = toHsl(color);
-    if (!hsl) {
-        return color;
-    }
-    return formatHex({ ...hsl, l: Math.min(1, (hsl.l ?? 0) * scale) }) ?? color;
 }
 
 function makeTransparentColor(color: string, opacity: number): string {

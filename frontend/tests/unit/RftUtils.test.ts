@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
+import { HIGHLIGHTED_RUG_LINE_WIDTH } from "@modules/_shared/utils/plotly/realizationHighlight";
 import { makeRftDepthDataGenerator } from "@modules/Rft/dataGenerators";
 import { RftDataAccessor } from "@modules/Rft/utils/RftDataAccessor";
 import { makeRftPlotTitle } from "@modules/Rft/view/utils/createTitle";
@@ -175,9 +176,7 @@ describe("RftDataAccessor", () => {
             },
             {
                 ensembleIdent: otherEnsembleIdent,
-                data: [
-                    { realization: 0, well_name: "WELL-1", timestamp_utc_ms: 0, depth_arr: [0], value_arr: [3] },
-                ],
+                data: [{ realization: 0, well_name: "WELL-1", timestamp_utc_ms: 0, depth_arr: [0], value_arr: [3] }],
             },
         ];
         const accessor = new RftDataAccessor(realizationData);
@@ -196,22 +195,21 @@ describe("RftPlotBuilder.makeIndividualRealizationTraces", () => {
         return Number(String(trace.hovertemplate).match(/Realization: (\d+)/)![1]);
     }
 
-    it("draws every realization with the regular opacity when nothing is highlighted", () => {
+    it("draws every realization with the regular color and width when nothing is highlighted", () => {
         const traces = builder.makeIndividualRealizationTraces("Pressure");
         expect(traces.map(getRealizationOf)).toEqual([0, 1, 2]);
-        expect(traces.every((trace) => trace.opacity === 0.35)).toBe(true);
+        expect(traces.every((trace) => trace.line?.width === 0.75)).toBe(true);
     });
 
-    it("treats realization 0 as a highlight and dims the others", () => {
+    it("treats realization 0 as a highlight and lightens the others", () => {
+        const regularColor = builder.makeIndividualRealizationTraces("Pressure")[0].line?.color;
         const traces = builder.makeIndividualRealizationTraces("Pressure", new Set(), 0);
-        const highlighted = traces.filter((trace) => trace.opacity === 1);
+        const highlighted = traces.filter((trace) => trace.line?.width === HIGHLIGHTED_RUG_LINE_WIDTH);
         expect(highlighted.map(getRealizationOf)).toEqual([0]);
-        expect(traces.filter((trace) => trace.opacity === 0.3)).toHaveLength(2);
-    });
-
-    it("only returns the highlighted realization in highlighted-only mode", () => {
-        const traces = builder.makeIndividualRealizationTraces("Pressure", new Set(), 1, true);
-        expect(traces.map(getRealizationOf)).toEqual([1]);
+        expect(highlighted[0].line?.color).toBe(regularColor);
+        const others = traces.filter((trace) => trace.line?.width !== HIGHLIGHTED_RUG_LINE_WIDTH);
+        expect(others).toHaveLength(2);
+        expect(others.every((trace) => trace.line?.color !== regularColor)).toBe(true);
     });
 
     it("places the highlighted trace after the regular traces", () => {
