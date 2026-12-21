@@ -3,7 +3,7 @@ import React from "react";
 import { WellCompletionsPlot } from "@webviz/well-completions-plot";
 
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { Banner } from "@lib/components/Banner";
 import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 
@@ -12,7 +12,7 @@ import { DataLoadingStatus } from "./typesAndEnums";
 
 export const View = ({ viewContext }: ModuleViewProps<Interfaces>) => {
     const wellCompletionsPlotId = React.useId();
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
 
     const plotData = viewContext.useSettingsToViewInterfaceValue("plotData");
     const sortedCompletionDates = viewContext.useSettingsToViewInterfaceValue("sortedCompletionDates");
