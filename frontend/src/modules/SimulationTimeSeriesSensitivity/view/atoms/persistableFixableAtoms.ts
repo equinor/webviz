@@ -1,5 +1,6 @@
 import { persistableFixableAtom } from "@framework/utils/atomUtils";
 
+import { plotTimestampRangeUtcMsAtom } from "./derivedAtoms";
 import { statisticalVectorSensitivityDataQueryAtom } from "./queryAtoms";
 
 export const activeTimestampUtcMsAtom = persistableFixableAtom<number | null>({
@@ -12,8 +13,11 @@ export const activeTimestampUtcMsAtom = persistableFixableAtom<number | null>({
         }
         return statisticalVectorSensitivityDataQuery.data?.value?.length ? "loaded" : "blocked";
     },
+    // A timestamp, including a dashboard time, must be within the time range of the plot data. The range is
+    // not known while data is fetching, so nothing is judged then.
     isValidFunction: ({ get, value }) => {
         const statisticalVectorSensitivityDataQuery = get(statisticalVectorSensitivityDataQueryAtom);
+        const range = get(plotTimestampRangeUtcMsAtom);
 
         if (
             !statisticalVectorSensitivityDataQuery.isFetching &&
@@ -23,15 +27,16 @@ export const activeTimestampUtcMsAtom = persistableFixableAtom<number | null>({
             return false;
         }
 
-        return true;
+        return !range || (value !== null && value >= range.min && value <= range.max);
     },
     fixupFunction: ({ get, value }) => {
         const statisticalVectorSensitivityDataQuery = get(statisticalVectorSensitivityDataQueryAtom);
+        const range = get(plotTimestampRangeUtcMsAtom);
 
         if (
             !statisticalVectorSensitivityDataQuery.isFetching &&
-            (value === null || value === undefined) &&
-            Boolean(statisticalVectorSensitivityDataQuery.data?.value?.length)
+            Boolean(statisticalVectorSensitivityDataQuery.data?.value?.length) &&
+            (value === null || value === undefined || (range && (value < range.min || value > range.max)))
         ) {
             // Return last timestamp
             return statisticalVectorSensitivityDataQuery.data?.value?.at(0)?.timestampsUtcMs.slice(-1)[0] ?? null;

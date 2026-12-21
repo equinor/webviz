@@ -5,6 +5,8 @@ import { isEqual } from "lodash-es";
 
 import { Frequency_api } from "@api";
 import { EnsembleDropdown } from "@framework/components/EnsembleDropdown";
+import { DashboardControlledSetting } from "@framework/DashboardSettings/components/DashboardControlledSetting";
+import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 import type { ModuleSettingsProps } from "@framework/Module";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { SyncSettingKey, useRefStableSyncSettingsHelper } from "@framework/SyncSettings";
@@ -42,10 +44,7 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
 
     const { handlePanelAnnotationsChange } = useMakeSettingsStatusWriterMessages(props.settingsContext);
-    const effectiveTimestampUtcMs = props.settingsContext.useViewToSettingsInterfaceValue("effectiveTimestampUtcMs");
-    const isTimestampDashboardControlled = props.settingsContext.useViewToSettingsInterfaceValue(
-        "isTimestampDashboardControlled",
-    );
+    const effectiveTimestamp = props.settingsContext.useViewToSettingsInterfaceValue("effectiveTimestampUtcMs");
 
     const [selectedRegularEnsembleIdent, setSelectedRegularEnsembleIdent] = useAtom(selectedRegularEnsembleIdentAtom);
     const [selectedSensitivityNames, setSelectedSensitivityNamesAtom] = useAtom(selectedSensitivityNamesAtom);
@@ -211,7 +210,7 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
                 <Setting.Section title="Data channel">
                     <Setting.Field
                         infoAnnotation={
-                            !showTimestampMarker && !isTimestampDashboardControlled
+                            !showTimestampMarker && !effectiveTimestamp.isDashboardControlled
                                 ? "Enable the marker to select a new timestamp in plot."
                                 : undefined
                         }
@@ -223,21 +222,35 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
                             size="small"
                         />
                     </Setting.Field>
-                    <Setting.Field
+                    <DashboardControlledSetting
                         label="Selected timestamp"
-                        contentClassName="flex"
-                        help={{
-                            content: isTimestampDashboardControlled
-                                ? "The timestamp is controlled by the dashboard Time setting (read-only). Remove the dashboard setting to select a timestamp in the plot."
-                                : "The timestamp currently active in the view, from a click in the plot. Enable the marker and click in the plot to select a new one.",
-                        }}
+                        value={effectiveTimestamp.value}
+                        isValueValidHere={effectiveTimestamp.isValidInContext}
+                        controlledBy={TIME_DASHBOARD_SETTING}
+                        isControlled={effectiveTimestamp.isDashboardControlled}
                     >
-                        <span className="text-sm">
-                            {effectiveTimestampUtcMs === null
-                                ? "None"
-                                : timestampUtcMsToCompactIsoString(effectiveTimestampUtcMs)}
-                        </span>
-                    </Setting.Field>
+                        {function renderTimestampField(label, wrapSetting) {
+                            return (
+                                <Setting.Field
+                                    label={label}
+                                    contentClassName="flex"
+                                    help={{
+                                        content: effectiveTimestamp.isDashboardControlled
+                                            ? "The timestamp is controlled by the dashboard Time setting (read-only). Remove the dashboard setting to select a timestamp in the plot."
+                                            : "The timestamp currently active in the view, from a click in the plot. Enable the marker and click in the plot to select a new one.",
+                                    }}
+                                >
+                                    {wrapSetting(
+                                        <span className="text-sm">
+                                            {effectiveTimestamp.value === null
+                                                ? "None"
+                                                : timestampUtcMsToCompactIsoString(effectiveTimestamp.value)}
+                                        </span>,
+                                    )}
+                                </Setting.Field>
+                            );
+                        }}
+                    </DashboardControlledSetting>
                 </Setting.Section>
             </Setting.Panel>
         </Setting.ScrollArea>

@@ -24,8 +24,11 @@ export type SettingsToViewInterface = {
 };
 
 export type ViewToSettingsInterface = {
-    effectiveTimestampUtcMs: number | null;
-    isTimestampDashboardControlled: boolean;
+    effectiveTimestampUtcMs: {
+        value: number | null;
+        isValidInContext: boolean;
+        isDashboardControlled: boolean;
+    };
 };
 
 export type Interfaces = {
@@ -59,9 +62,11 @@ export const settingsToViewInterfaceInitialization: InterfaceInitialization<Sett
 
 export const viewToSettingsInterfaceInitialization: InterfaceInitialization<ViewToSettingsInterface> = {
     effectiveTimestampUtcMs: (get) => {
-        return get(effectiveTimestampUtcMsAtom).value;
-    },
-    isTimestampDashboardControlled: (get) => {
-        return get(isTimestampDashboardControlledAtom);
+        const effectiveTimestamp = get(effectiveTimestampUtcMsAtom);
+        return {
+            value: effectiveTimestamp.value,
+            isValidInContext: effectiveTimestamp.isValidInContext,
+            isDashboardControlled: get(isTimestampDashboardControlledAtom),
+        };
     },
 };

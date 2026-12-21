@@ -29,6 +29,12 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
     const isTimestampDashboardControlled = useAtomValue(isTimestampDashboardControlledAtom);
     const vectorSpecification = useAtomValue(vectorSpecificationAtom);
 
+    // The marker is left out when the dashboard time is outside the plot data
+    const markerTimestampUtcMs =
+        showTimestampMarker && (!isTimestampDashboardControlled || effectiveTimestampUtcMs.isValidInContext)
+            ? (effectiveTimestampUtcMs.value ?? undefined)
+            : undefined;
+
     // A selection in the plot has no effect while the dashboard controls the time
     const canSelectTimestampInPlot = showTimestampMarker && !isTimestampDashboardControlled;
 
@@ -77,7 +83,7 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
                 traceDataArr={traceDataArr}
                 title={descriptiveVectorName}
                 uirevision={vectorSpecification?.vectorName}
-                markerTimestampUtcMs={showTimestampMarker ? (effectiveTimestampUtcMs.value ?? undefined) : undefined}
+                markerTimestampUtcMs={markerTimestampUtcMs}
                 hoveredTimestampUtcMs={subscribedHoverTimestampUtcMs ?? undefined}
                 isHoverExternal={hoverService.getLastHoveredModule() !== moduleInstanceId}
                 onClick={handleClickInChart}
