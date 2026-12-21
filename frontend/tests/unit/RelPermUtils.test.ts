@@ -5,6 +5,7 @@ import { RegularEnsemble } from "@framework/RegularEnsemble";
 import { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { ColorPalette } from "@lib/utils/ColorPalette";
 import { ColorSet } from "@lib/utils/ColorSet";
+import { HIGHLIGHTED_TRACE_LINE_WIDTH, lightenColor } from "@modules/_shared/utils/plotly/realizationHighlight";
 import { RelPermDataAccessor } from "@modules/RelPerm/utils/RelPermDataAccessor";
 import { makeRelPermPlotTitle } from "@modules/RelPerm/view/utils/createTitle";
 import {
@@ -164,10 +165,35 @@ describe("RelPerm layout", () => {
 
         const traces = builder.makeIndividualRealizationTraces(ColorBy.ENSEMBLE, GroupBy.NONE);
 
-        expect(traces[0].line).toMatchObject({ color: "#123456" });
+        expect(traces[0].line).toMatchObject({ color: lightenColor("#123456", 0.15) });
         expect(traces[0].line).toMatchObject({ width: 0.75 });
         expect(traces[0].opacity).toBe(0.35);
-        expect(traces[1].line).toMatchObject({ color: "#abcdef" });
+        expect(traces[1].line).toMatchObject({ color: lightenColor("#abcdef", 0.15) });
+    });
+
+    it("highlights the realization with full opacity, color and width, and keeps the others lightened", () => {
+        const builder = new RelPermPlotBuilder(
+            {
+                getEntries: () => [
+                    makeCurveEntry([0, 1, 1]),
+                    { ...makeCurveEntry([0, 1, 1]), realization: 1 },
+                    { ...makeCurveEntry([0, 1, 1]), realization: 2 },
+                ],
+            },
+            [makeRegularEnsemble(ENSEMBLE_IDENT, "#123456")],
+            makeDefaultColorSet(),
+        );
+
+        const traces = builder.makeIndividualRealizationTraces(ColorBy.ENSEMBLE, GroupBy.NONE, new Set(), 1);
+
+        // The highlighted trace is placed last, to be drawn on top
+        const highlighted = traces[2];
+        expect(highlighted.opacity).toBe(1);
+        expect(highlighted.line).toMatchObject({ color: "#123456", width: HIGHLIGHTED_TRACE_LINE_WIDTH });
+        for (const trace of traces.slice(0, 2)) {
+            expect(trace.opacity).toBe(0.35);
+            expect(trace.line).toMatchObject({ color: lightenColor("#123456", 0.15), width: 0.75 });
+        }
     });
 
     it("can render statistic lines without a fan", () => {

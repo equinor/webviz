@@ -85,25 +85,22 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
                       shownLegendColorByValues,
                   )
                 : []),
+            // Highlighting only applies to the individual realizations
+            ...(visualizationSettings.showIndividualRealizations
+                ? plotBuilder.makeIndividualRealizationTraces(
+                      visualizationSettings.colorBy,
+                      visualizationSettings.groupBy,
+                      shownLegendColorByValues,
+                      highlightedRealization,
+                  )
+                : []),
+            // Statistic lines are drawn on top of the individual realizations
             ...(visualizationSettings.showStatisticalLines
                 ? plotBuilder.makeStatisticLineTraces(
                       visualizationSettings.colorBy,
                       visualizationSettings.groupBy,
                       visualizationSettings.selectedStatistics,
                       shownLegendColorByValues,
-                  )
-                : []),
-            // A highlighted realization is shown even when the individual realizations are hidden
-            ...(visualizationSettings.showIndividualRealizations || highlightedRealization !== null
-                ? plotBuilder.makeIndividualRealizationTraces(
-                      visualizationSettings.colorBy,
-                      visualizationSettings.groupBy,
-                      shownLegendColorByValues,
-                      highlightedRealization,
-                      !visualizationSettings.showIndividualRealizations,
-                      // Only while highlighting - otherwise the individual realizations keep their regular color
-                      highlightedRealization !== null &&
-                          (visualizationSettings.showStatisticalLines || visualizationSettings.showStatisticalFan),
                   )
                 : []),
         ];

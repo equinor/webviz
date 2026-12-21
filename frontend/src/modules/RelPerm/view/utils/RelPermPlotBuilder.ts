@@ -1,4 +1,3 @@
-import { formatHex, hsl as toHsl } from "culori";
 import type { Layout, ScatterData } from "plotly.js";
 
 import type { RegularEnsemble } from "@framework/RegularEnsemble";
@@ -7,6 +6,7 @@ import type { ColorSet } from "@lib/utils/ColorSet";
 import type { Size2D } from "@lib/utils/geometry";
 import { makeDistinguishableEnsembleDisplayName } from "@modules/_shared/ensembleNameUtils";
 import { computeP50, computeReservesP10, computeReservesP90 } from "@modules/_shared/utils/math/statistics";
+import { HIGHLIGHTED_TRACE_LINE_WIDTH, lightenColor } from "@modules/_shared/utils/plotly/realizationHighlight";
 
 import {
     ColorBy,
@@ -94,8 +94,6 @@ export class RelPermPlotBuilder {
         groupBy: GroupBy,
         shownLegendColorByValues = new Set<string>(),
         highlightedRealization: number | null = null,
-        onlyShowHighlighted = false,
-        useIncreasedBrightness = false,
     ): Partial<ScatterData>[] {
         const colorByValueMap = this.makeColorByValueMap(colorBy);
         const subplotIndexMap = this.makeSubplotIndexMap(groupBy);
@@ -112,11 +110,6 @@ export class RelPermPlotBuilder {
         for (const entry of entries) {
             const isHighlighted =
                 activeHighlightedRealization !== null && entry.realization === activeHighlightedRealization;
-            if (onlyShowHighlighted && !isHighlighted) {
-                continue;
-            }
-
-            const isDimmed = activeHighlightedRealization !== null && !isHighlighted;
             const colorByValue = this.makeColorByValue(entry, colorBy);
             const baseColor = colorByValueMap.get(colorByValue) ?? this._colorSet.getFirstColor();
             const ensembleDisplayName = this.makeEnsembleDisplayName(entry.ensembleIdent);
@@ -133,11 +126,11 @@ export class RelPermPlotBuilder {
                 name: this.makeColorByDisplayName(entry, colorBy),
                 legendgroup: colorByValue,
                 showlegend: showLegend,
-                opacity: isDimmed ? 0.3 : isHighlighted ? 1 : 0.35,
+                opacity: isHighlighted ? 1 : 0.35,
                 line: {
-                    // Lighter than the statistics, which keep the regular color
-                    color: useIncreasedBrightness ? scaleColorLightness(baseColor, 1.15) : baseColor,
-                    width: isHighlighted ? 2.5 : 0.75,
+                    // Lightened at all times, so the colors don't change when a realization gets highlighted
+                    color: isHighlighted ? baseColor : lightenColor(baseColor, 0.15),
+                    width: isHighlighted ? HIGHLIGHTED_TRACE_LINE_WIDTH : 0.75,
                 },
                 hovertemplate:
                     `<b>${entry.curveName}</b>` +
@@ -574,14 +567,6 @@ function getStatisticLineDash(statistic: RelPermStatistic): NonNullable<ScatterD
 
 function arraysAreEqual(left: number[], right: number[]): boolean {
     return left.length === right.length && left.every((value, index) => value === right[index]);
-}
-
-function scaleColorLightness(color: string, scale: number): string {
-    const hsl = toHsl(color);
-    if (!hsl) {
-        return color;
-    }
-    return formatHex({ ...hsl, l: Math.min(1, (hsl.l ?? 0) * scale) }) ?? color;
 }
 
 function makeTransparentColor(color: string, opacity: number): string {

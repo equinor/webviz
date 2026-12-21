@@ -9,6 +9,8 @@ export const DIMMED_POINT_LIGHTNESS = 0.2;
 export const HIGHLIGHTED_POINT_SIZE = 14;
 /** Size of a highlighted point in box, violin and rug traces, whose points are smaller */
 export const HIGHLIGHTED_SMALL_POINT_SIZE = 9;
+/** Line width of the highlighted realization's line trace */
+export const HIGHLIGHTED_TRACE_LINE_WIDTH = 3;
 /** Width of the border around a highlighted point */
 export const HIGHLIGHTED_BORDER_WIDTH = 2;
 /** Width of a highlighted line in a rug trace */
