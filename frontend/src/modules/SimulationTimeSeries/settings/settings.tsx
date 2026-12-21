@@ -5,6 +5,8 @@ import { useAtom, useAtomValue } from "jotai";
 import { Frequency_api, StatisticFunction_api } from "@api";
 import { EnsemblePicker } from "@framework/components/EnsemblePicker";
 import { ParameterListFilter } from "@framework/components/ParameterListFilter";
+import { DashboardControlledSetting } from "@framework/DashboardSettings/components/DashboardControlledSetting";
+import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 import type { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
 import type { Parameter } from "@framework/EnsembleParameters";
 import { ParameterIdent } from "@framework/EnsembleParameters";
@@ -76,7 +78,7 @@ import { useMakeSettingsStatusWriterMessages } from "./hooks/useMakeSettingsStat
 
 export function Settings(props: ModuleSettingsProps<Interfaces>) {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
-    const effectiveTimestampUtcMs = props.settingsContext.useViewToSettingsInterfaceValue("effectiveTimestampUtcMs");
+    const effectiveTimestamp = props.settingsContext.useViewToSettingsInterfaceValue("effectiveTimestampUtcMs");
 
     const [resampleFrequency, setResamplingFrequency] = useAtom(resampleFrequencyAtom);
     const [groupBy, setGroupBy] = useAtom(groupByAtom);
@@ -442,20 +444,34 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
                             size="small"
                         />
                     </Setting.Field>
-                    <Setting.Field
+                    <DashboardControlledSetting
                         label="Selected timestamp"
-                        contentClassName="flex"
-                        help={{
-                            content:
-                                "The timestamp currently active in the view, from a click in the plot or the dashboard setting (read-only). Enable the marker and click in the plot to select a new one.",
-                        }}
+                        value={effectiveTimestamp.value}
+                        isValueValidHere={effectiveTimestamp.isValidInContext}
+                        controlledBy={TIME_DASHBOARD_SETTING}
+                        isControlled={effectiveTimestamp.isDashboardControlled}
                     >
-                        <span className="text-sm">
-                            {effectiveTimestampUtcMs === null
-                                ? "None"
-                                : timestampUtcMsToCompactIsoString(effectiveTimestampUtcMs)}
-                        </span>
-                    </Setting.Field>
+                        {function renderTimestampField(label, wrapSetting) {
+                            return (
+                                <Setting.Field
+                                    label={label}
+                                    contentClassName="flex"
+                                    help={{
+                                        content:
+                                            "The timestamp currently active in the view, from a click in the plot or the dashboard setting (read-only). Enable the marker and click in the plot to select a new one.",
+                                    }}
+                                >
+                                    {wrapSetting(
+                                        <span className="text-sm">
+                                            {effectiveTimestamp.value === null
+                                                ? "None"
+                                                : timestampUtcMsToCompactIsoString(effectiveTimestamp.value)}
+                                        </span>,
+                                    )}
+                                </Setting.Field>
+                            );
+                        }}
+                    </DashboardControlledSetting>
                 </Setting.Section>
             </Setting.Panel>
         </Setting.ScrollArea>

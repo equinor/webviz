@@ -25,7 +25,7 @@ import type {
     VectorSpec,
     VisualizationMode,
 } from "./typesAndEnums";
-import { effectiveTimestampUtcMsAtom } from "./view/atoms/dashboardSettingAtoms";
+import { effectiveTimestampUtcMsAtom, isTimestampDashboardControlledAtom } from "./view/atoms/dashboardSettingAtoms";
 
 export type SettingsToViewInterface = {
     groupBy: GroupBy;
@@ -46,7 +46,11 @@ export type SettingsToViewInterface = {
 };
 
 export type ViewToSettingsInterface = {
-    effectiveTimestampUtcMs: number | null;
+    effectiveTimestampUtcMs: {
+        value: number | null;
+        isValidInContext: boolean;
+        isDashboardControlled: boolean;
+    };
 };
 
 export type Interfaces = {
@@ -99,6 +103,11 @@ export const settingsToViewInterfaceInitialization: InterfaceInitialization<Sett
 
 export const viewToSettingsInterfaceInitialization: InterfaceInitialization<ViewToSettingsInterface> = {
     effectiveTimestampUtcMs: (get) => {
-        return get(effectiveTimestampUtcMsAtom).value;
+        const effectiveTimestamp = get(effectiveTimestampUtcMsAtom);
+        return {
+            value: effectiveTimestamp.value,
+            isValidInContext: effectiveTimestamp.isValidInContext,
+            isDashboardControlled: get(isTimestampDashboardControlledAtom),
+        };
     },
 };

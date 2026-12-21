@@ -8,7 +8,11 @@ import { isInvalidStatisticsResampleFrequency } from "@modules/SimulationTimeSer
 import type { VectorHexColorMap } from "../../typesAndEnums";
 import { VisualizationMode } from "../../typesAndEnums";
 import { resampleFrequencyAtom } from "../atoms/baseAtoms";
-import { effectiveTimestampUtcMsAtom, highlightedRealizationAtom } from "../atoms/dashboardSettingAtoms";
+import {
+    effectiveTimestampUtcMsAtom,
+    highlightedRealizationAtom,
+    isTimestampDashboardControlledAtom,
+} from "../atoms/dashboardSettingAtoms";
 import {
     loadedRegularEnsembleVectorSpecificationsAndHistoricalDataAtom,
     loadedVectorSpecificationsAndObservationDataAtom,
@@ -52,7 +56,11 @@ export function usePlotBuilder(
 
     const colorByParameter = viewContext.useSettingsToViewInterfaceValue("colorByParameter");
     const showTimestampMarker = viewContext.useSettingsToViewInterfaceValue("showTimestampMarker");
-    const effectiveTimestampUtcMs = useAtomValue(effectiveTimestampUtcMsAtom).value;
+    const effectiveTimestamp = useAtomValue(effectiveTimestampUtcMsAtom);
+    const isTimestampDashboardControlled = useAtomValue(isTimestampDashboardControlledAtom);
+    // The marker is left out when the dashboard time is outside the plot data
+    const effectiveTimestampUtcMs =
+        !isTimestampDashboardControlled || effectiveTimestamp.isValidInContext ? effectiveTimestamp.value : null;
     const highlightedRealization = useAtomValue(highlightedRealizationAtom);
 
     // Do not assemble plot for invalid statistical resampling frequency
