@@ -1,14 +1,10 @@
 import React from "react";
 
-import { Input, Warning } from "@mui/icons-material";
-
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { KeyKind } from "@framework/types/dataChannnel";
-import { Tag } from "@lib/components/Tag";
 import { useElementSize } from "@lib/hooks/useElementSize";
-import type { Size2D } from "@lib/utils/geometry";
-import { ContentWarning } from "@modules/_shared/components/ContentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { Plot } from "@modules/_shared/components/Plot";
 import { getVaryingNumericParameters } from "@modules/_shared/parameterUtils";
 import type { ResponseData } from "@modules/_shared/rankParameter";
@@ -19,18 +15,11 @@ import type { Interfaces } from "../interfaces";
 import { ParallelCoordinatesFigure } from "./utils/parallelCoordinatesFigure";
 
 export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfaces>) {
-    const [isPending, startTransition] = React.useTransition();
-    const [content, setContent] = React.useState<React.ReactNode>(null);
-    const [revNumberResponse, setRevNumberResponse] = React.useState<number>(0);
-    const [prevNumParams, setPrevNumParams] = React.useState<number>(10);
-    const [prevCorrCutOff, setPrevCorrCutOff] = React.useState<number>(0.0);
-    const [prevSize, setPrevSize] = React.useState<Size2D | null>(null);
-
     const numParams = viewContext.useSettingsToViewInterfaceValue("numParams");
     const corrCutOff = viewContext.useSettingsToViewInterfaceValue("corrCutOff");
     const ensembleSet = workbenchSession.getEnsembleSet();
 
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
 
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
     const wrapperDivSize = useElementSize(wrapperDivRef);
@@ -40,99 +29,87 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
         expectedKindsOfKeys: [KeyKind.REALIZATION],
     });
 
-    statusWriter.setLoading(isPending || receiverResponse.isPending);
+    statusWriter.setLoading(receiverResponse.isPending);
 
-    if (
-        receiverResponse.revisionNumber !== revNumberResponse ||
-        numParams !== prevNumParams ||
-        corrCutOff !== prevCorrCutOff ||
-        wrapperDivSize !== prevSize
-    ) {
-        setRevNumberResponse(receiverResponse.revisionNumber);
-        setPrevNumParams(numParams);
-        setPrevCorrCutOff(corrCutOff);
+    const { warningMessage, responseData, rankedParametersData } = React.useMemo(
+        function prepareData() {
+            let warningMessage: string | null = null;
+            let responseData: ResponseData | null = null;
+            let rankedParametersData: ReturnType<typeof getRankedParameterData> | null = null;
 
-        setPrevSize(wrapperDivSize);
-
-        startTransition(function makeContent() {
-            if (!receiverResponse.channel) {
-                setContent(
-                    <ContentWarning>
-                        <span>
-                            Data channel required for use. Add a main module to the workbench and use the data channels
-                            icon <Input fontSize="small" />
-                        </span>
-                        <Tag label="Response" />
-                    </ContentWarning>,
-                );
-                return;
+            const channel = receiverResponse.channel;
+            if (!channel) {
+                return {
+                    warningMessage:
+                        "Data channel required for use. Add a main module to the workbench and use the data channels icon to connect the Response channel.",
+                    responseData,
+                    rankedParametersData,
+                };
+            }
+            if (channel.contents.length === 0) {
+                return {
+                    warningMessage: `No data on ${receiverResponse.displayName}`,
+                    responseData,
+                    rankedParametersData,
+                };
+            }
+            if (channel.contents.length > 1) {
+                return {
+                    warningMessage: "Only one channel is supported. Please select a single channel.",
+                    responseData,
+                    rankedParametersData,
+                };
             }
 
-            if (receiverResponse.channel.contents.length === 0) {
-                setContent(
-                    <ContentWarning>
-                        No data on <Tag label={receiverResponse.displayName} />
-                    </ContentWarning>,
-                );
-                return;
-            }
-            if (receiverResponse.channel.contents.length > 1) {
-                setContent(
-                    <ContentWarning>
-                        <Warning fontSize="large" className="mb-sm" />
-                        Only one channel is supported. Please select a single channel.
-                    </ContentWarning>,
-                );
-                return;
-            }
-            const responseChannelData = receiverResponse.channel.contents[0];
-            const ensembleIdentString = responseChannelData.metaData.ensembleIdentString;
-            const ensemble = ensembleSet.findEnsembleByIdentString(ensembleIdentString);
+            const responseChannelData = channel.contents[0];
+            const ensemble = ensembleSet.findEnsembleByIdentString(responseChannelData.metaData.ensembleIdentString);
+            const parameters = ensemble ? getVaryingNumericParameters(ensemble) : null;
 
             if (!ensemble) {
-                setContent(
-                    <ContentWarning>
-                        <p>Invalid ensemble detected in the data channel.</p>
-                        <p>Unable to compute parameter correlations.</p>
-                    </ContentWarning>,
-                );
-                return;
+                warningMessage =
+                    "Invalid ensemble detected in the data channel. Unable to compute parameter correlations.";
             }
-            const parameters = getVaryingNumericParameters(ensemble);
-
-            if (!parameters) {
-                setContent(
-                    <ContentWarning>
-                        <Warning fontSize="large" className="mb-sm" />
-                        No parameters found in ensemble
-                    </ContentWarning>,
-                );
-                return;
+            if (ensemble && !parameters) {
+                warningMessage = "No parameters found in ensemble";
             }
-            const responseData: ResponseData = {
-                realizations: responseChannelData.dataArray.map((dataPoint) => dataPoint.key as number),
-                values: responseChannelData.dataArray.map((dataPoint) => dataPoint.value as number),
-                displayName: responseChannelData.displayName,
-            };
+            if (parameters) {
+                responseData = {
+                    realizations: responseChannelData.dataArray.map((dataPoint) => dataPoint.key as number),
+                    values: responseChannelData.dataArray.map((dataPoint) => dataPoint.value as number),
+                    displayName: responseChannelData.displayName,
+                };
+                const rankedParameterCorrelations = createRankedParameterCorrelations(
+                    parameters,
+                    responseData,
+                    numParams,
+                    corrCutOff,
+                );
+                rankedParametersData = getRankedParameterData(rankedParameterCorrelations, parameters);
+            }
 
-            const rankedParameterCorrelations = createRankedParameterCorrelations(
-                parameters,
-                responseData,
-                numParams,
-                corrCutOff,
-            );
-            const rankedParametersData = getRankedParameterData(rankedParameterCorrelations, parameters);
+            return { warningMessage, responseData, rankedParametersData };
+        },
+        // The channel object is recreated every render, so the revision number tracks changes to its data
+        // eslint-disable-next-line @eslint-react/exhaustive-deps
+        [receiverResponse.revisionNumber, receiverResponse.displayName, ensembleSet, numParams, corrCutOff],
+    );
+
+    // Only the figure depends on the size, so resizing doesn't compute the correlations again
+    const content = React.useMemo(
+        function makeContent() {
+            if (!responseData || !rankedParametersData) {
+                return null;
+            }
             const figure = new ParallelCoordinatesFigure(wrapperDivSize);
             figure.addPlot(responseData, rankedParametersData, {});
-
-            setContent(<Plot data={figure.makePlotData()} layout={figure.makePlotLayout()} />);
-            return;
-        });
-    }
+            return <Plot data={figure.makePlotData()} layout={figure.makePlotLayout()} />;
+        },
+        [responseData, rankedParametersData, wrapperDivSize],
+    );
 
     return (
         <div className="h-full w-full" ref={wrapperDivRef}>
-            {content}
+            <ContentMessageWrapper warningMessage={warningMessage ?? undefined}>{content}</ContentMessageWrapper>
         </div>
     );
 }
