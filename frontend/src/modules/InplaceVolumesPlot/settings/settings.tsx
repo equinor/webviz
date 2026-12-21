@@ -1,22 +1,25 @@
-import type React from "react";
+import React from "react";
 
 import { useAtom, useAtomValue } from "jotai";
 
 import { useApplyInitialSettingsToState } from "@framework/InitialSettings";
 import type { ModuleSettingsProps } from "@framework/Module";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import type { InplaceVolumesFilterSettings } from "@framework/types/inplaceVolumesFilterSettings";
 import { filterEnsembleIdentsByType } from "@framework/utils/ensembleIdentUtils";
+import { useLogQueries } from "@framework/utils/queryLogging";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { Combobox } from "@lib/components/Combobox";
 import type { ComboboxItem } from "@lib/components/Combobox/types";
+import type { FieldAnnotations } from "@lib/components/Setting";
 import { Setting } from "@lib/components/Setting";
 import { InplaceVolumesFilterComponent } from "@modules/_shared/components/InplaceVolumesFilterComponent";
 import { useMakePersistableFixableAtomAnnotations } from "@modules/_shared/hooks/useMakePersistableFixableAtomAnnotations";
 import { IndexValueCriteria } from "@modules/_shared/InplaceVolumes/TableDefinitionsAccessor";
 import { createHoverTextForVolume } from "@modules/_shared/InplaceVolumes/volumeStringUtils";
-import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import type { Interfaces } from "../interfaces";
 import { PlotType, plotTypeToStringMapping } from "../typesAndEnums";
@@ -40,7 +43,7 @@ const DEBOUNCE_TIME_MS = 1500;
 
 export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNode {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
-    const statusWriter = useSettingsStatusWriter(props.settingsContext);
+    const statusWriter = useStatusWriter(props.settingsContext);
 
     const tableDefinitionsQueryResult = useAtomValue(tableDefinitionsQueryAtom);
     const tableDefinitionsAccessor = useAtomValue(tableDefinitionsAccessorAtom);
@@ -63,7 +66,8 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
     const [selectedPlotType, setSelectedPlotType] = useAtom(selectedPlotTypeAtom);
     const [selectedIndexValueCriteria, setSelectedIndexValueCriteria] = useAtom(selectedIndexValueCriteriaAtom);
 
-    propagateAllApiErrorsToStatusWriter(tableDefinitionsQueryResult.errors, statusWriter);
+    reportQueryErrors(statusWriter, tableDefinitionsQueryResult.queryResults);
+    useLogQueries(props.settingsContext, tableDefinitionsQueryResult.queryResults);
 
     useApplyInitialSettingsToState(
         props.initialSettings,
@@ -167,9 +171,25 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
         </Setting.Section>
     );
 
+    const annotationsStatusWriter = useStatusWriter(props.settingsContext, { resetOnRender: false });
+
+    const handlePanelAnnotationsChange = React.useCallback(
+        function handlePanelAnnotationsChange(annotations: FieldAnnotations) {
+            annotationsStatusWriter.set(
+                Object.entries(annotations).flatMap(([fieldId, fieldAnnotations]) => {
+                    const error = fieldAnnotations.find((annotation) => annotation.type === "error");
+                    return error
+                        ? [{ category: StatusCategory.ACTION_REQUIRED, key: fieldId, message: error.message }]
+                        : [];
+                }),
+            );
+        },
+        [annotationsStatusWriter],
+    );
+
     return (
         <Setting.ScrollArea>
-            <Setting.Panel>
+            <Setting.Panel onAnnotationsChange={handlePanelAnnotationsChange}>
                 <InplaceVolumesFilterComponent
                     debounceMs={DEBOUNCE_TIME_MS}
                     ensembleSet={ensembleSet}

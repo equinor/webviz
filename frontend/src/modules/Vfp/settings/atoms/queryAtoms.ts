@@ -4,19 +4,19 @@ import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 
 import {
     selectedEnsembleIdentAtom,
-    selectedRealizationNumberAtom,
+    effectiveRealizationNumberAtom,
     selectedVfpTableNumberAtom,
     selectedVfpTypeAtom,
 } from "./persistableFixableAtoms";
 
 export const vfpTableQueryAtom = atomWithQuery((get) => {
     const selectedEnsembleIdent = get(selectedEnsembleIdentAtom);
-    const selectedRealizationNumber = get(selectedRealizationNumberAtom);
+    const effectiveRealizationNumber = get(effectiveRealizationNumberAtom);
     const selectedVfpType = get(selectedVfpTypeAtom);
     const selectedVfpTableNumber = get(selectedVfpTableNumberAtom);
 
     const ensembleIdent = selectedEnsembleIdent.value;
-    const realizationNumber = selectedRealizationNumber.value;
+    const realizationNumber = effectiveRealizationNumber.value;
     const vfpType = selectedVfpType.value;
     const vfpTableNumber = selectedVfpTableNumber.value;
 
@@ -31,11 +31,12 @@ export const vfpTableQueryAtom = atomWithQuery((get) => {
                 ...makeCacheBustingQueryParam(ensembleIdent),
             },
         }),
+        meta: { label: "VFP table data" },
         enabled: Boolean(
             ensembleIdent?.getCaseUuid() &&
                 ensembleIdent?.getEnsembleName() &&
                 selectedEnsembleIdent.isValidInContext &&
-                selectedRealizationNumber.isValidInContext &&
+                effectiveRealizationNumber.isValidInContext &&
                 realizationNumber !== null &&
                 selectedVfpType.isValidInContext &&
                 vfpType !== null &&
@@ -48,10 +49,10 @@ export const vfpTableQueryAtom = atomWithQuery((get) => {
 
 export const vfpTablesQueryAtom = atomWithQuery((get) => {
     const selectedEnsembleIdent = get(selectedEnsembleIdentAtom);
-    const selectedRealizationNumber = get(selectedRealizationNumberAtom);
+    const effectiveRealizationNumber = get(effectiveRealizationNumberAtom);
 
     const ensembleIdent = selectedEnsembleIdent.value;
-    const realizationNumber = selectedRealizationNumber.value;
+    const realizationNumber = effectiveRealizationNumber.value;
 
     const query = {
         ...getVfpTablesOptions({
@@ -62,12 +63,13 @@ export const vfpTablesQueryAtom = atomWithQuery((get) => {
                 ...makeCacheBustingQueryParam(ensembleIdent),
             },
         }),
+        meta: { label: "VFP table numbers" },
         // Persisted/template values are returned unchanged even when invalid, so gate on isValidInContext.
         enabled: Boolean(
             ensembleIdent?.getCaseUuid() &&
                 ensembleIdent?.getEnsembleName() &&
                 selectedEnsembleIdent.isValidInContext &&
-                selectedRealizationNumber.isValidInContext &&
+                effectiveRealizationNumber.isValidInContext &&
                 realizationNumber !== null,
         ),
     };
