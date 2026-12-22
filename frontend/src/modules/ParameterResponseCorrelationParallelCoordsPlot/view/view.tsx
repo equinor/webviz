@@ -14,6 +14,12 @@ import type { Interfaces } from "../interfaces";
 
 import { ParallelCoordinatesFigure } from "./utils/parallelCoordinatesFigure";
 
+type ContentMessages = {
+    error?: string;
+    warning?: string;
+    actionRequired?: string;
+};
+
 export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfaces>) {
     const numParams = viewContext.useSettingsToViewInterfaceValue("numParams");
     const corrCutOff = viewContext.useSettingsToViewInterfaceValue("corrCutOff");
@@ -31,68 +37,64 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
 
     statusWriter.setLoading(receiverResponse.isPending);
 
-    const { warningMessage, responseData, rankedParametersData } = React.useMemo(
+    const { contentMessages, responseData, rankedParametersData } = React.useMemo(
         function prepareData() {
-            let warningMessage: string | null = null;
+            const contentMessages: ContentMessages = {};
             let responseData: ResponseData | null = null;
             let rankedParametersData: ReturnType<typeof getRankedParameterData> | null = null;
 
             const channel = receiverResponse.channel;
             if (!channel) {
-                return {
-                    warningMessage:
-                        "Data channel required for use. Add a main module to the workbench and use the data channels icon to connect the Response channel.",
-                    responseData,
-                    rankedParametersData,
-                };
+                contentMessages.actionRequired =
+                    "Data channel required for use. Add a main module to the workbench and use the data channels icon to connect the Response channel.";
+                return { contentMessages, responseData, rankedParametersData };
             }
             if (channel.contents.length === 0) {
-                return {
-                    warningMessage: `No data on ${receiverResponse.displayName}`,
-                    responseData,
-                    rankedParametersData,
-                };
+                contentMessages.warning = `No data on ${receiverResponse.displayName}`;
+                return { contentMessages, responseData, rankedParametersData };
             }
             if (channel.contents.length > 1) {
-                return {
-                    warningMessage: "Only one channel is supported. Please select a single channel.",
-                    responseData,
-                    rankedParametersData,
-                };
+                contentMessages.warning =
+                    "Only one response is supported. Please select a single response in the connected module.";
+                return { contentMessages, responseData, rankedParametersData };
             }
 
             const responseChannelData = channel.contents[0];
             const ensemble = ensembleSet.findEnsembleByIdentString(responseChannelData.metaData.ensembleIdentString);
-            const parameters = ensemble ? getVaryingNumericParameters(ensemble) : null;
-
             if (!ensemble) {
-                warningMessage =
+                contentMessages.error =
                     "Invalid ensemble detected in the data channel. Unable to compute parameter correlations.";
+                return { contentMessages, responseData, rankedParametersData };
             }
-            if (ensemble && !parameters) {
-                warningMessage = "No parameters found in ensemble";
-            }
-            if (parameters) {
-                responseData = {
-                    realizations: responseChannelData.dataArray.map((dataPoint) => dataPoint.key as number),
-                    values: responseChannelData.dataArray.map((dataPoint) => dataPoint.value as number),
-                    displayName: responseChannelData.displayName,
-                };
-                const rankedParameterCorrelations = createRankedParameterCorrelations(
-                    parameters,
-                    responseData,
-                    numParams,
-                    corrCutOff,
-                );
-                rankedParametersData = getRankedParameterData(rankedParameterCorrelations, parameters);
+            const parameters = getVaryingNumericParameters(ensemble);
+            if (!parameters) {
+                contentMessages.warning = "No varying numeric parameters found in ensemble";
+                return { contentMessages, responseData, rankedParametersData };
             }
 
-            return { warningMessage, responseData, rankedParametersData };
+            responseData = {
+                realizations: responseChannelData.dataArray.map((dataPoint) => dataPoint.key as number),
+                values: responseChannelData.dataArray.map((dataPoint) => dataPoint.value as number),
+                displayName: responseChannelData.displayName,
+            };
+            const rankedParameterCorrelations = createRankedParameterCorrelations(
+                parameters,
+                responseData,
+                numParams,
+                corrCutOff,
+            );
+            rankedParametersData = getRankedParameterData(rankedParameterCorrelations, parameters);
+
+            return { contentMessages, responseData, rankedParametersData };
         },
         // The channel object is recreated every render, so the revision number tracks changes to its data
         // eslint-disable-next-line @eslint-react/exhaustive-deps
         [receiverResponse.revisionNumber, receiverResponse.displayName, ensembleSet, numParams, corrCutOff],
     );
+
+    if (contentMessages.error) {
+        statusWriter.addError(contentMessages.error, { log: true });
+    }
 
     // Only the figure depends on the size, so resizing doesn't compute the correlations again
     const content = React.useMemo(
@@ -109,7 +111,13 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
 
     return (
         <div className="h-full w-full" ref={wrapperDivRef}>
-            <ContentMessageWrapper warningMessage={warningMessage ?? undefined}>{content}</ContentMessageWrapper>
+            <ContentMessageWrapper
+                errorMessage={contentMessages.error}
+                actionRequiredMessage={contentMessages.actionRequired}
+                warningMessage={contentMessages.warning}
+            >
+                {content}
+            </ContentMessageWrapper>
         </div>
     );
 }
