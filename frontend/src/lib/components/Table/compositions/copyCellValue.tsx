@@ -8,6 +8,7 @@ import { useTimeoutFunction } from "@lib/hooks/useTimeoutFunction";
 import { resolveClassNames } from "@lib/utils/resolveClassNames";
 
 export type CopyCellValueProps = {
+    tabIndex?: number;
     onCopyRequested: () => string;
     children: React.ReactNode;
 };
@@ -85,6 +86,7 @@ export function CopyCellValue(props: CopyCellValueProps): React.ReactNode {
                         variant="contained"
                         round
                         iconOnly
+                        tabIndex={props.tabIndex}
                     >
                         {status === "idle" && <ContentPaste fontSize="inherit" />}
                         {status === "success" && <AssignmentTurnedIn fontSize="inherit" />}

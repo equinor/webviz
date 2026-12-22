@@ -44,7 +44,7 @@ export function PendingRow(): React.ReactNode {
     const tableColumnContext = useTableColumnContext();
 
     return (
-        <Table.Row layoutClassName="--pending-row" title="Data is pending..." selectable={false}>
+        <Table.Row layoutClassName="--pending-row" title="Data is pending..." selectable={false} hideCheckboxCell>
             {range(tableColumnContext.leafCount).map((i) => (
                 <PendingCell key={i} />
             ))}
