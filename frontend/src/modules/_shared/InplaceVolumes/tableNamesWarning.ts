@@ -9,7 +9,12 @@ import { makeUniqueTableNamesIntersection, type TableDefinitionsForEnsembleIdent
 export function makeTableNamesWarning(
     tableDefinitionsPerEnsembleIdent: TableDefinitionsForEnsembleIdent[],
     ensembleSet: EnsembleSet,
+    isLoading?: boolean,
 ): string | null {
+    if (isLoading) {
+        return null;
+    }
+
     const ensemblesWithoutTables = tableDefinitionsPerEnsembleIdent.filter((el) => el.tableDefinitions.length === 0);
 
     if (ensemblesWithoutTables.length > 0) {

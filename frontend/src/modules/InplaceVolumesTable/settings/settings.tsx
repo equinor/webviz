@@ -280,9 +280,7 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
                     sensitivityCasesAnnotations={selectedSensitivityCasesAnnotations}
                     ensembleDataWarning={[
                         sensitivityMode.kind === "blocked" ? SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE : null,
-                        tableDefinitionsQuery.isLoading
-                            ? null
-                            : makeTableNamesWarning(tableDefinitionsQuery.data, ensembleSet),
+                        makeTableNamesWarning(tableDefinitionsQuery.data, ensembleSet, tableDefinitionsQuery.isLoading),
                     ]
                         .filter(Boolean)
                         .join(" ")}

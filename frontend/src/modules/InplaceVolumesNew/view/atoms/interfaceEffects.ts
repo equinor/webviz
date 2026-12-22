@@ -3,6 +3,7 @@ import type { SettingsToViewInterface } from "@modules/InplaceVolumesNew/interfa
 
 import {
     areTableDefinitionSelectionsValidAtom,
+    areTableNamesAvailableAtom,
     colorByAtom,
     filterAtom,
     isSensitivityEnsembleSelectionBlockedAtom,
@@ -41,6 +42,9 @@ export const settingsToViewInterfaceEffects: InterfaceEffects<SettingsToViewInte
     (getInterfaceValue, setAtomValue) => {
         const areTableDefinitionSelectionsValid = getInterfaceValue("areTableDefinitionSelectionsValid");
         setAtomValue(areTableDefinitionSelectionsValidAtom, areTableDefinitionSelectionsValid);
+    },
+    (getInterfaceValue, setAtomValue) => {
+        setAtomValue(areTableNamesAvailableAtom, getInterfaceValue("areTableNamesAvailable"));
     },
     (getInterfaceValue, setAtomValue) => {
         setAtomValue(sensitivitySelectionAtom, getInterfaceValue("sensitivitySelection"));

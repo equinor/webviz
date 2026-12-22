@@ -3,7 +3,6 @@ import type React from "react";
 import { useAtom, useAtomValue } from "jotai";
 
 import type { ModuleSettingsProps } from "@framework/Module";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
 import type { InplaceVolumesFilterSettings } from "@framework/types/inplaceVolumesFilterSettings";
 import { FIXUP } from "@framework/utils/atomUtils";
 import { areEnsembleIdentListsEqual } from "@framework/utils/ensembleIdentUtils";
@@ -23,9 +22,9 @@ import {
     SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE,
 } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
 import { IndexValueCriteria } from "@modules/_shared/InplaceVolumes/TableDefinitionsAccessor";
+import { makeTableNamesWarning } from "@modules/_shared/InplaceVolumes/tableNamesWarning";
 import { FLUID_SPECIFIC_RESULT_NAMES, TableOriginKey } from "@modules/_shared/InplaceVolumes/types";
 import { createHoverTextForVolume } from "@modules/_shared/InplaceVolumes/volumeStringUtils";
-import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
 
 import type { Interfaces } from "../interfaces";
 import { PlotType, plotTypeToStringMapping, type InplaceVolumesPlotOptions } from "../typesAndEnums";
@@ -54,15 +53,15 @@ import {
 } from "./atoms/persistableFixableAtoms";
 import { tableDefinitionsQueryAtom } from "./atoms/queryAtoms";
 import { HistogramTypeInfoContent } from "./components/HistogramTypeInfoContent";
+import { useMakeSettingsStatusWriterMessages } from "./hooks/useMakeSettingsStatusWriterMessages";
 import { makeColorByOptions, makeSubplotByOptions } from "./utils/plotDimensionUtils";
 
 const DEBOUNCE_TIME_MS = 1500;
 
 export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNode {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
-    const statusWriter = useSettingsStatusWriter(props.settingsContext);
 
-    const tableDefinitionsQueryResult = useAtomValue(tableDefinitionsQueryAtom);
+    const tableDefinitionsQuery = useAtomValue(tableDefinitionsQueryAtom);
     const tableDefinitionsAccessor = useAtomValue(tableDefinitionsAccessorAtom);
     const sensitivityMode = useAtomValue(sensitivityModeAtom);
     const isSensitivityModeActive = sensitivityMode.kind === "active";
@@ -87,7 +86,9 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
     const [plotOptions, setPlotOptions] = useAtom(plotOptionsAtom);
     const [showTable, setShowTable] = useAtom(showTableAtom);
 
-    propagateAllApiErrorsToStatusWriter(tableDefinitionsQueryResult.errors, statusWriter);
+    const { handlePanelAnnotationsChange, handlePanelBannerMessagesChange } = useMakeSettingsStatusWriterMessages(
+        props.settingsContext,
+    );
 
     function handleFilterChange(newFilter: InplaceVolumesFilterSettings) {
         const haveEnsemblesChanged = !areEnsembleIdentListsEqual(
@@ -354,14 +355,17 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
 
     return (
         <Setting.ScrollArea>
-            <Setting.Panel>
+            <Setting.Panel
+                onAnnotationsChange={handlePanelAnnotationsChange}
+                onBannerMessagesChange={handlePanelBannerMessagesChange}
+            >
                 <InplaceVolumesFilterComponent
                     debounceMs={DEBOUNCE_TIME_MS}
                     ensembleSet={ensembleSet}
                     settingsContext={props.settingsContext}
                     workbenchSession={props.workbenchSession}
                     syncSettingsService={props.syncSettingsService}
-                    isPending={tableDefinitionsQueryResult.isLoading}
+                    isPending={tableDefinitionsQuery.isLoading}
                     availableTableNames={tableDefinitionsAccessor.getTableNamesIntersection()}
                     availableIndicesWithValues={tableDefinitionsAccessor.getCommonIndicesWithValues()}
                     selectedEnsembleIdents={selectedEnsembleIdents.value}
@@ -377,9 +381,12 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
                     }
                     selectedSensitivityCases={selectedSensitivityCases.value}
                     sensitivityCasesAnnotations={selectedSensitivityCasesAnnotations}
-                    ensembleDataWarning={
-                        sensitivityMode.kind === "blocked" ? SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE : undefined
-                    }
+                    ensembleDataWarning={[
+                        sensitivityMode.kind === "blocked" ? SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE : null,
+                        makeTableNamesWarning(tableDefinitionsQuery.data, ensembleSet, tableDefinitionsQuery.isLoading),
+                    ]
+                        .filter(Boolean)
+                        .join(" ")}
                     additionalSettings={plotSettings}
                     ensembleAnnotations={selectedEnsembleIdentsAnnotations}
                     tableNamesAnnotations={selectedTableNamesAnnotations}
