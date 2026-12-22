@@ -92,10 +92,6 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
         [receiverResponse.revisionNumber, receiverResponse.displayName, ensembleSet, numParams, corrCutOff],
     );
 
-    if (contentMessages.error) {
-        statusWriter.addError(contentMessages.error, { log: true });
-    }
-
     // Only the figure depends on the size, so resizing doesn't compute the correlations again
     const content = React.useMemo(
         function makeContent() {
