@@ -89,28 +89,27 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
             >();
             const skippedEnsembleNames: string[] = [];
             const contentMessages: ContentMessages = {};
-            const result = { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames };
 
             if (usedChannels.length === 0) {
                 contentMessages.actionRequired =
                     "Data channel required for use. Add a module supporting data channels to the dashboard and connect its response channels to this module.";
-                return result;
+                return { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames };
             }
             if (parameterIdents.length === 0) {
                 contentMessages.warning =
                     "No parameters selected or available. Please select parameters in the settings pane. " +
                     "If parameters are selected but not available, ensure that the connected ensembles have numeric and varying parameters.";
-                return result;
+                return { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames };
             }
             if (parameterIdents.length > MAX_NUMBER_OF_PARAMETERS_IN_MATRIX) {
                 contentMessages.warning =
                     `Too many parameters selected. Please select ${MAX_NUMBER_OF_PARAMETERS_IN_MATRIX} or fewer ` +
                     "parameters to display the correlation matrix.";
-                return result;
+                return { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames };
             }
             if (usedChannelsWithoutData.length === usedChannels.length) {
                 contentMessages.warning = "No data received on any of the channels.";
-                return result;
+                return { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames };
             }
 
             for (const response of usedChannels) {
@@ -127,11 +126,11 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
             if (ensembleIdentStrings.some((identString) => !ensembleSet.findEnsembleByIdentString(identString))) {
                 contentMessages.error =
                     "Invalid ensemble detected in the data channel. Unable to compute parameter correlations.";
-                return result;
+                return { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames };
             }
             if (ensembleIdentStrings.length > MAX_NUM_PLOTS) {
                 contentMessages.warning = `Too many plots to display. Due to performance limitations, the number of plots is limited to ${MAX_NUM_PLOTS}.`;
-                return result;
+                return { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames };
             }
 
             // Ensembles without varying numeric parameters are left out, so every remaining one has a plot
@@ -147,7 +146,7 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
                     "No parameter correlations to show: none of the ensembles has varying numeric parameters.";
             }
 
-            return result;
+            return { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames };
         },
         // The channel objects are recreated every render, so the revision numbers track changes to their data
         // eslint-disable-next-line @eslint-react/exhaustive-deps
