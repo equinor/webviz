@@ -136,9 +136,6 @@ export function View(props: ModuleViewProps<Interfaces>) {
         [receiverResponse.revisionNumber, receiverResponse.displayName, ensembleSet, numParams, corrCutOff],
     );
 
-    if (contentMessages.error) {
-        statusWriter.addError(contentMessages.error, { log: true });
-    }
     if (skippedChannelNames.length > 0) {
         statusWriter.addWarning(
             `Data without varying numeric parameters is not shown: ${skippedChannelNames.join(", ")}`,
