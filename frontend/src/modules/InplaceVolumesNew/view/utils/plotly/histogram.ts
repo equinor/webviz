@@ -2,10 +2,33 @@ import type { Dash, HistogramData, ScatterData } from "plotly.js";
 
 import { makeHistogramTrace } from "@modules/_shared/histogram";
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
-import { computeStatistics } from "@modules/_shared/utils/math/statistics";
+import { computeStatistics, type Statistics } from "@modules/_shared/utils/math/statistics";
+import {
+    orderPlotStatistics,
+    PLOT_STATISTIC_LABELS,
+    PLOT_STATISTICS_DISPLAY_ORDER,
+    PlotStatistic,
+} from "@modules/InplaceVolumesNew/typesAndEnums";
 
 type HistogramTrace = Partial<HistogramData> & { type: "histogram" };
 type ScatterTrace = Partial<ScatterData> & { type: "scatter" };
+
+const STATISTIC_TO_DASH: Record<PlotStatistic, Dash> = {
+    [PlotStatistic.MEAN]: "solid",
+    [PlotStatistic.P90]: "dash",
+    [PlotStatistic.P50]: "dot",
+    [PlotStatistic.P10]: "dash",
+};
+
+const STATISTIC_TO_FIELD: Record<PlotStatistic, keyof Statistics> = {
+    [PlotStatistic.MEAN]: "mean",
+    [PlotStatistic.P90]: "p90",
+    [PlotStatistic.P50]: "p50",
+    [PlotStatistic.P10]: "p10",
+};
+
+const LABEL_OVERLAP_RANGE_FRACTION = 0.12;
+const STAGGERED_LABEL_HEIGHT_FACTOR = 1.12;
 
 export type PlotlyHistogramTracesOptions = {
     title: string;
@@ -15,6 +38,7 @@ export type PlotlyHistogramTracesOptions = {
     color: string;
     numBins: number;
     showStatisticalMarkers: boolean;
+    selectedStatistics?: readonly PlotStatistic[];
     showRealizationPoints: boolean;
     showStatisticalLabels: boolean;
     showPercentageInBar: boolean;
@@ -27,6 +51,7 @@ export function makePlotlyHistogramTraces({
     color,
     numBins,
     showStatisticalMarkers,
+    selectedStatistics = PLOT_STATISTICS_DISPLAY_ORDER,
     showRealizationPoints,
     showStatisticalLabels,
     showPercentageInBar,
@@ -36,20 +61,21 @@ export function makePlotlyHistogramTraces({
         return [];
     }
     const data: (HistogramTrace | ScatterTrace)[] = [];
+    const activeStatistics = showStatisticalMarkers ? orderPlotStatistics(selectedStatistics) : [];
 
     const histogram = makeHistogramTrace({
         xValues: finiteValues,
         numBins: numBins,
         color,
         showPercentageInBar,
-        opacity: showStatisticalMarkers ? 0.6 : 1,
+        opacity: activeStatistics.length > 0 ? 0.6 : 1,
     });
 
     histogram.name = title;
     histogram.showlegend = true;
     histogram.hovertemplate = `<b>${title}</b><br>Range: %{x}<br>Percentage: %{y:.2f}%<extra></extra>`;
 
-    if (showStatisticalMarkers) {
+    if (activeStatistics.length > 0) {
         const statisticLines = createStatisticLinesForHistogram(
             finiteValues,
             title,
@@ -57,6 +83,7 @@ export function makePlotlyHistogramTraces({
             numBins,
             resultName,
             showStatisticalLabels,
+            activeStatistics,
         );
         data.push(...statisticLines);
     }
@@ -70,7 +97,7 @@ export function makePlotlyHistogramTraces({
 }
 
 /**
- * Creates vertical lines for P10, Mean, and P90 on histogram plots
+ * Creates vertical lines for the selected statistics on histogram plots
  */
 function createStatisticLinesForHistogram(
     xValues: number[],
@@ -79,9 +106,10 @@ function createStatisticLinesForHistogram(
     numBins: number,
     resultName: string,
     showLabels: boolean,
+    selectedStatistics: readonly PlotStatistic[],
 ): ScatterTrace[] {
     const stats = computeStatistics(xValues);
-    const { p10, p90, mean, min, max } = stats;
+    const { min, max } = stats;
 
     // Calculate histogram bins to find max percentage
     const xMin = min;
@@ -100,13 +128,24 @@ function createStatisticLinesForHistogram(
     const maxPercentage = Math.max(...binPercentages);
     const lineHeight = maxPercentage * 1.05;
 
-    function createLine(value: number, label: string, dash: Dash): ScatterTrace {
+    // On symmetric distributions Mean and P50 sit at nearly the same x; raise P50's label so they don't collide.
+    const staggerP50Label =
+        showLabels &&
+        selectedStatistics.includes(PlotStatistic.MEAN) &&
+        selectedStatistics.includes(PlotStatistic.P50) &&
+        (range === 0 || Math.abs(stats.mean - stats.p50) < range * LABEL_OVERLAP_RANGE_FRACTION);
+
+    return selectedStatistics.map((statistic) => {
+        const value = stats[STATISTIC_TO_FIELD[statistic]];
+        const label = PLOT_STATISTIC_LABELS[statistic];
+        const topY =
+            statistic === PlotStatistic.P50 && staggerP50Label ? lineHeight * STAGGERED_LABEL_HEIGHT_FACTOR : lineHeight;
         const trace: ScatterTrace = {
             x: [value, value],
-            y: [0, lineHeight],
+            y: [0, topY],
             type: "scatter" as const,
             mode: showLabels ? "text+lines" : "lines",
-            line: { color, width: 4, dash },
+            line: { color, width: 4, dash: STATISTIC_TO_DASH[statistic] },
             showlegend: false,
             name: label,
             hovertemplate: `<b>${title}</b><br><b>${label}</b><br>${resultName}: ${formatInplaceVolumesValue(value)}<extra></extra>`,
@@ -119,9 +158,7 @@ function createStatisticLinesForHistogram(
         }
 
         return trace;
-    }
-
-    return [createLine(p10, "P10", "dash"), createLine(mean, "Mean", "solid"), createLine(p90, "P90", "dash")];
+    });
 }
 /**
  * Creates a rug trace showing individual realization points

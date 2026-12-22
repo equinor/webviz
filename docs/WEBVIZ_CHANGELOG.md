@@ -10,6 +10,7 @@
 ### Added
 
 - **Inplace Volumes Table**: Added P50 as a statistic (included by default in new tables). Statistics in Inplace Volumes tables and selectors are now ordered Mean, P90, P50, P10, Min, Max, Stddev.
+- **Inplace Volumes Plot**: Added P50 to plot overlays and convergence curves, with a Statistics selector (`Mean, P90, P50, P10`) to choose which statistics are displayed.
 
 ### Changed
 

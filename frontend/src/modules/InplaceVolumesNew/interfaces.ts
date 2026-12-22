@@ -1,7 +1,12 @@
 import type { InterfaceInitialization } from "@framework/UniDirectionalModuleComponentsInterface";
 import type { SensitivitySelection } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
 
-import { plotOptionsAtom, selectedPlotTypeAtom, showTableAtom } from "./settings/atoms/baseAtoms";
+import {
+    plotOptionsAtom,
+    selectedPlotStatisticsAtom,
+    selectedPlotTypeAtom,
+    showTableAtom,
+} from "./settings/atoms/baseAtoms";
 import {
     areSelectedTablesComparableAtom,
     areTableDefinitionSelectionsValidAtom,
@@ -17,7 +22,12 @@ import {
     selectedSubplotByAtom,
     selectedTableNamesAtom,
 } from "./settings/atoms/persistableFixableAtoms";
-import type { InplaceVolumesFilterSelections, InplaceVolumesPlotOptions, PlotType } from "./typesAndEnums";
+import type {
+    InplaceVolumesFilterSelections,
+    InplaceVolumesPlotOptions,
+    PlotStatistic,
+    PlotType,
+} from "./typesAndEnums";
 
 export type SettingsToViewInterface = {
     filter: InplaceVolumesFilterSelections;
@@ -28,6 +38,7 @@ export type SettingsToViewInterface = {
     plotType: PlotType;
     areTableDefinitionSelectionsValid: boolean;
     plotOptions: InplaceVolumesPlotOptions;
+    selectedPlotStatistics: PlotStatistic[];
     showTable: boolean;
     sensitivitySelection: SensitivitySelection | null;
     isSensitivityEnsembleSelectionBlocked: boolean;
@@ -54,6 +65,7 @@ export const settingsToViewInterfaceInitialization: InterfaceInitialization<Sett
     plotType: (get) => get(selectedPlotTypeAtom),
     areTableDefinitionSelectionsValid: (get) => get(areTableDefinitionSelectionsValidAtom),
     plotOptions: (get) => get(plotOptionsAtom),
+    selectedPlotStatistics: (get) => get(selectedPlotStatisticsAtom),
     showTable: (get) => get(showTableAtom),
     sensitivitySelection: (get) => get(sensitivitySelectionAtom),
     isSensitivityEnsembleSelectionBlocked: (get) => get(isSensitivityEnsembleSelectionBlockedAtom),

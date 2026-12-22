@@ -14,8 +14,8 @@ describe("inplace plots with missing values", function missingValuePlotTests() {
         const originalSamples = [...samples];
 
         expect(calcConvergenceArray(samples)).toEqual([
-            { realization: 1, mean: 10, p10: 10, p90: 10 },
-            { realization: 4, mean: 15, p10: 19, p90: 11 },
+            { realization: 1, mean: 10, p90: 10, p50: 10, p10: 10 },
+            { realization: 4, mean: 15, p90: 11, p50: 15, p10: 19 },
         ]);
         expect(samples).toEqual(originalSamples);
         expect(calcConvergenceArray([{ realization: 0, resultValue: NaN }])).toEqual([]);
