@@ -853,14 +853,14 @@ packaging = "*"
 
 [[package]]
 name = "diskcache"
-version = "5.6.3"
+version = "5.6.4"
 description = "Disk Cache -- Disk and file backed persistent cache."
 optional = false
 python-versions = ">=3"
 groups = ["main"]
 files = [
-    {file = "diskcache-5.6.3-py3-none-any.whl", hash = "sha256:5e31b2d5fbad117cc363ebaf6b689474db18a1f6438bc82358b024abd4c2ca19"},
-    {file = "diskcache-5.6.3.tar.gz", hash = "sha256:2c3a3fa2743d8535d832ec61c2054a1641f41775aa7c556758a109941e33e4fc"},
+    {file = "diskcache-5.6.4-py3-none-any.whl", hash = "sha256:b7e1a5b62f7a3846abce2e809251c681af45e53f6b1f2ef30d354026cdafb622"},
+    {file = "diskcache-5.6.4.tar.gz", hash = "sha256:2aef168044f9ca1323b7771423b60f63af912430795f82e868891bf4f2f0a21c"},
 ]
 
 [[package]]
@@ -3886,4 +3886,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.13"
-content-hash = "60a320b76b53d37cf180b40dea94b6b7f6090ae038ab51ca19d6b38bfa50ae29"
+content-hash = "d82c93b2612d65e51a853b1439421c486348002704d7720188e2ac3b46908c39"
