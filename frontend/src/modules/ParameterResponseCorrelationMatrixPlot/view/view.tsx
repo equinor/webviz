@@ -128,11 +128,6 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
                     "Invalid ensemble detected in the data channel. Unable to compute parameter correlations.";
                 return { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames };
             }
-            if (ensembleIdentStrings.length > MAX_NUM_PLOTS) {
-                contentMessages.warning = `Too many plots to display. Due to performance limitations, the number of plots is limited to ${MAX_NUM_PLOTS}.`;
-                return { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames };
-            }
-
             // Ensembles without varying numeric parameters are left out, so every remaining one has a plot
             for (const ensembleIdentString of ensembleIdentStrings) {
                 const ensemble = ensembleSet.findEnsembleByIdentString(ensembleIdentString);
@@ -144,6 +139,10 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
             if (receiveResponsesPerEnsembleIdent.size === 0) {
                 contentMessages.warning =
                     "No parameter correlations to show: none of the ensembles has varying numeric parameters.";
+                return { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames };
+            }
+            if (receiveResponsesPerEnsembleIdent.size > MAX_NUM_PLOTS) {
+                contentMessages.warning = `Too many plots to display. Due to performance limitations, the number of plots is limited to ${MAX_NUM_PLOTS}.`;
             }
 
             return { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames };
@@ -153,10 +152,7 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
         [receiverRevisionKey, ensembleSet, parameterIdents],
     );
 
-    if (contentMessages.error) {
-        statusWriter.addError(contentMessages.error, { log: true });
-    }
-    if (skippedEnsembleNames.length > 0) {
+    if (skippedEnsembleNames.length > 0 && !contentMessages.warning) {
         statusWriter.addWarning(
             `Ensembles without varying numeric parameters are not shown: ${skippedEnsembleNames.join(", ")}`,
             { log: true },
