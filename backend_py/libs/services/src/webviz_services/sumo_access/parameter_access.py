@@ -39,15 +39,6 @@ class ParameterMetadata:
     max_value: float | None
 
 
-@dataclass
-class ParametersAndSensitivities:
-    """Parameters and sensitivities for an ensemble, with an optional non-fatal warning."""
-
-    parameters: list[EnsembleParameter]
-    sensitivities: list[EnsembleSensitivity]
-    non_standard_parameters_warning: str | None = None
-
-
 class ParameterAccess:
     """Access class for retrieving parameters and sensitivities from SUMO.
 
@@ -68,68 +59,57 @@ class ParameterAccess:
         sumo_client = create_sumo_client(access_token)
         return cls(sumo_client=sumo_client, case_uuid=case_uuid, ensemble_name=ensemble_name)
 
-    async def get_parameters_and_sensitivities_async(self) -> ParametersAndSensitivities:
-        """Retrieve parameters and sensitivities for an ensemble.
+    async def get_standard_result_parameters_async(
+        self, ensemble_label: str | None = None
+    ) -> list[EnsembleParameter] | None:
+        """Retrieve the ensemble's parameters from the standard result table.
+
+        Args:
+            ensemble_label: Optional user-facing label of the ensemble, used in error messages
 
         Returns:
-            A ParametersAndSensitivities object containing:
-            - List of ensemble parameters with metadata and values
-            - List of ensemble sensitivities derived from parameters
-            - An optional non-fatal warning if realization-level parameters are missing from the
-              standard result (e.g. legacy design matrix parameters injected into parameters.txt/json)
+            List of EnsembleParameter objects, or None if the ensemble has no standard result parameter table
 
         Raises:
             MultipleDataMatchesError: If multiple parameter tables are found
-            NoDataError: If no parameters are found
-            ServiceRequestError: If parameter aggregation fails
             InvalidDataError: If data format is unexpected
         """
+        perf_metrics = PerfMetrics()
 
         parameter_context = self._ensemble_context.filter(standard_result=StandardResultName.parameters)
         table_count = await parameter_context.length_async()
+        if table_count == 0:
+            return None
         if table_count > 1:
+            ensemble_description = (
+                f"ensemble {ensemble_label}"
+                if ensemble_label is not None
+                else f"case {self._case_uuid} and ensemble {self._ensemble_name}"
+            )
             raise MultipleDataMatchesError(
-                f"Multiple Standard result parameter tables found for case {self._case_uuid} and ensemble {self._ensemble_name}. "
-                "This is not supported.",
+                f"Multiple Standard result parameter tables found for {ensemble_description}. This is not supported.",
                 Service.SUMO,
             )
 
-        non_standard_parameters_warning: str | None = None
-        if table_count == 0:
-            LOGGER.debug(
-                f"No Standard result parameter table found for case {self._case_uuid} and ensemble {self._ensemble_name}. "
-                "Attempting legacy parameter retrieval."
-            )
-            ensemble_parameters = await self._get_parameters_from_legacy_result_async()
-        else:
-            ensemble_parameters = await self._get_parameters_from_standard_result_async(parameter_context)
-            non_standard_parameters_warning = await self._detect_parameters_missing_from_standard_result_async(
-                ensemble_parameters
-            )
+        parameter_table_obj = await parameter_context.getitem_async(0)
+        table = await parameter_table_obj.to_arrow_async()
+        perf_metrics.record_lap("to_arrow")
 
-        sensitivities = _create_ensemble_sensitivities(ensemble_parameters)
+        ensemble_parameters = _parameter_table_to_ensemble_parameters(table)
+        perf_metrics.record_lap("transform")
 
-        return ParametersAndSensitivities(
-            parameters=ensemble_parameters,
-            sensitivities=sensitivities,
-            non_standard_parameters_warning=non_standard_parameters_warning,
+        LOGGER.debug(
+            f"ParameterAccess.get_standard_result_parameters_async() took: {perf_metrics.to_string()},"
+            f" {self._case_uuid=}, {self._ensemble_name=}"
         )
 
-    async def _detect_parameters_missing_from_standard_result_async(
-        self, standard_result_parameters: list[EnsembleParameter]
-    ) -> str | None:
-        """Detect parameters present on realization level but missing from the standard result.
+        return ensemble_parameters
 
-        With the legacy/old design matrix setup, parameters may be injected into the per-realization
-        ``parameters.txt``/``parameters.json`` during the workflow without ERT's knowledge. These do not
-        end up in the ERT-managed standard result, and would therefore silently disappear from Webviz.
+    async def get_sampled_realization_parameter_names_async(self) -> set[str] | None:
+        """Sample one realization's parameters.json and return its bare parameter names.
 
         To keep this check cheap we only sample a single realization rather than aggregating all of them.
-        This is a best-effort, non-fatal check: any failure simply results in no warning.
-
-        Returns:
-            A user-facing warning message if realization-level parameters are missing from the standard
-            result, otherwise None.
+        This is a best-effort, non-fatal check: any failure simply returns None.
         """
         try:
             realization_parameter_context = self._ensemble_context.filter(
@@ -145,64 +125,24 @@ class ParameterAccess:
             realization_parameter_obj = await realization_parameter_context.getitem_async(0)
             realization_parameter_dict = await realization_parameter_obj.parse_async()
 
-            standard_result_names = {param.name for param in standard_result_parameters}
-            realization_parameter_names = _flatten_realization_parameter_names(realization_parameter_dict)
-
-            missing_parameter_names = sorted(realization_parameter_names - standard_result_names)
+            return _flatten_realization_parameter_names(realization_parameter_dict)
         except Exception:  # pylint: disable=broad-exception-caught
             LOGGER.exception(
-                "Failed to compare realization-level parameters against standard result, skipping warning. "
+                "Failed to read sampled realization-level parameters, skipping missing-parameters warning. "
                 f"{self._case_uuid=}, {self._ensemble_name=}"
             )
             return None
 
-        if not missing_parameter_names:
-            return None
-
-        return (
-            f"{len(missing_parameter_names)} parameter(s) found on a sampled realization are missing from the "
-            "ERT-managed parameter set and will not appear in Webviz: "
-            f"{', '.join(missing_parameter_names)}. "
-            "This typically happens with the old design matrix setup, where parameters are injected into "
-            "parameters.txt/json during the workflow without ERT's knowledge. Move to ERT's native design "
-            f"matrix support to make all sensitivity parameters appear in Webviz: {ERT_DESIGN_MATRIX_DOCS_URL}"
-        )
-
-    async def _get_parameters_from_standard_result_async(
-        self, parameter_context: SearchContext
-    ) -> list[EnsembleParameter]:
-        """Retrieve parameters for an ensemble using standard result format.
-
-        Returns:
-            List of EnsembleParameter objects
-        """
-        perf_metrics = PerfMetrics()
-
-        parameter_table_obj = await parameter_context.getitem_async(0)
-        table = await parameter_table_obj.to_arrow_async()
-        perf_metrics.record_lap("to_arrow")
-
-        ensemble_parameters = _parameter_table_to_ensemble_parameters(table)
-        perf_metrics.record_lap("transform")
-
-        LOGGER.debug(
-            f"ParameterAccess._get_parameters_from_standard_result_async() took: {perf_metrics.to_string()},"
-            f" {self._case_uuid=}, {self._ensemble_name=}"
-        )
-
-        return ensemble_parameters
-
-    async def _get_parameters_from_legacy_result_async(self) -> list[EnsembleParameter]:
-        """Retrieve parameters for an ensemble using legacy legacy result aggregation.
+    async def get_legacy_parameters_async(self) -> list[EnsembleParameter] | None:
+        """Retrieve parameters for an ensemble using legacy result aggregation.
 
         This method is used as a fallback when standard result parameters are not available.
         It aggregates per-realization parameters.
 
         Returns:
-            List of EnsembleParameter objects
+            List of EnsembleParameter objects, or None if no per-realization parameters exist
 
         Raises:
-            NoDataError: If no per-realization parameters exist
             ServiceRequestError: If parameter aggregation fails
             InvalidDataError: If aggregation returns unexpected object type
         """
@@ -216,16 +156,7 @@ class ParameterAccess:
 
         realization_count = await parameter_realization_context.length_async()
         if realization_count == 0:
-            raise NoDataError(
-                f"Ensemble {self._ensemble_name} (case {self._case_uuid}) does not have any parameters stored in Sumo.\n\n"
-                "If this is a sensitivity (design matrix) ensemble, the likely cause is that the deprecated "
-                "DESIGN2PARAMS and DESIGN_KW are still used in the ERT configuration file, instead of "
-                "DESIGN_MATRIX and RUN_TEMPLATE.\n\n"
-                "See the ERT documentation on how to migrate:\n"
-                f"{ERT_DESIGN_MATRIX_DOCS_URL}\n"
-                f"{ERT_RUN_TEMPLATE_DOCS_URL}",
-                Service.SUMO,
-            )
+            return None
 
         # Aggregate all parameters or use existing aggregation (handled by fmu-sumo)
         parameter_table_context = self._ensemble_context.parameters
@@ -248,14 +179,55 @@ class ParameterAccess:
         perf_metrics.record_lap("transform")
 
         LOGGER.debug(
-            f"ParameterAccess._get_parameters_from_legacy_result_async() took: {perf_metrics.to_string()},"
+            f"ParameterAccess.get_legacy_parameters_async() took: {perf_metrics.to_string()},"
             f" {self._case_uuid=}, {self._ensemble_name=}"
         )
 
         return ensemble_parameters
 
 
-def _create_ensemble_sensitivities(
+def make_no_parameters_error(case_uuid: str, ensemble_name: str) -> NoDataError:
+    """Create a user-facing NoDataError when an ensemble has no parameters stored in Sumo."""
+    return NoDataError(
+        f"Ensemble {ensemble_name} (case {case_uuid}) does not have any parameters stored in Sumo.\n\n"
+        "Common causes:\n"
+        "- If this is a prediction/restart ensemble that inherits all parameters from a parent ensemble, "
+        "check that restart metadata is configured in ERT (e.g. `SETENV RESTART_FROM_PATH`) so "
+        "`fmu.ensemble.restart_from` is exported to Sumo.\n"
+        "- If this is a sensitivity (design matrix) ensemble, the deprecated DESIGN2PARAMS and DESIGN_KW "
+        "may still be used in the ERT configuration file instead of DESIGN_MATRIX and RUN_TEMPLATE:\n"
+        f"  {ERT_DESIGN_MATRIX_DOCS_URL}\n"
+        f"  {ERT_RUN_TEMPLATE_DOCS_URL}",
+        Service.SUMO,
+    )
+
+
+def build_missing_standard_result_parameters_warning(
+    realization_parameter_names: set[str],
+    parameters: list[EnsembleParameter],
+) -> str | None:
+    """Build a warning if realization-level parameters are missing from the loaded parameter set.
+
+    With the legacy/old design matrix setup, parameters may be injected into the per-realization
+    ``parameters.txt``/``parameters.json`` during the workflow without ERT's knowledge. These do not
+    end up in the ERT-managed standard result, and would therefore silently disappear from Webviz.
+    """
+    loaded_names = {param.name for param in parameters}
+    missing_parameter_names = sorted(realization_parameter_names - loaded_names)
+    if not missing_parameter_names:
+        return None
+
+    return (
+        f"{len(missing_parameter_names)} parameter(s) found on a sampled realization are missing from the "
+        "ERT-managed parameter set and will not appear in Webviz: "
+        f"{', '.join(missing_parameter_names)}. "
+        "This typically happens with the old design matrix setup, where parameters are injected into "
+        "parameters.txt/json during the workflow without ERT's knowledge. Move to ERT's native design "
+        f"matrix support to make all sensitivity parameters appear in Webviz: {ERT_DESIGN_MATRIX_DOCS_URL}"
+    )
+
+
+def create_ensemble_sensitivities(
     sumo_ensemble_parameters: list[EnsembleParameter],
 ) -> list[EnsembleSensitivity]:
     """Extract sensitivities from ensemble parameters.
