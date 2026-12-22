@@ -26,7 +26,6 @@ export type MakePlotDataOptions = {
     showSubplotLabelInHover?: boolean;
     /** Realization to mark in the plots, if it is in the data. */
     highlightedRealization: number | null;
-    /** Plotly only shares histogram bins between traces when the bars are not overlaid. */
 };
 
 /**

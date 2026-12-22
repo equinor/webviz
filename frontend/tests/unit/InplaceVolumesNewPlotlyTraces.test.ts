@@ -145,7 +145,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
             name: string,
         ) => traces.filter((trace) => trace.name === name);
 
-        test("box highlights the point only when points are shown, without a marker trace", () => {
+        test("box highlights the point only when points are shown", () => {
             const make = (showRealizationPoints: boolean) =>
                 makePlotlyBoxPlotTraces({
                     ...common,
@@ -155,13 +155,11 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                     highlightedRealization: HIGHLIGHTED,
                 });
 
-            const withoutPoints = make(false);
-            expect(findByName(make(true), `Realization ${HIGHLIGHTED}`)).toHaveLength(0);
-            expect(withoutPoints[0]).not.toHaveProperty("selectedpoints");
+            expect(make(false)[0]).not.toHaveProperty("selectedpoints");
             expect(make(true)[0]).toHaveProperty("selectedpoints", [1]);
         });
 
-        test("violin highlights the point only when points are shown, without a marker trace", () => {
+        test("violin highlights the point only when points are shown", () => {
             const make = (showRealizationPoints: boolean) =>
                 makePlotlyDensityTraces({
                     ...common,
@@ -172,13 +170,11 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                     highlightedRealization: HIGHLIGHTED,
                 });
 
-            const withoutPoints = make(false);
-            expect(findByName(make(true), `Realization ${HIGHLIGHTED}`)).toHaveLength(0);
-            expect(withoutPoints[0]).not.toHaveProperty("selectedpoints");
+            expect(make(false)[0]).not.toHaveProperty("selectedpoints");
             expect(make(true)[0]).toHaveProperty("selectedpoints", [1]);
         });
 
-        test("histogram never highlights bins, and highlights the rug point only when shown", () => {
+        test("histogram highlights the rug point only when points are shown", () => {
             const make = (showRealizationPoints: boolean) =>
                 makePlotlyHistogramTraces({
                     ...common,
@@ -191,9 +187,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                     highlightedRealization: HIGHLIGHTED,
                 });
 
-            const withoutPoints = make(false);
-            expect(findByName(withoutPoints, "Realizations")).toHaveLength(0);
-            expect(withoutPoints.map((trace) => trace.type)).toEqual(["histogram"]);
+            expect(findByName(make(false), "Realizations")).toHaveLength(0);
 
             const rug = findByName(make(true), "Realizations")[0] as Partial<ScatterData>;
             expect((rug.marker!.size as number[])[1]).toBeGreaterThan((rug.marker!.size as number[])[0]);

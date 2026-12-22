@@ -40,7 +40,7 @@ export function makePlotlyHistogramTraces({
     }
     const data: (HistogramTrace | ScatterTrace)[] = [];
 
-    const baseOpacity = showStatisticalMarkers ? 0.8 : 1;
+    const baseOpacity = showStatisticalMarkers ? 0.6 : 1;
     const histogram = makeHistogramTrace({
         xValues: finiteValues,
         numBins: numBins,

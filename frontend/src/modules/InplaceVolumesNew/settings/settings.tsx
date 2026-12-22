@@ -61,7 +61,7 @@ const DEBOUNCE_TIME_MS = 1500;
 export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNode {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
 
-    const tableDefinitionsQueryResult = useAtomValue(tableDefinitionsQueryAtom);
+    const tableDefinitionsQuery = useAtomValue(tableDefinitionsQueryAtom);
     const tableDefinitionsAccessor = useAtomValue(tableDefinitionsAccessorAtom);
     const sensitivityMode = useAtomValue(sensitivityModeAtom);
     const isSensitivityModeActive = sensitivityMode.kind === "active";
@@ -365,7 +365,7 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
                     settingsContext={props.settingsContext}
                     workbenchSession={props.workbenchSession}
                     syncSettingsService={props.syncSettingsService}
-                    isPending={tableDefinitionsQueryResult.isLoading}
+                    isPending={tableDefinitionsQuery.isLoading}
                     availableTableNames={tableDefinitionsAccessor.getTableNamesIntersection()}
                     availableIndicesWithValues={tableDefinitionsAccessor.getCommonIndicesWithValues()}
                     selectedEnsembleIdents={selectedEnsembleIdents.value}
@@ -383,9 +383,7 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
                     sensitivityCasesAnnotations={selectedSensitivityCasesAnnotations}
                     ensembleDataWarning={[
                         sensitivityMode.kind === "blocked" ? SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE : null,
-                        tableDefinitionsQueryResult.isLoading
-                            ? null
-                            : makeTableNamesWarning(tableDefinitionsQueryResult.data, ensembleSet),
+                        makeTableNamesWarning(tableDefinitionsQuery.data, ensembleSet, tableDefinitionsQuery.isLoading),
                     ]
                         .filter(Boolean)
                         .join(" ")}
