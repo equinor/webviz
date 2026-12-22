@@ -1,4 +1,5 @@
 import { getVectorListOptions } from "@api";
+import { EnsembleSetAtom } from "@framework/GlobalAtoms";
 import { atomWithQuery } from "@framework/utils/atomUtils";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 
@@ -9,6 +10,11 @@ export const vectorListQueryAtom = atomWithQuery((get) => {
         selectedRegularEnsembleIdentAtom,
     );
 
+    const ensembleSet = get(EnsembleSetAtom);
+    const ensembleDisplayName = selectedEnsembleIdent
+        ? (ensembleSet.findEnsemble(selectedEnsembleIdent)?.getDisplayName() ?? selectedEnsembleIdent.toString())
+        : "unknown ensemble";
+
     const query = {
         ...getVectorListOptions({
             query: {
@@ -17,7 +23,7 @@ export const vectorListQueryAtom = atomWithQuery((get) => {
                 ...makeCacheBustingQueryParam(selectedEnsembleIdent),
             },
         }),
-        meta: { label: `vector list for ${selectedEnsembleIdent?.toString() ?? "unknown ensemble"}` },
+        meta: { label: `vector list for ${ensembleDisplayName}` },
         enabled:
             !!(selectedEnsembleIdent?.getCaseUuid() && selectedEnsembleIdent?.getEnsembleName()) && ensembleIdentValid,
     };

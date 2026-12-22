@@ -29,9 +29,9 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
     const isTimestampDashboardControlled = useAtomValue(isTimestampDashboardControlledAtom);
     const vectorSpecification = useAtomValue(vectorSpecificationAtom);
 
-    // The marker is left out when the dashboard time is outside the plot data
+    // The marker is left out when the timestamp is outside the plot data
     const markerTimestampUtcMs =
-        showTimestampMarker && (!isTimestampDashboardControlled || effectiveTimestampUtcMs.isValidInContext)
+        showTimestampMarker && effectiveTimestampUtcMs.isValidInContext
             ? (effectiveTimestampUtcMs.value ?? undefined)
             : undefined;
 

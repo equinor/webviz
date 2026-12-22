@@ -1,3 +1,5 @@
+import React from "react";
+
 import { useAtomValue } from "jotai";
 
 import type { ViewContext } from "@framework/ModuleContext";
@@ -8,11 +10,7 @@ import { isInvalidStatisticsResampleFrequency } from "@modules/SimulationTimeSer
 import type { VectorHexColorMap } from "../../typesAndEnums";
 import { VisualizationMode } from "../../typesAndEnums";
 import { resampleFrequencyAtom } from "../atoms/baseAtoms";
-import {
-    effectiveTimestampUtcMsAtom,
-    highlightedRealizationAtom,
-    isTimestampDashboardControlledAtom,
-} from "../atoms/dashboardSettingAtoms";
+import { effectiveTimestampUtcMsAtom, highlightedRealizationAtom } from "../atoms/dashboardSettingAtoms";
 import {
     loadedRegularEnsembleVectorSpecificationsAndHistoricalDataAtom,
     loadedVectorSpecificationsAndObservationDataAtom,
@@ -57,11 +55,21 @@ export function usePlotBuilder(
     const colorByParameter = viewContext.useSettingsToViewInterfaceValue("colorByParameter");
     const showTimestampMarker = viewContext.useSettingsToViewInterfaceValue("showTimestampMarker");
     const effectiveTimestamp = useAtomValue(effectiveTimestampUtcMsAtom);
-    const isTimestampDashboardControlled = useAtomValue(isTimestampDashboardControlledAtom);
-    // The marker is left out when the dashboard time is outside the plot data
-    const effectiveTimestampUtcMs =
-        !isTimestampDashboardControlled || effectiveTimestamp.isValidInContext ? effectiveTimestamp.value : null;
     const highlightedRealization = useAtomValue(highlightedRealizationAtom);
+
+    // The marker is left out when the timestamp is outside the plot data
+    const markerTimestampUtcMs =
+        showTimestampMarker && effectiveTimestamp.isValidInContext ? effectiveTimestamp.value : null;
+
+    // No highlight is active when none of the shown realization data has the realization, i.e. nothing is dimmed
+    const isHighlightedRealizationInData = React.useMemo(
+        function checkHighlightedRealizationInData() {
+            return loadedVectorSpecificationsAndRealizationData.some((elm) =>
+                elm.data.some((realizationData) => realizationData.realization === highlightedRealization),
+            );
+        },
+        [loadedVectorSpecificationsAndRealizationData, highlightedRealization],
+    );
 
     // Do not assemble plot for invalid statistical resampling frequency
     if (isInvalidStatisticsResampleFrequency(resampleFrequency, visualizationMode)) {
@@ -88,10 +96,6 @@ export function usePlotBuilder(
         scatterType,
     );
 
-    // No highlight is active when none of the shown realization data has the realization, i.e. nothing is dimmed
-    const isHighlightedRealizationInData = loadedVectorSpecificationsAndRealizationData.some((elm) =>
-        elm.data.some((realizationData) => realizationData.realization === highlightedRealization),
-    );
     plotBuilder.setHighlightedRealizationNumber(isHighlightedRealizationInData ? highlightedRealization : null);
 
     // Add traces based on visualization mode
@@ -141,8 +145,8 @@ export function usePlotBuilder(
     }
 
     // Add time annotation if effective timestamp is set
-    if (showTimestampMarker && effectiveTimestampUtcMs) {
-        plotBuilder.addTimeAnnotation(effectiveTimestampUtcMs);
+    if (markerTimestampUtcMs !== null) {
+        plotBuilder.addTimeAnnotation(markerTimestampUtcMs);
     }
 
     plotBuilder.setHoveredTimestamp(hoveredTimestampUtcMs, isHoverExternal);

@@ -15,7 +15,7 @@ import { useEnsembleRealizationFilterFunc, useEnsembleSet } from "@framework/Wor
 import { CheckboxCompositions } from "@lib/components/Checkbox/compositions";
 import { Combobox } from "@lib/components/Combobox/combobox";
 import { Select } from "@lib/components/Select";
-import { Setting } from "@lib/components/Setting";
+import { Setting, type SettingAnnotation } from "@lib/components/Setting";
 import type { SmartNodeSelectorSelection } from "@lib/components/SmartNodeSelector";
 import { SwitchCompositions } from "@lib/components/Switch/compositions";
 import { VectorSelector } from "@modules/_shared/components/VectorSelector";
@@ -129,6 +129,17 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
     const selectedVectorNameAndTagAnnotations = useMakePersistableFixableAtomAnnotations(selectedVectorNameAndTagAtom);
     const selectedSensitivityNamesAnnotations = useMakePersistableFixableAtomAnnotations(selectedSensitivityNamesAtom);
 
+    const timestampAnnotations: SettingAnnotation[] | undefined =
+        !effectiveTimestamp.isDashboardControlled && !effectiveTimestamp.isValidInContext
+            ? [
+                  {
+                      type: "error",
+                      message:
+                          "The selected timestamp is outside the time range of the plot data. Select a new timestamp in the plot.",
+                  },
+              ]
+            : undefined;
+
     return (
         <Setting.ScrollArea>
             <Setting.Panel onAnnotationsChange={handlePanelAnnotationsChange}>
@@ -234,6 +245,7 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
                                 <Setting.Field
                                     label={label}
                                     contentClassName="flex"
+                                    annotations={timestampAnnotations}
                                     help={{
                                         content: effectiveTimestamp.isDashboardControlled
                                             ? "The timestamp is controlled by the dashboard Time setting (read-only). Remove the dashboard setting to select a timestamp in the plot."

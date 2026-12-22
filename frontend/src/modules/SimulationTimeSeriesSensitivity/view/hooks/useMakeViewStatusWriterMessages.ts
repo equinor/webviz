@@ -4,6 +4,7 @@ import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions
 import type { ViewContext } from "@framework/ModuleContext";
 import { useStatusWriter } from "@framework/StatusWriter";
 import { useLogQueries } from "@framework/utils/queryLogging";
+import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import type { Interfaces } from "../../interfaces";
@@ -32,10 +33,7 @@ export function useMakeViewStatusWriterMessages(viewContext: ViewContext<Interfa
     reportQueryErrors(statusWriter, queries);
     useLogQueries(viewContext, queries);
 
-    // Warnings reported by the back-end alongside the data (de-duplicated, as both queries may report the same)
-    for (const warning of new Set(vectorDataWarnings)) {
-        statusWriter.addWarning(warning);
-    }
+    propagateWarningsToStatusWriter(vectorDataWarnings, statusWriter);
 
     if (
         isTimestampDashboardControlled &&

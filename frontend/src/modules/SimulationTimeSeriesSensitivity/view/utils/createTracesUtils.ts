@@ -16,6 +16,7 @@ import type { TimeSeriesPlotData } from "@modules/_shared/utils/vectorTraces/tim
 export type TimeSeriesPlotlyTrace = Partial<TimeSeriesPlotData> & {
     realizationNumber?: number | null;
     legendrank?: number;
+    zorder?: number;
 };
 
 export function createStatisticalLineTraces(
@@ -55,8 +56,8 @@ export function createRealizationLineTraces(
     const traces: TimeSeriesPlotlyTrace[] = [];
     let highlightedTrace: TimeSeriesPlotlyTrace | null = null;
     realizationData.forEach((vec) => {
-        const lineWidth = highlightedRealization === vec.realization ? HIGHLIGHTED_TRACE_LINE_WIDTH : 1;
         const isHighlighted = vec.realization === highlightedRealization;
+        const lineWidth = isHighlighted ? HIGHLIGHTED_TRACE_LINE_WIDTH : 1;
 
         const trace: TimeSeriesPlotlyTrace = createVectorRealizationTrace({
             vectorRealizationData: vec,
@@ -71,6 +72,7 @@ export function createRealizationLineTraces(
         });
 
         if (isHighlighted) {
+            trace.zorder = 2;
             highlightedTrace = trace;
         } else {
             traces.push(trace);

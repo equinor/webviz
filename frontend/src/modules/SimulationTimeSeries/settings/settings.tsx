@@ -21,7 +21,7 @@ import { Hidden } from "@lib/components/Hidden";
 import { NumberInput } from "@lib/components/NumberInput";
 import { RadioCompositions } from "@lib/components/Radio/compositions";
 import { Select } from "@lib/components/Select";
-import { Setting } from "@lib/components/Setting";
+import { Setting, type SettingAnnotation } from "@lib/components/Setting";
 import type { SmartNodeSelectorSelection } from "@lib/components/SmartNodeSelector";
 import { SwitchCompositions } from "@lib/components/Switch/compositions";
 import { useDebouncedOnChange } from "@lib/hooks/usedDebouncedStateEmit";
@@ -274,6 +274,17 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
     const vectorListQueriesFieldStatus = useVectorListQueriesFieldStatus(ensembleSet);
     const invalidVectorsAnnotation = useInvalidVectorsAnnotation(invalidVectorTags);
 
+    const timestampAnnotations: SettingAnnotation[] | undefined =
+        !effectiveTimestamp.isDashboardControlled && !effectiveTimestamp.isValidInContext
+            ? [
+                  {
+                      type: "error",
+                      message:
+                          "The selected timestamp is outside the time range of the plot data. Select a new timestamp in the plot.",
+                  },
+              ]
+            : undefined;
+
     return (
         <Setting.ScrollArea>
             <Setting.Panel onAnnotationsChange={handlePanelAnnotationsChange}>
@@ -434,7 +445,9 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
                 <Setting.Section title="Data channel">
                     <Setting.Field
                         infoAnnotation={
-                            !showTimestampMarker ? "Enable the marker to select a new timestamp in plot." : undefined
+                            !showTimestampMarker && !effectiveTimestamp.isDashboardControlled
+                                ? "Enable the marker to select a new timestamp in plot."
+                                : undefined
                         }
                     >
                         <SwitchCompositions.WithLabel
@@ -456,6 +469,7 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
                                 <Setting.Field
                                     label={label}
                                     contentClassName="flex"
+                                    annotations={timestampAnnotations}
                                     help={{
                                         content:
                                             "The timestamp currently active in the view, from a click in the plot or the dashboard setting (read-only). Enable the marker and click in the plot to select a new one.",

@@ -5,15 +5,30 @@ import {
     plotTimestampRangeUtcMsAtom,
     queryIsFetchingAtom,
 } from "./derivedAtoms";
+import {
+    regularEnsembleHistoricalVectorDataQueriesAtom,
+    vectorDataQueriesAtom,
+    vectorStatisticsQueriesAtom,
+} from "./queryAtoms";
 
 export const activeTimestampUtcMsAtom = persistableFixableAtom<number | null>({
     initialValue: null,
     // Without data, there is no timestamp to pick yet - settling then would keep null once the data arrives
     computeDependenciesState: ({ get }) => {
-        if (get(queryIsFetchingAtom)) {
+        const queries = [
+            ...get(vectorDataQueriesAtom),
+            ...get(vectorStatisticsQueriesAtom),
+            ...get(regularEnsembleHistoricalVectorDataQueriesAtom).queryResults,
+        ].filter((query) => query.isEnabled);
+
+        if (queries.some((query) => query.isFetching)) {
             return "loading";
         }
-        return get(loadedVectorSpecificationsAndRealizationDataAtom).length > 0 ? "loaded" : "blocked";
+        if (queries.length > 0 && queries.every((query) => query.isError)) {
+            return "error";
+        }
+
+        return get(plotTimestampRangeUtcMsAtom) ? "loaded" : "blocked";
     },
     // A timestamp, including a dashboard time, must be within the time range of the plot data. The range is
     // not known while data is fetching, so nothing is judged then.

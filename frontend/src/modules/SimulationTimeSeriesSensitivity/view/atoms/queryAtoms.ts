@@ -10,7 +10,8 @@ import {
     getQueryResultWarnings,
     withWarnings,
 } from "@api";
-import { ValidEnsembleRealizationsFunctionAtom } from "@framework/GlobalAtoms";
+import type { EnsembleSet } from "@framework/EnsembleSet";
+import { EnsembleSetAtom, ValidEnsembleRealizationsFunctionAtom } from "@framework/GlobalAtoms";
 import { atomWithQuery } from "@framework/utils/atomUtils";
 import { makeCacheBustingQueryParam } from "@framework/utils/queryUtils";
 import { encodeAsUintListStr } from "@lib/utils/queryStringUtils";
@@ -22,14 +23,19 @@ import {
     vectorSpecificationAtom,
 } from "@modules/SimulationTimeSeriesSensitivity/view/atoms/baseAtoms";
 
-function vectorLabel(vectorSpecification: VectorSpec | null): string {
-    return vectorSpecification
-        ? `${vectorSpecification.vectorName} for ${vectorSpecification.ensembleIdent.toString()}`
-        : "unknown vector";
+function vectorLabel(vectorSpecification: VectorSpec | null, ensembleSet: EnsembleSet): string {
+    if (!vectorSpecification) {
+        return "unknown vector";
+    }
+    const ensembleName =
+        ensembleSet.findEnsemble(vectorSpecification.ensembleIdent)?.getDisplayName() ??
+        vectorSpecification.ensembleIdent.toString();
+    return `${vectorSpecification.vectorName} for ${ensembleName}`;
 }
 
 export const vectorDataQueryAtom = atomWithQuery((get) => {
     const vectorSpecification = get(vectorSpecificationAtom);
+    const ensembleSet = get(EnsembleSetAtom);
     const resampleFrequency = get(resamplingFrequencyAtom);
     const validEnsembleRealizationsFunction = get(ValidEnsembleRealizationsFunctionAtom);
 
@@ -53,13 +59,14 @@ export const vectorDataQueryAtom = atomWithQuery((get) => {
     );
     return {
         ...queryOptions,
-        meta: { label: `realization data of ${vectorLabel(vectorSpecification)}` },
+        meta: { label: `realization data of ${vectorLabel(vectorSpecification, ensembleSet)}` },
         enabled: !!vectorSpecification,
     };
 });
 
 export const statisticalVectorSensitivityDataQueryAtom = atomWithQuery((get) => {
     const vectorSpecification = get(vectorSpecificationAtom);
+    const ensembleSet = get(EnsembleSetAtom);
     const resampleFrequency = get(resamplingFrequencyAtom);
     const showStatistics = get(showStatisticsAtom);
     const validEnsembleRealizationsFunction = get(ValidEnsembleRealizationsFunctionAtom);
@@ -87,7 +94,7 @@ export const statisticalVectorSensitivityDataQueryAtom = atomWithQuery((get) => 
     );
     return {
         ...queryOptions,
-        meta: { label: `statistics of ${vectorLabel(vectorSpecification)}` },
+        meta: { label: `statistics of ${vectorLabel(vectorSpecification, ensembleSet)}` },
         enabled: !!(showStatistics && vectorSpecification),
     };
 });
@@ -110,6 +117,7 @@ export const vectorDataWarningsAtom = atom((get) => {
 
 export const historicalVectorDataQueryAtom = atomWithQuery((get) => {
     const vectorSpecification = get(vectorSpecificationAtom);
+    const ensembleSet = get(EnsembleSetAtom);
     const showHistorical = get(showHistoricalAtom);
     const resampleFrequency = get(resamplingFrequencyAtom);
 
@@ -125,7 +133,7 @@ export const historicalVectorDataQueryAtom = atomWithQuery((get) => {
 
     return {
         ...queryOptions,
-        meta: { label: `historical data of ${vectorLabel(vectorSpecification)}` },
+        meta: { label: `historical data of ${vectorLabel(vectorSpecification, ensembleSet)}` },
         enabled: !!(showHistorical && vectorSpecification),
     };
 });

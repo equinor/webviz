@@ -18,6 +18,7 @@ import type { Interfaces } from "../interfaces";
 import type { VectorHexColorMap } from "../typesAndEnums";
 import { GroupBy } from "../typesAndEnums";
 
+import { isTimestampDashboardControlledAtom } from "./atoms/dashboardSettingAtoms";
 import {
     queryIsFetchingAtom,
     realizationsQueryHasErrorAtom,
@@ -48,6 +49,7 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
 
     const showTimestampMarker = viewContext.useSettingsToViewInterfaceValue("showTimestampMarker");
     const setActiveTimestampUtcMs = useSetAtom(activeTimestampUtcMsAtom);
+    const isTimestampDashboardControlled = useAtomValue(isTimestampDashboardControlledAtom);
 
     const moduleInstanceId = viewContext.getInstanceIdString();
     const hoveredTimestampUtcMs = useHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
@@ -92,9 +94,12 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
 
     const resampleFrequencyWarningMessage = useMakeResampleFrequencyWarningMessage();
 
+    // A selection in the plot has no effect while the dashboard controls the time
+    const canSelectTimestampInPlot = showTimestampMarker && !isTimestampDashboardControlled;
+
     const handleClickInChart = React.useCallback(
         function handleClickInChart(e: PlotMouseEvent) {
-            if (!showTimestampMarker) {
+            if (!canSelectTimestampInPlot) {
                 return;
             }
             const clickedPoint: PlotDatum = e.points[0];
@@ -107,7 +112,7 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
                 setActiveTimestampUtcMs(timestampUtcMs);
             }
         },
-        [setActiveTimestampUtcMs, showTimestampMarker],
+        [setActiveTimestampUtcMs, canSelectTimestampInPlot],
     );
 
     const handleHoverInChart = React.useCallback(
