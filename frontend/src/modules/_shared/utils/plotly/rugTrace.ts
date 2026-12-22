@@ -22,12 +22,14 @@ export function makeRealizationRugTrace(options: {
 }): Partial<ScatterData> & { type: "scatter" } {
     const { values, realizations, color, highlightedRealization, y, hovertemplate } = options;
     const highlightedIndex = highlightedRealization === null ? -1 : realizations.indexOf(highlightedRealization);
+    // Dim the ticks while a realization is highlighted, also when it isn't in this trace (e.g. a filtered ensemble)
+    const isHighlightActive = highlightedRealization !== null;
     const hasHighlighted = highlightedIndex !== -1;
 
     const sizes = new Array<number>(values.length).fill(HIGHLIGHTED_SMALL_POINT_SIZE);
     const widths = new Array<number>(values.length).fill(1);
     const colors = new Array<string>(values.length).fill(
-        hasHighlighted ? lightenColor(color, DIMMED_RUG_LIGHTNESS) : color,
+        isHighlightActive ? lightenColor(color, DIMMED_RUG_LIGHTNESS) : color,
     );
     if (hasHighlighted) {
         sizes[highlightedIndex] = HIGHLIGHTED_POINT_SIZE;

@@ -44,8 +44,8 @@ export function getIndicesOfHighlightedRealization(
 
 /**
  * Highlights the highlighted realization's points of a trace showing realization points: they get full opacity
- * (and optionally a color and size) while the other points are dimmed. Leaves the trace as is when the
- * realization isn't in it.
+ * (and optionally a color and size) while the other points are dimmed. While a realization is highlighted but not
+ * in this trace (e.g. a filtered ensemble), all its points are dimmed, so traces stay consistent with each other.
  */
 export function highlightPointsOfTrace(
     trace: Partial<BarData | BoxData | HistogramData | ScatterData | ViolinData>,
@@ -54,10 +54,11 @@ export function highlightPointsOfTrace(
     options: { color?: string; size?: number; dimmedOpacity?: number } = {},
 ): void {
     const { color, size = HIGHLIGHTED_POINT_SIZE, dimmedOpacity = DIMMED_OPACITY } = options;
-    const pointIndices = getIndicesOfHighlightedRealization(realizations, highlightedRealization);
-    if (pointIndices.length === 0) {
+    if (highlightedRealization === null) {
         return;
     }
+    const pointIndices = getIndicesOfHighlightedRealization(realizations, highlightedRealization);
+    // An empty selection makes Plotly apply the unselected style to every point
     Object.assign(trace, {
         selectedpoints: pointIndices,
         selected: { marker: { ...(color ? { color } : {}), size, opacity: 1 } },

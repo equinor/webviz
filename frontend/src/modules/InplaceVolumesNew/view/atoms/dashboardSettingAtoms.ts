@@ -8,7 +8,7 @@ import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/defi
  * none otherwise - the module has no realization selection of its own. Highlight only: it
  * contributes no options to the dashboard setting (`getConstraints` returns `null`, i.e. no opinion).
  */
-export const { valueAtom: highlightedRealizationAtom } = makeDashboardSettingAtoms(atom<number | null>(null), {
+export const { valueAtom: dashboardSettingRealizationAtom } = makeDashboardSettingAtoms(atom<number | null>(null), {
     definition: REALIZATION_DASHBOARD_SETTING,
     getConstraints: () => null,
     mapDashboardValue: (dashboardRealization) => dashboardRealization,

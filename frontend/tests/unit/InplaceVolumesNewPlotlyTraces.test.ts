@@ -206,7 +206,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
             expect((marker.y as number[])[1]).toBe(15);
         });
 
-        test("nothing is added when the realization is not in the data", () => {
+        test("all points are dimmed when the realization is not in the data", () => {
             const traces = makePlotlyBoxPlotTraces({
                 ...common,
                 resultName: "STOIIP",
@@ -215,7 +215,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                 highlightedRealization: 1,
             });
             expect(traces).toHaveLength(1);
-            expect(traces[0]).not.toHaveProperty("selectedpoints");
+            expect(traces[0]).toHaveProperty("selectedpoints", []);
         });
 
         test("only a bar per realization is highlighted, and the others are dimmed", () => {
