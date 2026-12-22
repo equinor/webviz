@@ -95,6 +95,7 @@ export const aggregatedTableDataQueriesAtom = atom((get) => {
             isFetching: false,
             allQueriesFailed: false,
             errors: [],
+            queryResults: [],
             warnings: [],
             droppedFluidSelections: [],
             unmatchedRows: [],
@@ -115,6 +116,7 @@ export const aggregatedTableDataQueriesAtom = atom((get) => {
         // Only surface an "all failed" state when there is genuinely no data to show.
         allQueriesFailed: (regular.allQueriesFailed || delta.allQueriesFailed) && tablesData.length === 0,
         errors: [...regular.errors, ...delta.errors],
+        queryResults: [...regular.queryResults, ...delta.queryResults],
         warnings: [...regular.warnings, ...delta.warnings],
         droppedFluidSelections: delta.droppedFluidSelections,
         unmatchedRows: delta.unmatchedRows,

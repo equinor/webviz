@@ -2,6 +2,10 @@ import type { BoxData, ScatterData } from "plotly.js";
 
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { computeStatistics } from "@modules/_shared/utils/math/statistics";
+import {
+    HIGHLIGHTED_SMALL_POINT_SIZE,
+    highlightPointsOfTrace,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 type BoxTrace = Partial<BoxData> & { type: "box" };
 type MarkerTrace = Partial<ScatterData> & { type: "scatter" };
@@ -14,15 +18,25 @@ export type PlotlyBoxPlotTracesOptions = {
     color: string;
     showStatisticalMarkers: boolean;
     showRealizationPoints: boolean;
+    highlightedRealization: number | null;
 };
 /**
  * A horizontal box in the category row named `title`.
  */
 export function makePlotlyBoxPlotTraces(options: PlotlyBoxPlotTracesOptions): (BoxTrace | MarkerTrace)[] {
-    const { title, values, realizations, resultName, color, showStatisticalMarkers, showRealizationPoints } = options;
+    const {
+        title,
+        values,
+        realizations,
+        resultName,
+        color,
+        showStatisticalMarkers,
+        showRealizationPoints,
+        highlightedRealization,
+    } = options;
     const data: (BoxTrace | MarkerTrace)[] = [];
 
-    data.push({
+    const boxTrace: BoxTrace = {
         x: values,
         y: values.map(() => title),
         name: title,
@@ -36,7 +50,14 @@ export function makePlotlyBoxPlotTraces(options: PlotlyBoxPlotTracesOptions): (B
         hoverinfo: "x+text+name",
         // Plotly cuts the name tag at 15 characters by default; sensitivity case names are longer.
         hoverlabel: { namelength: -1 },
-    });
+    };
+    if (showRealizationPoints) {
+        highlightPointsOfTrace(boxTrace, realizations, highlightedRealization, {
+            color,
+            size: HIGHLIGHTED_SMALL_POINT_SIZE,
+        });
+    }
+    data.push(boxTrace);
 
     if (showStatisticalMarkers) {
         data.push(...createQuantileAndMeanMarkerTracesForBoxPlot(title, resultName, values, color));

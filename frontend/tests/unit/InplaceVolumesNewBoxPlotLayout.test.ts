@@ -92,6 +92,7 @@ function buildBoxPlot(
             showRealizationPoints: false,
             showPercentageInBar: false,
             showStatisticalLabels: false,
+            highlightedRealization: null,
         }),
     );
     configurePlotlyLayoutAxisByPlotType(plotBuilder, {

@@ -20,11 +20,17 @@ describe("realizationHighlight", () => {
         expect(getIndicesOfHighlightedRealization([1, 2], null)).toEqual([]);
     });
 
-    test("highlightPointsOfTrace only styles traces holding the realization", () => {
-        const trace: Record<string, unknown> = {};
-        highlightPointsOfTrace(trace, [1, 2], 3);
-        expect(trace).toEqual({});
+    test("highlightPointsOfTrace dims all points when the realization is not in the trace, and ignores no highlight", () => {
+        const untouched: Record<string, unknown> = {};
+        highlightPointsOfTrace(untouched, [1, 2], null);
+        expect(untouched).toEqual({});
 
+        const dimmed: Record<string, unknown> = {};
+        highlightPointsOfTrace(dimmed, [1, 2], 3);
+        expect(dimmed.selectedpoints).toEqual([]);
+        expect(dimmed.unselected).toEqual({ marker: { opacity: DIMMED_OPACITY } });
+
+        const trace: Record<string, unknown> = {};
         highlightPointsOfTrace(trace, [1, 2], 2, { color: "red" });
         expect(trace.selectedpoints).toEqual([1]);
         expect(trace.selected).toEqual({ marker: { color: "red", size: 14, opacity: 1 } });
