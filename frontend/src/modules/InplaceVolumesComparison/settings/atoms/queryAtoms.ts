@@ -13,8 +13,6 @@ import { selectedComparisonEnsembleIdentAtom, selectedReferenceEnsembleIdentAtom
 export type TableDefinitionsQueryResult = {
     data: { ensembleIdent: RegularEnsembleIdent; tableDefinitions: InplaceVolumesTableDefinition_api[] }[];
     isLoading: boolean;
-    /** TODO: Remove when all inplace modules use `queryResults` for error reporting instead of the legacy status writer */
-    errors: Error[];
     /**
      * For the settings' computeDependenciesState - unlike isLoading, it isn't "loaded" while a query is disabled or
      * has no result yet, so that nothing settles on the empty definitions of that moment.
@@ -73,7 +71,6 @@ export const tableDefinitionsQueryAtom = atomWithQueries((get) => {
                 tableDefinitions: result.data ?? [],
             })),
             isLoading: results.some((result) => result.isLoading),
-            errors: results.map((result) => result.error).filter((error): error is Error => error !== null),
             dependenciesState: computeQueriesDependenciesState(results),
             queryResults: results,
         }),

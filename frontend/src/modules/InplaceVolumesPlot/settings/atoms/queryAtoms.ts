@@ -16,8 +16,6 @@ export type TableDefinitionsQueryResult = {
         tableDefinitions: InplaceVolumesTableDefinition_api[];
     }[];
     isLoading: boolean;
-    /** TODO: Remove when all inplace modules use `queryResults` for error reporting instead of the legacy status writer */
-    errors: Error[];
     /**
      * For the settings' computeDependenciesState - unlike isLoading, it isn't "loaded" while a query is disabled or
      * has no result yet, so that nothing settles on the empty definitions of that moment.
@@ -62,7 +60,6 @@ export const tableDefinitionsQueryAtom = atomWithQueries((get) => {
             return {
                 data: tableDefinitionsPerEnsembleIdent,
                 isLoading: results.some((result) => result.isLoading),
-                errors: results.filter((result) => result.isError).map((result) => result.error!),
                 dependenciesState: computeQueriesDependenciesState(results),
                 queryResults: results,
             };
