@@ -21,5 +21,10 @@ describe("rugTrace", () => {
         const plain = make(null).marker as { color: string[]; size: number[] };
         expect(new Set(plain.color)).toEqual(new Set(["rgb(0, 0, 0)"]));
         expect(new Set(plain.size).size).toBe(1);
+
+        const notInTrace = make(99).marker as { color: string[]; size: number[] };
+        expect(new Set(notInTrace.color).size).toBe(1);
+        expect(notInTrace.color[0]).not.toBe("rgb(0, 0, 0)");
+        expect(new Set(notInTrace.size).size).toBe(1);
     });
 });
