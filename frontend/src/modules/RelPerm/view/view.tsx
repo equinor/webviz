@@ -21,6 +21,7 @@ import {
     saturationAxisNameAtom,
     tableNameAtom,
 } from "./atoms/baseAtoms";
+import { highlightedRealizationAtom } from "./atoms/dashboardSettingAtoms";
 import { relPermRealizationDataQueriesAtom } from "./atoms/queryAtoms";
 import { makeRelPermPlotTitle } from "./utils/createTitle";
 import { RelPermPlotBuilder } from "./utils/RelPermPlotBuilder";
@@ -40,7 +41,7 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
     const { isValidInContext: satnumsValid } = useAtomValue(satnumsAtom);
     const curveType = viewContext.useSettingsToViewInterfaceValue("curveType");
     const visualizationSettings = viewContext.useSettingsToViewInterfaceValue("visualizationSettings");
-    const highlightedRealization = viewContext.useSettingsToViewInterfaceValue("highlightedRealization");
+    const highlightedRealization = useAtomValue(highlightedRealizationAtom);
     const relPermDataAccessorStatus = useAtomValue(relPermRealizationDataQueriesAtom);
 
     reportQueryErrors(statusWriter, relPermDataAccessorStatus.queryResults);

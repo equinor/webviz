@@ -6,7 +6,12 @@ import type { ColorSet } from "@lib/utils/ColorSet";
 import type { Size2D } from "@lib/utils/geometry";
 import { makeDistinguishableEnsembleDisplayName } from "@modules/_shared/ensembleNameUtils";
 import { computeP50, computeReservesP10, computeReservesP90 } from "@modules/_shared/utils/math/statistics";
-import { HIGHLIGHTED_TRACE_LINE_WIDTH, lightenColor } from "@modules/_shared/utils/plotly/realizationHighlight";
+import {
+    DIMMED_TRACE_OPACITY,
+    HIGHLIGHTED_TRACE_LINE_WIDTH,
+    lightenColor,
+    moveItemAtIndexToEnd,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 import {
     ColorBy,
@@ -99,17 +104,11 @@ export class RelPermPlotBuilder {
         const subplotIndexMap = this.makeSubplotIndexMap(groupBy);
         const entries = this._dataAccessor.getEntries();
 
-        // A highlighted realization that isn't among the plotted ones highlights nothing, and dims nothing
-        const activeHighlightedRealization = entries.some((entry) => entry.realization === highlightedRealization)
-            ? highlightedRealization
-            : null;
-
-        const regularTraces: Partial<ScatterData>[] = [];
+        const traces: Partial<ScatterData>[] = [];
         const highlightedTraces: Partial<ScatterData>[] = [];
 
         for (const entry of entries) {
-            const isHighlighted =
-                activeHighlightedRealization !== null && entry.realization === activeHighlightedRealization;
+            const isHighlighted = entry.realization === highlightedRealization;
             const colorByValue = this.makeColorByValue(entry, colorBy);
             const baseColor = colorByValueMap.get(colorByValue) ?? this._colorSet.getFirstColor();
             const ensembleDisplayName = this.makeEnsembleDisplayName(entry.ensembleIdent);
@@ -126,7 +125,7 @@ export class RelPermPlotBuilder {
                 name: this.makeColorByDisplayName(entry, colorBy),
                 legendgroup: colorByValue,
                 showlegend: showLegend,
-                opacity: isHighlighted ? 1 : 0.35,
+                opacity: isHighlighted ? 1 : DIMMED_TRACE_OPACITY,
                 line: {
                     // Lightened at all times, so the colors don't change when a realization gets highlighted
                     color: isHighlighted ? baseColor : lightenColor(baseColor, 0.15),
@@ -141,11 +140,17 @@ export class RelPermPlotBuilder {
                     "<br>Value: %{y}<extra></extra>",
             };
 
-            (isHighlighted ? highlightedTraces : regularTraces).push(trace);
+            traces.push(trace);
+            if (isHighlighted) {
+                highlightedTraces.push(trace);
+            }
         }
 
         // Highlighted traces last, so they are drawn on top
-        return [...regularTraces, ...highlightedTraces];
+        return highlightedTraces.reduce(
+            (orderedTraces, trace) => moveItemAtIndexToEnd(orderedTraces, orderedTraces.indexOf(trace)),
+            traces,
+        );
     }
 
     makeStatisticLineTraces(

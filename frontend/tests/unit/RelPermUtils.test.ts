@@ -5,7 +5,11 @@ import { RegularEnsemble } from "@framework/RegularEnsemble";
 import { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { ColorPalette } from "@lib/utils/ColorPalette";
 import { ColorSet } from "@lib/utils/ColorSet";
-import { HIGHLIGHTED_TRACE_LINE_WIDTH, lightenColor } from "@modules/_shared/utils/plotly/realizationHighlight";
+import {
+    DIMMED_TRACE_OPACITY,
+    HIGHLIGHTED_TRACE_LINE_WIDTH,
+    lightenColor,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 import { RelPermDataAccessor } from "@modules/RelPerm/utils/RelPermDataAccessor";
 import { makeRelPermPlotTitle } from "@modules/RelPerm/view/utils/createTitle";
 import {
@@ -167,7 +171,7 @@ describe("RelPerm layout", () => {
 
         expect(traces[0].line).toMatchObject({ color: lightenColor("#123456", 0.15) });
         expect(traces[0].line).toMatchObject({ width: 0.75 });
-        expect(traces[0].opacity).toBe(0.35);
+        expect(traces[0].opacity).toBe(DIMMED_TRACE_OPACITY);
         expect(traces[1].line).toMatchObject({ color: lightenColor("#abcdef", 0.15) });
     });
 
@@ -191,9 +195,33 @@ describe("RelPerm layout", () => {
         expect(highlighted.opacity).toBe(1);
         expect(highlighted.line).toMatchObject({ color: "#123456", width: HIGHLIGHTED_TRACE_LINE_WIDTH });
         for (const trace of traces.slice(0, 2)) {
-            expect(trace.opacity).toBe(0.35);
+            expect(trace.opacity).toBe(DIMMED_TRACE_OPACITY);
             expect(trace.line).toMatchObject({ color: lightenColor("#123456", 0.15), width: 0.75 });
         }
+    });
+
+    it("dims all traces when the highlighted realization is not plotted, and restores them when cleared", () => {
+        const builder = new RelPermPlotBuilder(
+            {
+                getEntries: () => [makeCurveEntry([0, 1, 1]), { ...makeCurveEntry([0, 1, 1]), realization: 1 }],
+            },
+            [makeRegularEnsemble(ENSEMBLE_IDENT, "#123456")],
+            makeDefaultColorSet(),
+        );
+
+        const withUnavailableHighlight = builder.makeIndividualRealizationTraces(
+            ColorBy.ENSEMBLE,
+            GroupBy.NONE,
+            new Set(),
+            99,
+        );
+        for (const trace of withUnavailableHighlight) {
+            expect(trace.opacity).toBe(DIMMED_TRACE_OPACITY);
+            expect(trace.line).toMatchObject({ width: 0.75 });
+        }
+
+        const withoutHighlight = builder.makeIndividualRealizationTraces(ColorBy.ENSEMBLE, GroupBy.NONE);
+        expect(withoutHighlight.map((trace) => trace.opacity)).toEqual([DIMMED_TRACE_OPACITY, DIMMED_TRACE_OPACITY]);
     });
 
     it("can render statistic lines without a fan", () => {

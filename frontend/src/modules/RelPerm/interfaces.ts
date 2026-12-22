@@ -2,7 +2,6 @@ import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import type { InterfaceInitialization } from "@framework/UniDirectionalModuleComponentsInterface";
 
 import { selectedCurveTypeAtom } from "./settings/atoms/baseAtoms";
-import { highlightedRealizationAtom } from "./settings/atoms/dashboardSettingAtoms";
 import {
     tableDefinitionRealizationsAtom,
     validRealizationNumbersAtom,
@@ -34,7 +33,6 @@ export type SettingsToViewInterface = {
     visualizationSettings: VisualizationSettings;
     validRealizationNumbers: number[];
     tableDefinitionRealizations: (number[] | null)[];
-    highlightedRealization: number | null;
 };
 
 export type Interfaces = {
@@ -51,5 +49,4 @@ export const settingsToViewInterfaceInitialization: InterfaceInitialization<Sett
     visualizationSettings: (get) => get(visualizationSettingsAtom),
     validRealizationNumbers: (get) => get(validRealizationNumbersAtom),
     tableDefinitionRealizations: (get) => get(tableDefinitionRealizationsAtom),
-    highlightedRealization: (get) => get(highlightedRealizationAtom),
 };

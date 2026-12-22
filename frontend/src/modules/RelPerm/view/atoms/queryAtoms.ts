@@ -32,7 +32,6 @@ type RelPermApiError = AxiosError;
 type RelPermRealizationDataQueryKey = ReturnType<typeof getRelpermRealizationDataQueryKey>;
 type RelPermRealizationDataQueryContext = {
     ensembleIdent: RegularEnsembleIdent;
-    filteredRealizations: number[];
     tableDefinitionIsLoaded: boolean;
 };
 
@@ -55,12 +54,8 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
     const tableDefinitionRealizations = get(tableDefinitionRealizationsAtom);
 
     function makeQueryContext(ensembleIdent: RegularEnsembleIdent, index: number): RelPermRealizationDataQueryContext {
-        const tableRealizations = tableDefinitionRealizations[index] ?? [];
-        const filteredRealizations = filterRealizationsByTable(validRealizationNumbers, tableRealizations);
-
         return {
             ensembleIdent,
-            filteredRealizations,
             tableDefinitionIsLoaded: tableDefinitionRealizations[index] != null,
         };
     }
@@ -73,10 +68,9 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
     return {
         queries: queryContexts.map(function makeRelPermRealizationDataQuery({
             ensembleIdent,
-            filteredRealizations,
             tableDefinitionIsLoaded,
         }) {
-            const realizationsEncodedAsUintListStr = encodeAsUintListStr(filteredRealizations);
+            const realizationsEncodedAsUintListStr = encodeAsUintListStr(validRealizationNumbers);
             const options = withWarnings(
                 getRelpermRealizationDataOptions({
                     query: {
@@ -105,7 +99,7 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
                         selectedCurveNames.length > 0 &&
                         selectedSatnums.length > 0 &&
                         tableDefinitionIsLoaded &&
-                        filteredRealizations.length > 0 &&
+                        validRealizationNumbers.length > 0 &&
                         areSelectionsValid,
                     ),
                 };
@@ -149,11 +143,4 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
             };
         },
     };
-}
-
-function filterRealizationsByTable(validRealizationNumbers: number[], tableRealizations: number[]): number[] {
-    const tableRealizationSet = new Set(tableRealizations);
-    return validRealizationNumbers.filter(function isRealizationInTable(realization) {
-        return tableRealizationSet.has(realization);
-    });
 }
