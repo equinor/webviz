@@ -140,7 +140,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
     describe("highlighted realization", () => {
         const HIGHLIGHTED = REALIZATIONS[1];
         const common = { title: TITLE, values: VALUES, realizations: REALIZATIONS, color: "red" };
-        const findByName = (
+        const filterByName = (
             traces: Partial<BarData | BoxData | HistogramData | ScatterData | ViolinData>[],
             name: string,
         ) => traces.filter((trace) => trace.name === name);
@@ -174,7 +174,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
             expect(make(true)[0]).toHaveProperty("selectedpoints", [1]);
         });
 
-        test("histogram highlights the rug point only when points are shown", () => {
+        test("histogram never highlights bins, and highlights the rug point only when shown", () => {
             const make = (showRealizationPoints: boolean) =>
                 makePlotlyHistogramTraces({
                     ...common,
@@ -187,9 +187,11 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                     highlightedRealization: HIGHLIGHTED,
                 });
 
-            expect(findByName(make(false), "Realizations")).toHaveLength(0);
+            const withoutPoints = make(false);
+            expect(filterByName(withoutPoints, "Realizations")).toHaveLength(0);
+            expect(withoutPoints.map((trace) => trace.type)).toEqual(["histogram"]);
 
-            const rug = findByName(make(true), "Realizations")[0] as Partial<ScatterData>;
+            const rug = filterByName(make(true), "Realizations")[0] as Partial<ScatterData>;
             expect((rug.marker!.size as number[])[1]).toBeGreaterThan((rug.marker!.size as number[])[0]);
         });
 
@@ -201,7 +203,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                 color: "red",
                 highlightedRealization: HIGHLIGHTED,
             });
-            const marker = findByName(traces, `Realization ${HIGHLIGHTED}`)[0];
+            const marker = filterByName(traces, `Realization ${HIGHLIGHTED}`)[0];
             expect(new Set(marker.x as number[])).toEqual(new Set([HIGHLIGHTED]));
             expect((marker.y as number[])[1]).toBe(15);
         });
@@ -215,7 +217,7 @@ describe("InplaceVolumesNew plotly trace hovers", () => {
                 highlightedRealization: 1,
             });
             expect(traces).toHaveLength(1);
-            expect(traces[0]).toHaveProperty("selectedpoints", []);
+            expect(traces[0].selectedpoints).toEqual([]);
         });
 
         test("only a bar per realization is highlighted, and the others are dimmed", () => {
