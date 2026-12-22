@@ -103,7 +103,7 @@ export function createRugTrace(
             color: ensembleData.ensembleColor,
             highlightedRealization,
             y: yPosition,
-            hovertemplate: "Value: %{x}<br>Realization: %{customdata}<extra></extra>",
+            hovertemplate: "Value: %{x}<br>Realization: %{customdata}<extra>%{fullData.name}</extra>",
         }),
         name: ensembleData.ensembleDisplayName,
         legendgroup: ensembleData.ensembleDisplayName,
