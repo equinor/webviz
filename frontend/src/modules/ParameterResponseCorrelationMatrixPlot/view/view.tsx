@@ -27,6 +27,12 @@ import { createResponseParameterCorrelationMatrix } from "./utils/parameterCorre
 
 const MAX_NUM_PLOTS = 12;
 
+type ContentMessages = {
+    error?: string;
+    warning?: string;
+    actionRequired?: string;
+};
+
 export function View({ viewContext, workbenchSession, workbenchSettings }: ModuleViewProps<Interfaces>) {
     const parameterIdents = viewContext.useSettingsToViewInterfaceValue("parameterIdents");
     const plotType = viewContext.useSettingsToViewInterfaceValue("plotType");
@@ -75,17 +81,36 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
 
     const receiverRevisionKey = receiverResponses.map((response) => response.revisionNumber).join(",");
 
-    const { warningMessage, receiveResponsesPerEnsembleIdent } = React.useMemo(
+    const { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames } = React.useMemo(
         function groupResponsesPerEnsemble() {
             const receiveResponsesPerEnsembleIdent = new Map<
                 string,
                 ChannelReceiverChannelContent<KeyKind.REALIZATION[]>[]
             >();
-            let warningMessage: string | null = null;
+            const skippedEnsembleNames: string[] = [];
+            const contentMessages: ContentMessages = {};
+            const result = { contentMessages, receiveResponsesPerEnsembleIdent, skippedEnsembleNames };
 
-            // Later assignments win, so the highest priority message is assigned last
-            if (usedChannels.length > 0 && usedChannelsWithoutData.length === usedChannels.length) {
-                warningMessage = "No data received on any of the channels.";
+            if (usedChannels.length === 0) {
+                contentMessages.actionRequired =
+                    "Data channel required for use. Add a module supporting data channels to the dashboard and connect its response channels to this module.";
+                return result;
+            }
+            if (parameterIdents.length === 0) {
+                contentMessages.warning =
+                    "No parameters selected or available. Please select parameters in the settings pane. " +
+                    "If parameters are selected but not available, ensure that the connected ensembles have numeric and varying parameters.";
+                return result;
+            }
+            if (parameterIdents.length > MAX_NUMBER_OF_PARAMETERS_IN_MATRIX) {
+                contentMessages.warning =
+                    `Too many parameters selected. Please select ${MAX_NUMBER_OF_PARAMETERS_IN_MATRIX} or fewer ` +
+                    "parameters to display the correlation matrix.";
+                return result;
+            }
+            if (usedChannelsWithoutData.length === usedChannels.length) {
+                contentMessages.warning = "No data received on any of the channels.";
+                return result;
             }
 
             for (const response of usedChannels) {
@@ -98,39 +123,55 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
                 }
             }
 
-            if (receiveResponsesPerEnsembleIdent.size > MAX_NUM_PLOTS) {
-                warningMessage = `Too many plots to display. Due to performance limitations, the number of plots is limited to ${MAX_NUM_PLOTS}.`;
+            const ensembleIdentStrings = Array.from(receiveResponsesPerEnsembleIdent.keys());
+            if (ensembleIdentStrings.some((identString) => !ensembleSet.findEnsembleByIdentString(identString))) {
+                contentMessages.error =
+                    "Invalid ensemble detected in the data channel. Unable to compute parameter correlations.";
+                return result;
             }
-            for (const ensembleIdentString of receiveResponsesPerEnsembleIdent.keys()) {
-                if (!ensembleSet.findEnsembleByIdentString(ensembleIdentString)) {
-                    warningMessage =
-                        "Invalid ensemble detected in the data channel. Unable to compute parameter correlations.";
-                }
-            }
-            if (parameterIdents.length > MAX_NUMBER_OF_PARAMETERS_IN_MATRIX) {
-                warningMessage = `Too many parameters selected. Please select ${MAX_NUMBER_OF_PARAMETERS_IN_MATRIX} or fewer parameters to display the 
-                correlation matrix.`;
-            }
-            if (parameterIdents.length === 0) {
-                warningMessage =
-                    "No parameters selected or available. Please select parameters in the settings pane. " +
-                    "If parameters are selected but not available, ensure that the connected ensembles have numeric and varying parameters.";
-            }
-            if (usedChannels.length === 0) {
-                warningMessage =
-                    "Data channel required for use. Add a module supporting data channels to the dashboard and connect its response channels to this module.";
+            if (ensembleIdentStrings.length > MAX_NUM_PLOTS) {
+                contentMessages.warning = `Too many plots to display. Due to performance limitations, the number of plots is limited to ${MAX_NUM_PLOTS}.`;
+                return result;
             }
 
-            return { warningMessage, receiveResponsesPerEnsembleIdent };
+            // Ensembles without varying numeric parameters are left out, so every remaining one has a plot
+            for (const ensembleIdentString of ensembleIdentStrings) {
+                const ensemble = ensembleSet.findEnsembleByIdentString(ensembleIdentString);
+                if (ensemble && !getVaryingNumericParameters(ensemble)) {
+                    skippedEnsembleNames.push(ensemble.getDisplayName());
+                    receiveResponsesPerEnsembleIdent.delete(ensembleIdentString);
+                }
+            }
+            if (receiveResponsesPerEnsembleIdent.size === 0) {
+                contentMessages.warning =
+                    "No parameter correlations to show: none of the ensembles has varying numeric parameters.";
+            }
+
+            return result;
         },
         // The channel objects are recreated every render, so the revision numbers track changes to their data
         // eslint-disable-next-line @eslint-react/exhaustive-deps
         [receiverRevisionKey, ensembleSet, parameterIdents],
     );
 
+    if (contentMessages.error) {
+        statusWriter.addError(contentMessages.error, { log: true });
+    }
+    if (skippedEnsembleNames.length > 0) {
+        statusWriter.addWarning(
+            `Ensembles without varying numeric parameters are not shown: ${skippedEnsembleNames.join(", ")}`,
+            { log: true },
+        );
+    }
+
     const content = React.useMemo(
         function makeContent() {
-            if (warningMessage || receiveResponsesPerEnsembleIdent.size === 0) {
+            if (
+                contentMessages.error ||
+                contentMessages.actionRequired ||
+                contentMessages.warning ||
+                receiveResponsesPerEnsembleIdent.size === 0
+            ) {
                 return null;
             }
 
@@ -158,7 +199,7 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
             return <Plot layout={figure.makePlotLayout()} data={figure.makePlotData()} />;
         },
         [
-            warningMessage,
+            contentMessages,
             receiveResponsesPerEnsembleIdent,
             wrapperDivSize,
             plotType,
@@ -176,7 +217,13 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
 
     return (
         <div className="h-full w-full" ref={wrapperDivRef}>
-            <ContentMessageWrapper warningMessage={warningMessage ?? undefined}>{content}</ContentMessageWrapper>
+            <ContentMessageWrapper
+                errorMessage={contentMessages.error}
+                actionRequiredMessage={contentMessages.actionRequired}
+                warningMessage={contentMessages.warning}
+            >
+                {content}
+            </ContentMessageWrapper>
         </div>
     );
 }
@@ -215,11 +262,9 @@ function fillParameterCorrelationMatrixFigure(
             const ensembleIdentString = Array.from(receiveResponsesPerEnsembleIdent.keys())[cellIndex];
 
             const ensemble = ensembleSet.findEnsembleByIdentString(ensembleIdentString);
-            if (!ensemble) {
-                continue;
-            }
-            const fullParameterArr = getVaryingNumericParameters(ensemble);
-            if (!fullParameterArr) {
+            const fullParameterArr = ensemble ? getVaryingNumericParameters(ensemble) : null;
+            if (!ensemble || !fullParameterArr) {
+                cellIndex++;
                 continue;
             }
             const selectedParameterArr = fullParameterArr.filter((param) => {
