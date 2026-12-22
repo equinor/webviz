@@ -1,27 +1,28 @@
-import type React from "react";
+import React from "react";
 
 import { useAtom, useAtomValue } from "jotai";
 
 import { EnsembleDropdown } from "@framework/components/EnsembleDropdown";
 import type { EnsembleSensitivities } from "@framework/EnsembleSensitivities";
 import type { ModuleSettingsProps } from "@framework/Module";
+import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useSettingsStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { FIXUP } from "@framework/utils/atomUtils";
+import { useLogQueries } from "@framework/utils/queryLogging";
 import { useEnsembleRealizationFilterFunc, useEnsembleSet } from "@framework/WorkbenchSession";
 import { Combobox } from "@lib/components/Combobox";
 import type { ComboboxItem } from "@lib/components/Combobox/types";
 import { Select } from "@lib/components/Select";
-import type { SettingAnnotation } from "@lib/components/Setting";
+import type { FieldAnnotations, SettingAnnotation } from "@lib/components/Setting";
 import { Setting } from "@lib/components/Setting";
 import { SwitchCompositions } from "@lib/components/Switch/compositions";
-import { useAddErrorAnnotationsAsActionRequiredToStatusWriter } from "@modules/_shared/hooks/useAddStatusWriterMessages";
 import { useMakePersistableFixableAtomAnnotations } from "@modules/_shared/hooks/useMakePersistableFixableAtomAnnotations";
 import type { SensitivityCaseIdent } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
 import { getSensitivityCaseOptions, makeSensitivityCaseKey } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
 import { IndexValueCriteria } from "@modules/_shared/InplaceVolumes/TableDefinitionsAccessor";
 import { createHoverTextForVolume } from "@modules/_shared/InplaceVolumes/volumeStringUtils";
-import { propagateAllApiErrorsToStatusWriter } from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import type { Interfaces } from "../interfaces";
 import { FLUID_INDEX_COLUMN } from "../view/utils/computeVolumeChangeDecomposition";
@@ -92,8 +93,21 @@ function findSensitivityCaseByKey(
 
 export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNode {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
-    const statusWriter = useSettingsStatusWriter(props.settingsContext);
-    const handlePanelAnnotationsChange = useAddErrorAnnotationsAsActionRequiredToStatusWriter(statusWriter);
+    const statusWriter = useStatusWriter(props.settingsContext);
+    const annotationsStatusWriter = useStatusWriter(props.settingsContext, { resetOnRender: false });
+    const handlePanelAnnotationsChange = React.useCallback(
+        function handlePanelAnnotationsChange(annotations: FieldAnnotations) {
+            annotationsStatusWriter.set(
+                Object.entries(annotations).flatMap(([fieldId, fieldAnnotations]) => {
+                    const error = fieldAnnotations.find((annotation) => annotation.type === "error");
+                    return error
+                        ? [{ category: StatusCategory.ACTION_REQUIRED, key: fieldId, message: error.message }]
+                        : [];
+                }),
+            );
+        },
+        [annotationsStatusWriter],
+    );
     const ensembleRealizationFilterFunction = useEnsembleRealizationFilterFunc(props.workbenchSession);
 
     const tableDefinitionsQuery = useAtomValue(tableDefinitionsQueryAtom);
@@ -130,7 +144,8 @@ export function Settings(props: ModuleSettingsProps<Interfaces>): React.ReactNod
     const isCrossTableComparison = useAtomValue(isCrossTableComparisonAtom);
     const isIndexValueIntersectionActive = useAtomValue(isIndexValueIntersectionActiveAtom);
 
-    propagateAllApiErrorsToStatusWriter(tableDefinitionsQuery.errors, statusWriter);
+    reportQueryErrors(statusWriter, tableDefinitionsQuery.queryResults);
+    useLogQueries(props.settingsContext, tableDefinitionsQuery.queryResults);
 
     // Cases belong to the ensemble: pick a default for a new one instead of keeping an empty or stale case.
     function handleReferenceEnsembleChange(ensembleIdent: RegularEnsembleIdent | null) {
