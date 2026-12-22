@@ -40,6 +40,7 @@ const schemaBuilder = new SchemaBuilder<SerializedSettings>(() => ({
         },
     },
     optionalProperties: {
+        // Optional for backward compat – awaiting schema versioning (#1807)
         showRealizationPoints: { type: "boolean" },
     },
 }));

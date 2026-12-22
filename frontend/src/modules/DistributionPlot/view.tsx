@@ -1,9 +1,10 @@
 import React from "react";
 
 import { Warning } from "@mui/icons-material";
-import { useAtomValue } from "jotai";
 import type { BarData, Layout, ScatterData } from "plotly.js";
 
+import { useDashboardSettingValue } from "@framework/DashboardSettings/adapters/react";
+import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
 import type { ModuleViewProps } from "@framework/Module";
 import { useStatusWriter } from "@framework/StatusWriter";
 import type { ChannelReceiverChannelContent, ChannelReceiverReturnData } from "@framework/types/dataChannnel";
@@ -29,7 +30,6 @@ import {
 } from "@modules/_shared/utils/plotly/realizationHighlight";
 import { makeRealizationRugTrace } from "@modules/_shared/utils/plotly/rugTrace";
 
-import { highlightedRealizationAtom } from "./atoms/dashboardSettingAtoms";
 import type { Interfaces } from "./interfaces";
 import { BarSortBy, PlotType } from "./typesAndEnums";
 import { makeHoverText, makeHoverTextWithColor, makeTitleFromChannelContent } from "./utils/stringUtils";
@@ -39,7 +39,7 @@ const MAX_NUM_PLOTS = 12;
 const SCATTER_MARKER_SIZE = 10;
 const HIGHLIGHTED_COLOR_MAPPED_SCATTER_MARKER_SIZE = 18;
 
-export const View = ({ viewContext, workbenchSettings }: ModuleViewProps<Interfaces>) => {
+export const View = ({ viewContext, workbenchSettings, dashboardSettingsService }: ModuleViewProps<Interfaces>) => {
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
     const wrapperDivSize = useElementSize(wrapperDivRef);
 
@@ -50,7 +50,8 @@ export const View = ({ viewContext, workbenchSettings }: ModuleViewProps<Interfa
     const orientation = viewContext.useSettingsToViewInterfaceValue("orientation");
     const barSortBy = viewContext.useSettingsToViewInterfaceValue("barSortBy");
     const showRealizationPoints = viewContext.useSettingsToViewInterfaceValue("showRealizationPoints");
-    const highlightedRealization = useAtomValue(highlightedRealizationAtom);
+    const highlightedRealization =
+        useDashboardSettingValue(dashboardSettingsService, REALIZATION_DASHBOARD_SETTING) ?? null;
 
     const statusWriter = useStatusWriter(viewContext);
     const colorSet = useColorSet(workbenchSettings);
@@ -338,14 +339,15 @@ function renderBarChart(options: BarChartOptions): React.ReactElement {
         const isHorizontal = orientation === "h";
         const sortByValue = barSortBy === BarSortBy.Value;
         const hasHighlightedBar = highlightedRealization !== null && keyData.includes(highlightedRealization);
-        const isHighlightedBar = (key: unknown) => hasHighlightedBar && key === highlightedRealization;
 
         const trace: Partial<BarData> = {
             x: isHorizontal ? valueData : keyData,
             y: isHorizontal ? keyData : valueData,
             marker: {
                 color: colorSet.getFirstColor(),
-                opacity: keyData.map((key) => (hasHighlightedBar && !isHighlightedBar(key) ? DIMMED_OPACITY : 1)),
+                opacity: keyData.map((key) =>
+                    hasHighlightedBar && key !== highlightedRealization ? DIMMED_OPACITY : 1,
+                ),
             },
             showlegend: false,
             type: "bar",
