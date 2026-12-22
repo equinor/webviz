@@ -4,6 +4,7 @@ import type { BarData, Dash, ScatterData } from "plotly.js";
 import { formatInplaceVolumesValue } from "@modules/_shared/InplaceVolumes/numberFormat";
 import { BarSortBy } from "@modules/_shared/InplaceVolumes/plotOptions";
 import { computeStatistics } from "@modules/_shared/utils/math/statistics";
+import { DIMMED_OPACITY } from "@modules/_shared/utils/plotly/realizationHighlight";
 
 export { BarSortBy };
 export const MAX_LABELS_FOR_BARS = 20;
@@ -16,6 +17,7 @@ export type PlotlyBarTracesOptions = {
     color: string;
     barSortBy: BarSortBy;
     showStatisticalMarkers: boolean;
+    highlightedRealization: number | null;
 };
 export function makePlotlyBarTraces({
     title,
@@ -26,6 +28,7 @@ export function makePlotlyBarTraces({
     color,
     barSortBy,
     showStatisticalMarkers,
+    highlightedRealization,
 }: PlotlyBarTracesOptions): (Partial<BarData> | Partial<ScatterData>)[] {
     const data: (Partial<BarData> | Partial<ScatterData>)[] = [];
 
@@ -52,10 +55,14 @@ export function makePlotlyBarTraces({
     const sortedXValues = sortedPoints.map((p) => p.x);
     const sortedYValues = sortedPoints.map((p) => p.y);
 
+    // Only bars per realization can be highlighted
+    const isHighlightActive = highlightedRealization !== null && selectorName === "REAL";
+    const isHighlightedBar = (x: string | number) => isHighlightActive && Number(x) === highlightedRealization;
+
     // Custom hover text
     const hoverText = sortedPoints.map(
         (p) =>
-            `<b>${title}</b><br><b>${selectorName}:</b> ${p.x}<br><b>${resultName}:</b> ${formatInplaceVolumesValue(Number(p.y))}<extra></extra>`,
+            `<b>${title}</b><br><b>${selectorName}:</b> ${p.x}<br><b>${resultName}:</b> ${formatInplaceVolumesValue(Number(p.y))}${isHighlightedBar(p.x) ? "<br><b>Highlighted realization</b>" : ""}<extra></extra>`,
     );
 
     const showText = sortedXValues.length <= MAX_LABELS_FOR_BARS;
@@ -67,7 +74,13 @@ export function makePlotlyBarTraces({
         type: "bar",
         marker: {
             color,
-            opacity: 0.8,
+            opacity: sortedXValues.map((x) => {
+                if (!isHighlightActive) {
+                    return 0.8;
+                }
+                // All bars are dimmed when the highlighted realization is not among the bars
+                return isHighlightedBar(x) ? 1 : DIMMED_OPACITY;
+            }),
         },
         text: showText ? sortedYValues.map((v) => formatInplaceVolumesValue(v)) : undefined,
         textposition: showText ? "inside" : undefined,

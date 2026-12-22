@@ -5,6 +5,7 @@ import { plotOptionsAtom, selectedPlotTypeAtom, showTableAtom } from "./settings
 import {
     areSelectedTablesComparableAtom,
     areTableDefinitionSelectionsValidAtom,
+    areTableNamesAvailableAtom,
     isSensitivityEnsembleSelectionBlockedAtom,
     offeredSelectedIndicesWithValuesAtom,
     sensitivitySelectionAtom,
@@ -27,6 +28,7 @@ export type SettingsToViewInterface = {
     colorBy: string;
     plotType: PlotType;
     areTableDefinitionSelectionsValid: boolean;
+    areTableNamesAvailable: boolean;
     plotOptions: InplaceVolumesPlotOptions;
     showTable: boolean;
     sensitivitySelection: SensitivitySelection | null;
@@ -53,6 +55,7 @@ export const settingsToViewInterfaceInitialization: InterfaceInitialization<Sett
     colorBy: (get) => get(selectedColorByAtom).value,
     plotType: (get) => get(selectedPlotTypeAtom),
     areTableDefinitionSelectionsValid: (get) => get(areTableDefinitionSelectionsValidAtom),
+    areTableNamesAvailable: (get) => get(areTableNamesAvailableAtom),
     plotOptions: (get) => get(plotOptionsAtom),
     showTable: (get) => get(showTableAtom),
     sensitivitySelection: (get) => get(sensitivitySelectionAtom),

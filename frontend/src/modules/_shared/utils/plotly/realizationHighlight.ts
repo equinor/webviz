@@ -5,6 +5,8 @@ import type { BarData, BoxData, HistogramData, ScatterData, ViolinData } from "p
 export const DIMMED_OPACITY = 0.6;
 /** Fraction of white mixed into the points that are not highlighted, when lightening them instead of using opacity */
 export const DIMMED_POINT_LIGHTNESS = 0.2;
+/** Fraction of white mixed into the rug ticks of the non-highlighted realizations */
+export const DIMMED_RUG_LIGHTNESS = 0.6;
 /** Size of a highlighted point in a scatter-like trace */
 export const HIGHLIGHTED_POINT_SIZE = 14;
 /** Size of a highlighted point in box, violin and rug traces, whose points are smaller */
@@ -42,8 +44,8 @@ export function getIndicesOfHighlightedRealization(
 
 /**
  * Highlights the highlighted realization's points of a trace showing realization points: they get full opacity
- * (and optionally a color and size) while the other points are dimmed. Leaves the trace as is when the
- * realization isn't in it.
+ * (and optionally a color and size) while the other points are dimmed. While a realization is highlighted but not
+ * in this trace (e.g. a filtered ensemble), all its points are dimmed, so traces stay consistent with each other.
  */
 export function highlightPointsOfTrace(
     trace: Partial<BarData | BoxData | HistogramData | ScatterData | ViolinData>,
@@ -52,10 +54,11 @@ export function highlightPointsOfTrace(
     options: { color?: string; size?: number; dimmedOpacity?: number } = {},
 ): void {
     const { color, size = HIGHLIGHTED_POINT_SIZE, dimmedOpacity = DIMMED_OPACITY } = options;
-    const pointIndices = getIndicesOfHighlightedRealization(realizations, highlightedRealization);
-    if (pointIndices.length === 0) {
+    if (highlightedRealization === null) {
         return;
     }
+    const pointIndices = getIndicesOfHighlightedRealization(realizations, highlightedRealization);
+    // An empty selection makes Plotly apply the unselected style to every point
     Object.assign(trace, {
         selectedpoints: pointIndices,
         selected: { marker: { ...(color ? { color } : {}), size, opacity: 1 } },
