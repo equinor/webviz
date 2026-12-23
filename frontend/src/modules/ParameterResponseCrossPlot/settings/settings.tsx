@@ -18,10 +18,13 @@ import { PlotType } from "../typesAndEnums";
 import { plotTypeAtom, receivedChannelAtom, showTrendlineAtom } from "./atoms/baseAtoms";
 import { availableParameterIdentsAtom } from "./atoms/derivedAtoms";
 import { parameterIdentStringAtom } from "./atoms/persistedAtoms";
+import { useMakeSettingsStatusWriterMessages } from "./hooks/useMakeSettingsStatusWriterMessages";
+
 const plotTypes = [{ value: PlotType.ParameterResponseCrossPlot, label: "Parameter correlation" }];
 
 //-----------------------------------------------------------------------------------------------------------
 export function Settings(props: ModuleSettingsProps<Interfaces>) {
+    const { handlePanelAnnotationsChange } = useMakeSettingsStatusWriterMessages(props.settingsContext);
     const [plotType, setPlotType] = useAtom(plotTypeAtom);
     const [parameterIdentString, setParameterIdentString] = useAtom(parameterIdentStringAtom);
     const [showTrendline, setShowTrendline] = useAtom(showTrendlineAtom);
@@ -75,7 +78,7 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
 
     return (
         <Setting.ScrollArea>
-            <Setting.Panel>
+            <Setting.Panel onAnnotationsChange={handlePanelAnnotationsChange}>
                 <Setting.Section title="Plot settings" defaultOpen>
                     <Setting.Field label="Plot type">
                         <Combobox<PlotType>
