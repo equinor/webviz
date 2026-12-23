@@ -5,6 +5,7 @@ import {
     numBinsAtom,
     orientationAtom,
     plotTypeAtom,
+    showRealizationPointsAtom,
     sharedXAxesAtom,
     sharedYAxesAtom,
 } from "./settings/atoms/baseAtoms";
@@ -17,6 +18,7 @@ type SettingsToViewInterface = {
     sharedXAxes: boolean;
     sharedYAxes: boolean;
     barSortBy: BarSortBy;
+    showRealizationPoints: boolean;
 };
 
 export type Interfaces = {
@@ -30,4 +32,5 @@ export const settingsToViewInterfaceInitialization: InterfaceInitialization<Sett
     sharedXAxes: (get) => get(sharedXAxesAtom),
     sharedYAxes: (get) => get(sharedYAxesAtom),
     barSortBy: (get) => get(barSortByAtom),
+    showRealizationPoints: (get) => get(showRealizationPointsAtom),
 };

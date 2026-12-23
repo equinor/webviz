@@ -7,10 +7,14 @@ export const DIMMED_OPACITY = 0.6;
 export const DIMMED_POINT_LIGHTNESS = 0.2;
 /** Fraction of white mixed into the rug ticks of the non-highlighted realizations */
 export const DIMMED_RUG_LIGHTNESS = 0.6;
+/** Fraction of white mixed into the traces that are not highlighted, when lightening them instead of using opacity */
+export const DIMMED_TRACE_LIGHTNESS = 0.5;
 /** Size of a highlighted point in a scatter-like trace */
 export const HIGHLIGHTED_POINT_SIZE = 14;
 /** Size of a highlighted point in box, violin and rug traces, whose points are smaller */
 export const HIGHLIGHTED_SMALL_POINT_SIZE = 9;
+/** Line width of the highlighted realization's line trace */
+export const HIGHLIGHTED_TRACE_LINE_WIDTH = 3;
 /** Width of the border around a highlighted point */
 export const HIGHLIGHTED_BORDER_WIDTH = 2;
 /** Width of a highlighted line in a rug trace */

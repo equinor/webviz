@@ -1,16 +1,13 @@
 import React from "react";
 
-import { Input, Warning } from "@mui/icons-material";
 import type { PlotDatum, PlotMouseEvent } from "plotly.js";
 
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import { SyncSettingKey } from "@framework/SyncSettings";
 import { KeyKind } from "@framework/types/dataChannnel";
-import { Tag } from "@lib/components/Tag";
 import { useElementSize } from "@lib/hooks/useElementSize";
-import type { Size2D } from "@lib/utils/geometry";
-import { ContentWarning } from "@modules/_shared/components/ContentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { Plot } from "@modules/_shared/components/Plot";
 import { useSyncSetting } from "@modules/_shared/hooks/useSyncSetting";
 import { getVaryingNumericParameters } from "@modules/_shared/parameterUtils";
@@ -23,26 +20,20 @@ import { ParameterCorrelationFigure } from "./utils/parameterCorrelationFigure";
 
 const MAX_NUM_PLOTS = 12;
 
-function MaxNumberPlotsExceededMessage() {
-    return (
-        <ContentWarning>
-            <Warning fontSize="large" className="mb-sm" />
-            Too many plots to display. Due to performance limitations, the number of plots is limited to {MAX_NUM_PLOTS}
-            .
-        </ContentWarning>
-    );
-}
+type ContentMessages = {
+    error?: string;
+    warning?: string;
+    actionRequired?: string;
+};
+
+type CorrelationSubplot = {
+    rankedParameters: ReturnType<typeof createRankedParameterCorrelations>;
+    title: string;
+    color: string | undefined;
+};
 
 export function View(props: ModuleViewProps<Interfaces>) {
-    const [isPending, startTransition] = React.useTransition();
-    const [content, setContent] = React.useState<React.ReactNode>(null);
-    const [revNumberResponse, setRevNumberResponse] = React.useState<number>(0);
-    const [prevNumParams, setPrevNumParams] = React.useState<number>(10);
-    const [prevCorrCutOff, setPrevCorrCutOff] = React.useState<number>(0.0);
-    const [prevShowLabels, setPrevShowLabels] = React.useState<boolean | null>(null);
-    const [prevSize, setPrevSize] = React.useState<Size2D | null>(null);
     const [localParameterString, setLocalParameterString] = React.useState<string | null>(null);
-    const [prevParameterIdentString, setPrevParameterIdentString] = React.useState<string | null>(null);
 
     useSyncSetting({
         syncSettingsService: props.syncSettingsService,
@@ -67,7 +58,7 @@ export function View(props: ModuleViewProps<Interfaces>) {
     const showLabels = props.viewContext.useSettingsToViewInterfaceValue("showLabels");
     const ensembleSet = props.workbenchSession.getEnsembleSet();
 
-    const statusWriter = useViewStatusWriter(props.viewContext);
+    const statusWriter = useStatusWriter(props.viewContext);
 
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
     const wrapperDivSize = useElementSize(wrapperDivRef);
@@ -77,119 +68,119 @@ export function View(props: ModuleViewProps<Interfaces>) {
         expectedKindsOfKeys: [KeyKind.REALIZATION],
     });
 
-    statusWriter.setLoading(isPending || receiverResponse.isPending);
+    statusWriter.setLoading(receiverResponse.isPending);
 
-    if (
-        receiverResponse.revisionNumber !== revNumberResponse ||
-        numParams !== prevNumParams ||
-        corrCutOff !== prevCorrCutOff ||
-        showLabels !== prevShowLabels ||
-        localParameterString !== prevParameterIdentString ||
-        wrapperDivSize !== prevSize
-    ) {
-        setRevNumberResponse(receiverResponse.revisionNumber);
+    const { contentMessages, subplots, skippedChannelNames } = React.useMemo(
+        function prepareSubplots() {
+            const contentMessages: ContentMessages = {};
+            const subplots: CorrelationSubplot[] = [];
+            const skippedChannelNames: string[] = [];
+            const channel = receiverResponse.channel;
+            if (!channel) {
+                contentMessages.actionRequired =
+                    "Data channel required for use. Add a main module to the workbench and use the data channels icon to connect the Response channel.";
+                return { contentMessages, subplots, skippedChannelNames };
+            }
+            if (channel.contents.length === 0) {
+                contentMessages.warning = `No data on ${receiverResponse.displayName}`;
+                return { contentMessages, subplots, skippedChannelNames };
+            }
+            if (channel.contents.length > MAX_NUM_PLOTS) {
+                contentMessages.warning = `Too many plots to display. Due to performance limitations, the number of plots is limited to ${MAX_NUM_PLOTS}.`;
+                return { contentMessages, subplots, skippedChannelNames };
+            }
 
-        setPrevNumParams(numParams);
-        setPrevCorrCutOff(corrCutOff);
-        setPrevShowLabels(showLabels);
-        setPrevParameterIdentString(localParameterString);
-
-        setPrevSize(wrapperDivSize);
-
-        startTransition(function makeContent() {
-            if (!receiverResponse.channel) {
-                setContent(
-                    <ContentWarning>
-                        <span>
-                            Data channel required for use. Add a main module to the workbench and use the data channels
-                            icon <Input fontSize="small" />
-                        </span>
-                        <Tag label="Response" />
-                    </ContentWarning>,
+            for (const responseChannelData of channel.contents) {
+                const ensemble = ensembleSet.findEnsembleByIdentString(
+                    responseChannelData.metaData.ensembleIdentString,
                 );
-                return;
-            }
+                if (!ensemble) {
+                    contentMessages.error =
+                        "Invalid ensemble detected in the data channel. Unable to compute parameter correlations.";
+                    return { contentMessages, subplots: [], skippedChannelNames: [] };
+                }
 
-            if (receiverResponse.channel.contents.length === 0) {
-                setContent(
-                    <ContentWarning>
-                        No data on <Tag label={receiverResponse.displayName} />
-                    </ContentWarning>,
-                );
-                return;
-            }
-            const numContents = receiverResponse.channel.contents.length;
-            if (numContents > MAX_NUM_PLOTS) {
-                setContent(<MaxNumberPlotsExceededMessage />);
-                return;
-            }
-            const numCols = Math.floor(Math.sqrt(numContents));
-            const numRows = Math.ceil(numContents / numCols);
-            const figure = new ParameterCorrelationFigure(wrapperDivSize, numCols, numRows, showLabels);
+                const numericParameters = getVaryingNumericParameters(ensemble);
+                if (!numericParameters) {
+                    skippedChannelNames.push(
+                        responseChannelData.metaData.displayString ?? responseChannelData.displayName,
+                    );
+                    continue;
+                }
+                const responseData: ResponseData = {
+                    realizations: responseChannelData.dataArray.map((dataPoint) => dataPoint.key as number),
+                    values: responseChannelData.dataArray.map((dataPoint) => dataPoint.value as number),
+                    displayName: responseChannelData.displayName,
+                };
 
-            // Loop through the contents and plot the correlations
-            let cellIndex = 0;
-            for (let rowIndex = 0; rowIndex < numRows; rowIndex++) {
-                for (let colIndex = 0; colIndex < numCols; colIndex++) {
-                    if (cellIndex >= numContents) {
-                        break;
-                    }
-                    const responseChannelData = receiverResponse.channel.contents[cellIndex];
-                    const ensembleIdentString = responseChannelData.metaData.ensembleIdentString;
-                    const ensemble = ensembleSet.findEnsembleByIdentString(ensembleIdentString);
-                    if (!ensemble) {
-                        setContent(
-                            <ContentWarning>
-                                <p>Invalid ensemble detected in the data channel.</p>
-                                <p>Unable to compute parameter correlations.</p>
-                            </ContentWarning>,
-                        );
-                        return;
-                    }
-
-                    const numericParameters = getVaryingNumericParameters(ensemble);
-                    if (!numericParameters) {
-                        continue;
-                    }
-                    const responseData: ResponseData = {
-                        realizations: responseChannelData.dataArray.map((dataPoint) => dataPoint.key as number),
-                        values: responseChannelData.dataArray.map((dataPoint) => dataPoint.value as number),
-                        displayName: responseChannelData.displayName,
-                    };
-
-                    const rankedParameters = createRankedParameterCorrelations(
+                subplots.push({
+                    rankedParameters: createRankedParameterCorrelations(
                         numericParameters,
                         responseData,
                         numParams,
                         corrCutOff,
-                    );
+                    ),
+                    title: responseChannelData.metaData.displayString ?? "",
+                    color: responseChannelData.metaData.preferredColor,
+                });
+            }
+            if (subplots.length === 0) {
+                contentMessages.warning =
+                    "No parameter correlations to show: none of the received data has varying numeric parameters.";
+                return { contentMessages, subplots, skippedChannelNames: [] };
+            }
+            return { contentMessages, subplots, skippedChannelNames };
+        },
+        // The channel object is recreated every render, so the revision number tracks changes to its data
+        // eslint-disable-next-line @eslint-react/exhaustive-deps
+        [receiverResponse.revisionNumber, receiverResponse.displayName, ensembleSet, numParams, corrCutOff],
+    );
 
-                    const channelTitle = responseChannelData.metaData.displayString;
-                    const color = responseChannelData.metaData.preferredColor;
-                    figure.addCorrelationTrace(
-                        rankedParameters,
-                        localParameterString,
-                        rowIndex + 1,
-                        colIndex + 1,
-                        cellIndex,
-                        channelTitle ?? "",
-                        color,
-                    );
-                    cellIndex++;
-                }
+    if (skippedChannelNames.length > 0) {
+        statusWriter.addWarning(
+            `Data without varying numeric parameters is not shown: ${skippedChannelNames.join(", ")}`,
+            { log: true },
+        );
+    }
+
+    // Only the figure depends on the size, selected parameter and labels, so they don't prepare the data again
+    const content = React.useMemo(
+        function makeContent() {
+            if (subplots.length === 0) {
+                return null;
             }
 
-            setContent(
-                <Plot data={figure.makePlotData()} layout={figure.makePlotLayout()} onClick={handleClickInChart} />,
-            );
-            return;
-        });
-    }
+            const numCols = Math.floor(Math.sqrt(subplots.length));
+            const numRows = Math.ceil(subplots.length / numCols);
+            const figure = new ParameterCorrelationFigure(wrapperDivSize, numCols, numRows, showLabels);
+
+            subplots.forEach((subplot, index) => {
+                figure.addCorrelationTrace(
+                    subplot.rankedParameters,
+                    localParameterString,
+                    Math.floor(index / numCols) + 1,
+                    (index % numCols) + 1,
+                    index,
+                    subplot.title,
+                    subplot.color,
+                );
+            });
+
+            return <Plot data={figure.makePlotData()} layout={figure.makePlotLayout()} onClick={handleClickInChart} />;
+        },
+        [subplots, wrapperDivSize, showLabels, localParameterString, handleClickInChart],
+    );
 
     // "overflow-hidden" in order to avoid flickering when zooming in browser (chrome)
     return (
         <div className="h-full w-full overflow-hidden" ref={wrapperDivRef}>
-            {content}
+            <ContentMessageWrapper
+                errorMessage={contentMessages.error}
+                actionRequiredMessage={contentMessages.actionRequired}
+                warningMessage={contentMessages.warning}
+            >
+                {content}
+            </ContentMessageWrapper>
         </div>
     );
 }

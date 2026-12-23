@@ -3,8 +3,10 @@ import React from "react";
 import { Warning } from "@mui/icons-material";
 import type { BarData, Layout, ScatterData } from "plotly.js";
 
+import { useDashboardSettingValue } from "@framework/DashboardSettings/adapters/react";
+import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
 import type { ModuleViewProps } from "@framework/Module";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
 import type { ChannelReceiverChannelContent, ChannelReceiverReturnData } from "@framework/types/dataChannnel";
 import { KeyKind } from "@framework/types/dataChannnel";
 import { useColorSet, useContinuousColorScale } from "@framework/WorkbenchSettings";
@@ -20,6 +22,13 @@ import type { Figure } from "@modules/_shared/Figure";
 import { makeSubplots } from "@modules/_shared/Figure";
 import { makeHistogramTrace } from "@modules/_shared/histogram";
 import { formatNumber } from "@modules/_shared/utils/numberFormatting";
+import {
+    DIMMED_OPACITY,
+    HIGHLIGHTED_BORDER_WIDTH,
+    HIGHLIGHTED_POINT_SIZE,
+    moveItemAtIndexToEnd,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
+import { makeRealizationRugTrace } from "@modules/_shared/utils/plotly/rugTrace";
 
 import type { Interfaces } from "./interfaces";
 import { BarSortBy, PlotType } from "./typesAndEnums";
@@ -27,8 +36,10 @@ import { makeHoverText, makeHoverTextWithColor, makeTitleFromChannelContent } fr
 import { calcTextSize } from "./utils/textSize";
 
 const MAX_NUM_PLOTS = 12;
+const SCATTER_MARKER_SIZE = 10;
+const HIGHLIGHTED_COLOR_MAPPED_SCATTER_MARKER_SIZE = 18;
 
-export const View = ({ viewContext, workbenchSettings }: ModuleViewProps<Interfaces>) => {
+export const View = ({ viewContext, workbenchSettings, dashboardSettingsService }: ModuleViewProps<Interfaces>) => {
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
     const wrapperDivSize = useElementSize(wrapperDivRef);
 
@@ -38,8 +49,11 @@ export const View = ({ viewContext, workbenchSettings }: ModuleViewProps<Interfa
     const numBins = viewContext.useSettingsToViewInterfaceValue("numBins");
     const orientation = viewContext.useSettingsToViewInterfaceValue("orientation");
     const barSortBy = viewContext.useSettingsToViewInterfaceValue("barSortBy");
+    const showRealizationPoints = viewContext.useSettingsToViewInterfaceValue("showRealizationPoints");
+    const highlightedRealization =
+        useDashboardSettingValue(dashboardSettingsService, REALIZATION_DASHBOARD_SETTING) ?? null;
 
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
     const colorSet = useColorSet(workbenchSettings);
     const seqColorScale = useContinuousColorScale(workbenchSettings, {
         gradientType: ColorScaleGradientType.Sequential,
@@ -100,6 +114,8 @@ export const View = ({ viewContext, workbenchSettings }: ModuleViewProps<Interfa
                 sharedYAxes,
                 numBins,
                 colorSet,
+                showRealizationPoints,
+                highlightedRealization,
             });
         }
 
@@ -110,6 +126,7 @@ export const View = ({ viewContext, workbenchSettings }: ModuleViewProps<Interfa
                 orientation,
                 barSortBy,
                 colorSet,
+                highlightedRealization,
             });
         }
 
@@ -128,6 +145,7 @@ export const View = ({ viewContext, workbenchSettings }: ModuleViewProps<Interfa
                 sharedYAxes,
                 colorSet,
                 colorScale: seqColorScale.getPlotlyColorScale(),
+                highlightedRealization,
             });
         }
 
@@ -148,6 +166,8 @@ export const View = ({ viewContext, workbenchSettings }: ModuleViewProps<Interfa
         wrapperDivSize,
         colorSet,
         seqColorScale,
+        showRealizationPoints,
+        highlightedRealization,
     ]);
 
     // "overflow-hidden" in order to avoid flickering when zooming in browser (chrome)
@@ -200,10 +220,21 @@ interface HistogramPlotOptions {
     sharedYAxes: boolean;
     numBins: number;
     colorSet: ColorSet;
+    showRealizationPoints: boolean;
+    highlightedRealization: number | null;
 }
 
 function renderHistogramPlot(options: HistogramPlotOptions): React.ReactElement {
-    const { channelX, size, sharedXAxes, sharedYAxes, numBins, colorSet } = options;
+    const {
+        channelX,
+        size,
+        sharedXAxes,
+        sharedYAxes,
+        numBins,
+        colorSet,
+        showRealizationPoints,
+        highlightedRealization,
+    } = options;
 
     const numContents = channelX.contents.length;
     if (numContents > MAX_NUM_PLOTS) {
@@ -234,6 +265,21 @@ function renderHistogramPlot(options: HistogramPlotOptions): React.ReactElement 
             colIndex + 1,
         );
 
+        if (showRealizationPoints) {
+            figure.addTrace(
+                makeRealizationRugTrace({
+                    values: xValues,
+                    realizations: data.dataArray.map((el) => el.key as number),
+                    color: colorSet.getFirstColor(),
+                    highlightedRealization,
+                    y: -2,
+                    hovertemplate: "Value: %{x}<br>Realization: %{customdata}<extra></extra>",
+                }),
+                rowIndex + 1,
+                colIndex + 1,
+            );
+        }
+
         const xAxisKey = `xaxis${cellIndex + 1}` as const;
         const yAxisKey = `yaxis${cellIndex + 1}` as const;
         const layoutPatch: Partial<Layout> = {};
@@ -257,10 +303,11 @@ interface BarChartOptions {
     orientation: "v" | "h";
     barSortBy: BarSortBy;
     colorSet: ColorSet;
+    highlightedRealization: number | null;
 }
 
 function renderBarChart(options: BarChartOptions): React.ReactElement {
-    const { channelX, size, orientation, barSortBy, colorSet } = options;
+    const { channelX, size, orientation, barSortBy, colorSet, highlightedRealization } = options;
 
     const numContents = channelX.contents.length;
     if (numContents > MAX_NUM_PLOTS) {
@@ -291,11 +338,17 @@ function renderBarChart(options: BarChartOptions): React.ReactElement {
 
         const isHorizontal = orientation === "h";
         const sortByValue = barSortBy === BarSortBy.Value;
+        const hasHighlightedBar = highlightedRealization !== null && keyData.includes(highlightedRealization);
 
         const trace: Partial<BarData> = {
             x: isHorizontal ? valueData : keyData,
             y: isHorizontal ? keyData : valueData,
-            marker: { color: colorSet.getFirstColor() },
+            marker: {
+                color: colorSet.getFirstColor(),
+                opacity: keyData.map((key) =>
+                    hasHighlightedBar && key !== highlightedRealization ? DIMMED_OPACITY : 1,
+                ),
+            },
             showlegend: false,
             type: "bar",
             orientation,
@@ -342,10 +395,21 @@ interface ScatterPlotOptions {
     sharedYAxes: boolean;
     colorSet: ColorSet;
     colorScale: [number, string][];
+    highlightedRealization: number | null;
 }
 
 function renderScatterPlot(options: ScatterPlotOptions): React.ReactElement {
-    const { channelX, channelY, dataColor, size, sharedXAxes, sharedYAxes, colorSet, colorScale } = options;
+    const {
+        channelX,
+        channelY,
+        dataColor,
+        size,
+        sharedXAxes,
+        sharedYAxes,
+        colorSet,
+        colorScale,
+        highlightedRealization,
+    } = options;
 
     const numPlots = channelX.contents.length * channelY.contents.length;
     if (numPlots > MAX_NUM_PLOTS) {
@@ -387,10 +451,15 @@ function renderScatterPlot(options: ScatterPlotOptions): React.ReactElement {
             const rowIndex = singleXValue ? yIndex : xIndex;
             const colIndex = singleXValue ? xIndex : yIndex;
 
-            const traceData = buildScatterTraceData(contentX, contentY, dataColor);
+            const traceData = buildScatterTraceData(contentX, contentY, dataColor, highlightedRealization);
             const markerColor = getMarkerColor(contentX, contentY, colorSet);
             const markerFillColor = `${markerColor}80`;
             const markerLineColor = `${markerColor}FF`;
+            const hasHighlightedMarker =
+                highlightedRealization !== null &&
+                traceData.realizations.length > 0 &&
+                traceData.realizations[traceData.realizations.length - 1] === highlightedRealization;
+            const isHighlightedMarker = (i: number) => hasHighlightedMarker && i === traceData.realizations.length - 1;
 
             const trace: Partial<ScatterData> = {
                 x: traceData.xValues,
@@ -398,12 +467,33 @@ function renderScatterPlot(options: ScatterPlotOptions): React.ReactElement {
                 mode: "markers",
                 marker: {
                     symbol: "circle",
-                    size: 10,
-                    color: dataColor ? traceData.colorValues : markerFillColor,
-                    opacity: 1,
+                    size: traceData.realizations.map((_, i) =>
+                        isHighlightedMarker(i)
+                            ? dataColor
+                                ? HIGHLIGHTED_COLOR_MAPPED_SCATTER_MARKER_SIZE
+                                : HIGHLIGHTED_POINT_SIZE
+                            : SCATTER_MARKER_SIZE,
+                    ),
+                    // The fill is semi-transparent, except for the highlighted marker
+                    color: dataColor
+                        ? traceData.colorValues
+                        : traceData.realizations.map((_, i) =>
+                              isHighlightedMarker(i) ? markerLineColor : markerFillColor,
+                          ),
+                    // Without color mapping the other markers are dimmed, with it the highlighted one stands out by size and border
+                    opacity: traceData.realizations.map((_, i) =>
+                        hasHighlightedMarker && !dataColor && !isHighlightedMarker(i) ? DIMMED_OPACITY : 1,
+                    ),
                     line: {
-                        color: dataColor ? undefined : markerLineColor,
-                        width: 1,
+                        // Plotly's default outline of color mapped markers is #444, kept for all but the highlighted one
+                        color: traceData.realizations.map((_, i) => {
+                            if (isHighlightedMarker(i)) return "black";
+                            return dataColor ? "#444" : markerLineColor;
+                        }),
+                        // Only the color mapped plot gets a thick border, as it can't be dimmed to stand out
+                        width: traceData.realizations.map((_, i) =>
+                            dataColor && isHighlightedMarker(i) ? HIGHLIGHTED_BORDER_WIDTH : 1,
+                        ),
                     },
                     colorscale: dataColor ? colorScale : undefined,
                     colorbar:
@@ -450,6 +540,7 @@ function buildScatterTraceData(
     contentX: ChannelReceiverChannelContent<KeyKind.REALIZATION[]>,
     contentY: ChannelReceiverChannelContent<KeyKind.REALIZATION[]>,
     dataColor: ChannelReceiverChannelContent<KeyKind.REALIZATION[]> | null,
+    highlightedRealization: number | null,
 ): { xValues: number[]; yValues: number[]; colorValues: number[]; realizations: number[] } {
     // Build lookup maps on realization keys
     const xMap = new Map(contentX.dataArray.map((el) => [el.key, el.value as number]));
@@ -473,7 +564,18 @@ function buildScatterTraceData(
         realizations.push(key as number);
     });
 
-    return { xValues, yValues, colorValues, realizations };
+    // Plotly draws points in data order, so the highlighted realization goes last to be on top
+    const highlightedIndex = highlightedRealization === null ? -1 : realizations.indexOf(highlightedRealization);
+    if (highlightedIndex === -1) {
+        return { xValues, yValues, colorValues, realizations };
+    }
+
+    return {
+        xValues: moveItemAtIndexToEnd(xValues, highlightedIndex),
+        yValues: moveItemAtIndexToEnd(yValues, highlightedIndex),
+        colorValues: moveItemAtIndexToEnd(colorValues, highlightedIndex),
+        realizations: moveItemAtIndexToEnd(realizations, highlightedIndex),
+    };
 }
 
 function getMarkerColor(
