@@ -22,6 +22,7 @@ export function makeRealizationRugTrace(options: {
 }): Partial<ScatterData> & { type: "scatter" } {
     const { values, realizations, color, highlightedRealization, y, hovertemplate } = options;
     const highlightedIndex = highlightedRealization === null ? -1 : realizations.indexOf(highlightedRealization);
+
     // Dim the ticks while a realization is highlighted, also when it isn't in this trace (e.g. a filtered ensemble)
     const isHighlightActive = highlightedRealization !== null;
     const hasHighlighted = highlightedIndex !== -1;

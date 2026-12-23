@@ -8,6 +8,7 @@ import { Hidden } from "@lib/components/Hidden";
 import { RadioCompositions } from "@lib/components/Radio/compositions";
 import { Setting } from "@lib/components/Setting";
 import { Slider } from "@lib/components/Slider";
+import { SwitchCompositions } from "@lib/components/Switch/compositions";
 
 import type { Interfaces } from "../interfaces";
 import { BarSortBy, PlotType } from "../typesAndEnums";
@@ -17,6 +18,7 @@ import {
     numBinsAtom,
     orientationAtom,
     plotTypeAtom,
+    showRealizationPointsAtom,
     sharedXAxesAtom,
     sharedYAxesAtom,
 } from "./atoms/baseAtoms";
@@ -48,6 +50,7 @@ export function Settings({ initialSettings }: ModuleSettingsProps<Interfaces>) {
     const [sharedXAxes, setSharedXAxes] = useAtom(sharedXAxesAtom);
     const [sharedYAxes, setSharedYAxes] = useAtom(sharedYAxesAtom);
     const [barSortBy, setBarSortBy] = useAtom(barSortByAtom);
+    const [showRealizationPoints, setShowRealizationPoints] = useAtom(showRealizationPointsAtom);
 
     useApplyInitialSettingsToState(initialSettings, "plotType", "string", setPlotType);
     useApplyInitialSettingsToState(initialSettings, "numBins", "number", setNumBins);
@@ -87,6 +90,16 @@ export function Settings({ initialSettings }: ModuleSettingsProps<Interfaces>) {
                                     min={1}
                                     max={30}
                                     valueLabelDisplay="auto"
+                                />
+                            </Setting.Field>
+                        </Hidden>
+                        <Hidden hidden={plotType !== PlotType.Histogram}>
+                            <Setting.Field label="Visuals" stacked>
+                                <SwitchCompositions.WithLabel
+                                    label="Show realization points"
+                                    checked={showRealizationPoints}
+                                    onCheckedChange={setShowRealizationPoints}
+                                    size="small"
                                 />
                             </Setting.Field>
                         </Hidden>
