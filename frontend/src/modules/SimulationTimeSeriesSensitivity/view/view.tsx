@@ -12,6 +12,7 @@ import type { Interfaces } from "../interfaces";
 
 import { vectorSpecificationAtom } from "./atoms/baseAtoms";
 import { effectiveTimestampUtcMsAtom, isTimestampDashboardControlledAtom } from "./atoms/dashboardSettingAtoms";
+import { plotTimestampRangeUtcMsAtom } from "./atoms/derivedAtoms";
 import { activeTimestampUtcMsAtom } from "./atoms/persistableFixableAtoms";
 import type { TimeSeriesChartHoverInfo } from "./components/timeSeriesChart";
 import { TimeSeriesChart } from "./components/timeSeriesChart";
@@ -28,6 +29,7 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
     const effectiveTimestampUtcMs = useAtomValue(effectiveTimestampUtcMsAtom);
     const isTimestampDashboardControlled = useAtomValue(isTimestampDashboardControlledAtom);
     const vectorSpecification = useAtomValue(vectorSpecificationAtom);
+    const plotTimestampRange = useAtomValue(plotTimestampRangeUtcMsAtom);
 
     // The marker is left out when the timestamp is outside the plot data
     const markerTimestampUtcMs =
@@ -42,7 +44,17 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
         ? simulationVectorDescription(vectorSpecification?.vectorName)
         : "";
     const moduleInstanceId = viewContext.getInstanceIdString();
-    const subscribedHoverTimestampUtcMs = useHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
+
+    // A hovered timestamp outside the plot data is left out, as for the marker
+    const subscribedHoveredTimestampUtcMs = useHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
+    const hoveredTimestampUtcMs =
+        subscribedHoveredTimestampUtcMs !== null &&
+        plotTimestampRange &&
+        (subscribedHoveredTimestampUtcMs < plotTimestampRange.min ||
+            subscribedHoveredTimestampUtcMs > plotTimestampRange.max)
+            ? null
+            : subscribedHoveredTimestampUtcMs;
+
     const setHoveredTimestamp = usePublishHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
     const setHoveredRealization = usePublishHoverValue(HoverTopic.REALIZATION, hoverService, moduleInstanceId);
 
@@ -84,7 +96,7 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
                 title={descriptiveVectorName}
                 uirevision={vectorSpecification?.vectorName}
                 markerTimestampUtcMs={markerTimestampUtcMs}
-                hoveredTimestampUtcMs={subscribedHoverTimestampUtcMs ?? undefined}
+                hoveredTimestampUtcMs={hoveredTimestampUtcMs ?? undefined}
                 isHoverExternal={hoverService.getLastHoveredModule() !== moduleInstanceId}
                 onClick={handleClickInChart}
                 onHover={handleHoverInChart}

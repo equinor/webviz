@@ -20,6 +20,7 @@ import { GroupBy } from "../typesAndEnums";
 
 import { isTimestampDashboardControlledAtom } from "./atoms/dashboardSettingAtoms";
 import {
+    plotTimestampRangeUtcMsAtom,
     queryIsFetchingAtom,
     realizationsQueryHasErrorAtom,
     selectedEnsemblesAtom,
@@ -46,13 +47,23 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
     const hasRealizationsQueryError = useAtomValue(realizationsQueryHasErrorAtom);
     const hasStatisticsQueryError = useAtomValue(statisticsQueryHasErrorAtom);
     const isAnyQueryLoading = useAtomValue(queryIsFetchingAtom);
+    const plotTimestampRange = useAtomValue(plotTimestampRangeUtcMsAtom);
 
     const showTimestampMarker = viewContext.useSettingsToViewInterfaceValue("showTimestampMarker");
     const setActiveTimestampUtcMs = useSetAtom(activeTimestampUtcMsAtom);
     const isTimestampDashboardControlled = useAtomValue(isTimestampDashboardControlledAtom);
 
     const moduleInstanceId = viewContext.getInstanceIdString();
-    const hoveredTimestampUtcMs = useHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
+
+    // A hovered timestamp outside the plot data is left out, as for the marker
+    const subscribedHoveredTimestampUtcMs = useHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
+    const hoveredTimestampUtcMs =
+        subscribedHoveredTimestampUtcMs !== null &&
+        plotTimestampRange &&
+        (subscribedHoveredTimestampUtcMs < plotTimestampRange.min ||
+            subscribedHoveredTimestampUtcMs > plotTimestampRange.max)
+            ? null
+            : subscribedHoveredTimestampUtcMs;
     const isHoverExternal = hoverService.getLastHoveredModule() !== moduleInstanceId;
     const setHoveredTimestamp = usePublishHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
 
