@@ -7,7 +7,7 @@ import { isQueryLoading } from "@framework/utils/queryUtils";
 
 import { createLoadedVectorSpecificationAndDataArray } from "../utils/vectorSpecificationsAndQueriesUtils";
 
-import { selectedEnsembleIdentsAtom, vectorSpecificationsAtom } from "./baseAtoms";
+import { selectedEnsembleIdentsAtom, showHistoricalAtom, vectorSpecificationsAtom } from "./baseAtoms";
 import {
     regularEnsembleHistoricalVectorDataQueriesAtom,
     vectorDataQueriesAtom,
@@ -91,4 +91,38 @@ export const loadedRegularEnsembleVectorSpecificationsAndHistoricalDataAtom = at
 
     // Historical data queries is combined result, where data array only contains fetched data
     return regularEnsembleHistoricalVectorDataQueries.vectorsWithHistoricalData;
+});
+
+/**
+ * The first and last timestamp among the loaded realization, statistics and (shown) historical data.
+ * `null` while any query is fetching, or when no timestamps are loaded.
+ */
+export const plotTimestampRangeUtcMsAtom = atom((get) => {
+    if (get(queryIsFetchingAtom)) {
+        return null;
+    }
+
+    const timestampArrays: number[][] = [];
+    for (const { data } of get(loadedVectorSpecificationsAndRealizationDataAtom)) {
+        timestampArrays.push(...data.map((vec) => vec.timestampsUtcMs));
+    }
+    for (const { data } of get(loadedVectorSpecificationsAndStatisticsDataAtom)) {
+        timestampArrays.push(data.timestampsUtcMs);
+    }
+    if (get(showHistoricalAtom)) {
+        for (const { data } of get(loadedRegularEnsembleVectorSpecificationsAndHistoricalDataAtom)) {
+            timestampArrays.push(data.timestampsUtcMs);
+        }
+    }
+
+    // Timestamps are sorted ascending, so only the first and last of each array are needed
+    let min = Infinity;
+    let max = -Infinity;
+    for (const timestampsUtcMs of timestampArrays) {
+        if (timestampsUtcMs.length === 0) continue;
+        min = Math.min(min, timestampsUtcMs[0]);
+        max = Math.max(max, timestampsUtcMs[timestampsUtcMs.length - 1]);
+    }
+
+    return Number.isFinite(min) ? { min, max } : null;
 });

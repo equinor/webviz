@@ -35,7 +35,8 @@ function summarizeMissingVectors(items: readonly StackedStatusItem[]): string {
  * Single place for all status writes for the SimulationTimeSeries settings:
  * - Reports vector list query errors.
  * - Exposes `handlePanelAnnotationsChange` for `Setting.Panel`'s `onAnnotationsChange`, so every
- *   field's error annotations are reported as ActionRequired without each field wiring it manually.
+ *   field's error annotations are reported as ActionRequired without each field wiring it manually. Fields
+ *   controlled by a dashboard setting are skipped.
  * - Warns when a valid selected vector does not exist in one of several selected ensembles. Vectors that exist in
  *   none of them are invalid, which is shown on the field only.
  */
@@ -58,7 +59,9 @@ export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsCon
         function handlePanelAnnotationsChange(annotations: FieldAnnotations) {
             annotationsStatusWriter.set(
                 Object.entries(annotations).flatMap(([fieldId, fieldAnnotations]) => {
-                    const error = fieldAnnotations.find((annotation) => annotation.type === "error");
+                    const error = fieldAnnotations.find(
+                        (annotation) => annotation.type === "error" && annotation.source !== "dashboardSetting",
+                    );
                     return error
                         ? [{ category: StatusCategory.ACTION_REQUIRED, key: fieldId, message: error.message }]
                         : [];

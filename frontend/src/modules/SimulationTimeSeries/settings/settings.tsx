@@ -5,6 +5,8 @@ import { useAtom, useAtomValue } from "jotai";
 import { Frequency_api, StatisticFunction_api } from "@api";
 import { EnsemblePicker } from "@framework/components/EnsemblePicker";
 import { ParameterListFilter } from "@framework/components/ParameterListFilter";
+import { DashboardControlledSetting } from "@framework/DashboardSettings/components/DashboardControlledSetting";
+import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 import type { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
 import type { Parameter } from "@framework/EnsembleParameters";
 import { ParameterIdent } from "@framework/EnsembleParameters";
@@ -19,10 +21,11 @@ import { Hidden } from "@lib/components/Hidden";
 import { NumberInput } from "@lib/components/NumberInput";
 import { RadioCompositions } from "@lib/components/Radio/compositions";
 import { Select } from "@lib/components/Select";
-import { Setting } from "@lib/components/Setting";
+import { Setting, type SettingAnnotation } from "@lib/components/Setting";
 import type { SmartNodeSelectorSelection } from "@lib/components/SmartNodeSelector";
 import { SwitchCompositions } from "@lib/components/Switch/compositions";
 import { useDebouncedOnChange } from "@lib/hooks/usedDebouncedStateEmit";
+import { resolveClassNames } from "@lib/utils/resolveClassNames";
 import { VectorSelector } from "@modules/_shared/components/VectorSelector";
 import { useSyncSetting } from "@modules/_shared/hooks/useSyncSetting";
 
@@ -76,7 +79,7 @@ import { useMakeSettingsStatusWriterMessages } from "./hooks/useMakeSettingsStat
 
 export function Settings(props: ModuleSettingsProps<Interfaces>) {
     const ensembleSet = useEnsembleSet(props.workbenchSession);
-    const selectedTimestampUtcMs = props.settingsContext.useViewToSettingsInterfaceValue("selectedTimestampUtcMs");
+    const effectiveTimestamp = props.settingsContext.useViewToSettingsInterfaceValue("effectiveTimestampUtcMs");
 
     const [resampleFrequency, setResamplingFrequency] = useAtom(resampleFrequencyAtom);
     const [groupBy, setGroupBy] = useAtom(groupByAtom);
@@ -272,6 +275,17 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
     const vectorListQueriesFieldStatus = useVectorListQueriesFieldStatus(ensembleSet);
     const invalidVectorsAnnotation = useInvalidVectorsAnnotation(invalidVectorTags);
 
+    const timestampAnnotations: SettingAnnotation[] | undefined =
+        !effectiveTimestamp.isDashboardControlled && !effectiveTimestamp.isValidInContext
+            ? [
+                  {
+                      type: "error",
+                      message:
+                          "The selected timestamp is outside the time range of the plot data. Select a new timestamp in the plot.",
+                  },
+              ]
+            : undefined;
+
     return (
         <Setting.ScrollArea>
             <Setting.Panel onAnnotationsChange={handlePanelAnnotationsChange}>
@@ -432,7 +446,9 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
                 <Setting.Section title="Data channel">
                     <Setting.Field
                         infoAnnotation={
-                            !showTimestampMarker ? "Enable the marker to select a new timestamp in plot." : undefined
+                            !showTimestampMarker && !effectiveTimestamp.isDashboardControlled
+                                ? "Enable the marker to select a new timestamp in plot."
+                                : undefined
                         }
                     >
                         <SwitchCompositions.WithLabel
@@ -442,20 +458,40 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
                             size="small"
                         />
                     </Setting.Field>
-                    <Setting.Field
+                    <DashboardControlledSetting
                         label="Selected timestamp"
-                        contentClassName="flex"
-                        help={{
-                            content:
-                                "The timestamp currently selected in the view (read-only). Enable the marker and click in the plot to select a new one.",
-                        }}
+                        value={effectiveTimestamp.value}
+                        isValueValidHere={effectiveTimestamp.isValidInContext}
+                        controlledBy={TIME_DASHBOARD_SETTING}
+                        isControlled={effectiveTimestamp.isDashboardControlled}
                     >
-                        <span className="text-sm">
-                            {selectedTimestampUtcMs === null
-                                ? "None"
-                                : timestampUtcMsToCompactIsoString(selectedTimestampUtcMs)}
-                        </span>
-                    </Setting.Field>
+                        {function renderTimestampField(label, wrapSetting) {
+                            return (
+                                <Setting.Field
+                                    label={label}
+                                    contentClassName="flex"
+                                    annotations={timestampAnnotations}
+                                    help={{
+                                        content: effectiveTimestamp.isDashboardControlled
+                                            ? "The timestamp is controlled by the dashboard Time setting (read-only). Remove the dashboard setting to select a timestamp in the plot."
+                                            : "The timestamp currently active in the view, from a click in the plot. Enable the marker and click in the plot to select a new one.",
+                                    }}
+                                >
+                                    {wrapSetting(
+                                        <span
+                                            className={resolveClassNames("text-sm", {
+                                                italic: effectiveTimestamp.value === null,
+                                            })}
+                                        >
+                                            {effectiveTimestamp.value === null
+                                                ? "None"
+                                                : timestampUtcMsToCompactIsoString(effectiveTimestamp.value)}
+                                        </span>,
+                                    )}
+                                </Setting.Field>
+                            );
+                        }}
+                    </DashboardControlledSetting>
                 </Setting.Section>
             </Setting.Panel>
         </Setting.ScrollArea>

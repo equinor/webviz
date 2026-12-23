@@ -1,42 +1,41 @@
 import { persistableFixableAtom } from "@framework/utils/atomUtils";
 
-import { statisticalVectorSensitivityDataQueryAtom } from "./queryAtoms";
+import { plotTimestampRangeUtcMsAtom } from "./derivedAtoms";
+import {
+    historicalVectorDataQueryAtom,
+    statisticalVectorSensitivityDataQueryAtom,
+    vectorDataQueryAtom,
+} from "./queryAtoms";
 
 export const activeTimestampUtcMsAtom = persistableFixableAtom<number | null>({
     initialValue: null,
-    // Without data, there is no timestamp to pick yet - settling then would keep null once the data arrives
     computeDependenciesState: ({ get }) => {
-        const statisticalVectorSensitivityDataQuery = get(statisticalVectorSensitivityDataQueryAtom);
-        if (statisticalVectorSensitivityDataQuery.isFetching) {
+        const queries = [
+            get(vectorDataQueryAtom),
+            get(statisticalVectorSensitivityDataQueryAtom),
+            get(historicalVectorDataQueryAtom),
+        ].filter((query) => query.isEnabled);
+
+        if (queries.some((query) => query.isFetching)) {
             return "loading";
         }
-        return statisticalVectorSensitivityDataQuery.data?.value?.length ? "loaded" : "blocked";
+        if (queries.every((query) => query.isError)) {
+            return "error";
+        }
+
+        return get(plotTimestampRangeUtcMsAtom) ? "loaded" : "blocked";
     },
+    // No timestamp (null) is valid. A timestamp, including a dashboard time, must be within the time range of the
+    // plot data. The range is not known while data is fetching, so nothing is judged then.
     isValidFunction: ({ get, value }) => {
-        const statisticalVectorSensitivityDataQuery = get(statisticalVectorSensitivityDataQueryAtom);
-
-        if (
-            !statisticalVectorSensitivityDataQuery.isFetching &&
-            value === null &&
-            Boolean(statisticalVectorSensitivityDataQuery.data?.value?.length)
-        ) {
-            return false;
-        }
-
-        return true;
+        const range = get(plotTimestampRangeUtcMsAtom);
+        return value == null || !range || (value >= range.min && value <= range.max);
     },
+    // An out-of-range timestamp is cleared
     fixupFunction: ({ get, value }) => {
-        const statisticalVectorSensitivityDataQuery = get(statisticalVectorSensitivityDataQueryAtom);
+        const range = get(plotTimestampRangeUtcMsAtom);
+        const isOutOfRange = value != null && range && (value < range.min || value > range.max);
 
-        if (
-            !statisticalVectorSensitivityDataQuery.isFetching &&
-            (value === null || value === undefined) &&
-            Boolean(statisticalVectorSensitivityDataQuery.data?.value?.length)
-        ) {
-            // Return last timestamp
-            return statisticalVectorSensitivityDataQuery.data?.value?.at(0)?.timestampsUtcMs.slice(-1)[0] ?? null;
-        }
-
-        return value ?? null;
+        return isOutOfRange ? null : (value ?? null);
     },
 });

@@ -1,39 +1,41 @@
 import { persistableFixableAtom } from "@framework/utils/atomUtils";
 
-import { loadedVectorSpecificationsAndRealizationDataAtom, queryIsFetchingAtom } from "./derivedAtoms";
+import { plotTimestampRangeUtcMsAtom } from "./derivedAtoms";
+import {
+    regularEnsembleHistoricalVectorDataQueriesAtom,
+    vectorDataQueriesAtom,
+    vectorStatisticsQueriesAtom,
+} from "./queryAtoms";
 
 export const activeTimestampUtcMsAtom = persistableFixableAtom<number | null>({
     initialValue: null,
-    // Without data, there is no timestamp to pick yet - settling then would keep null once the data arrives
     computeDependenciesState: ({ get }) => {
-        if (get(queryIsFetchingAtom)) {
+        const queries = [
+            ...get(vectorDataQueriesAtom),
+            ...get(vectorStatisticsQueriesAtom),
+            ...get(regularEnsembleHistoricalVectorDataQueriesAtom).queryResults,
+        ].filter((query) => query.isEnabled);
+
+        if (queries.some((query) => query.isFetching)) {
             return "loading";
         }
-        return get(loadedVectorSpecificationsAndRealizationDataAtom).length > 0 ? "loaded" : "blocked";
+        if (queries.length > 0 && queries.every((query) => query.isError)) {
+            return "error";
+        }
+
+        return get(plotTimestampRangeUtcMsAtom) ? "loaded" : "blocked";
     },
+    // No timestamp (null) is valid. A timestamp, including a dashboard time, must be within the time range of the
+    // plot data. The range is not known while data is fetching, so nothing is judged then.
     isValidFunction: ({ get, value }) => {
-        const loadedVectorSpecificationsAndRealizationData = get(loadedVectorSpecificationsAndRealizationDataAtom);
-        const isQueryFetching = get(queryIsFetchingAtom);
-
-        if (!isQueryFetching && value === null && loadedVectorSpecificationsAndRealizationData.length > 0) {
-            return false;
-        }
-
-        return true;
+        const range = get(plotTimestampRangeUtcMsAtom);
+        return value == null || !range || (value >= range.min && value <= range.max);
     },
+    // An out-of-range timestamp is cleared
     fixupFunction: ({ get, value }) => {
-        const loadedVectorSpecificationsAndRealizationData = get(loadedVectorSpecificationsAndRealizationDataAtom);
-        const isQueryFetching = get(queryIsFetchingAtom);
+        const range = get(plotTimestampRangeUtcMsAtom);
+        const isOutOfRange = value != null && range && (value < range.min || value > range.max);
 
-        if (
-            !isQueryFetching &&
-            (value === null || value === undefined) &&
-            loadedVectorSpecificationsAndRealizationData.length > 0
-        ) {
-            // Return last timestamp
-            return loadedVectorSpecificationsAndRealizationData.at(0)?.data.at(0)?.timestampsUtcMs.at(-1) ?? null;
-        }
-
-        return value ?? null;
+        return isOutOfRange ? null : (value ?? null);
     },
 });

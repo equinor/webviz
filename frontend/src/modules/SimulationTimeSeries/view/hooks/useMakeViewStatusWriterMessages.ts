@@ -1,5 +1,6 @@
 import { useAtomValue } from "jotai";
 
+import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
 import type { DeltaEnsemble } from "@framework/DeltaEnsemble";
 import { DeltaEnsembleIdent } from "@framework/DeltaEnsembleIdent";
 import { EnsembleSetAtom } from "@framework/GlobalAtoms";
@@ -19,6 +20,7 @@ import {
     showObservationsAtom,
     vectorSpecificationsAtom,
 } from "../atoms/baseAtoms";
+import { effectiveTimestampUtcMsAtom, isTimestampDashboardControlledAtom } from "../atoms/dashboardSettingAtoms";
 import { queryIsFetchingAtom } from "../atoms/derivedAtoms";
 import {
     vectorObservationsQueriesAtom,
@@ -56,6 +58,8 @@ export function useMakeViewStatusWriterMessages(
     const vectorObservationsQueries = useAtomValue(vectorObservationsQueriesAtom);
     const vectorDataWarnings = [...useAtomValue(vectorDataWarningsAtom), ...useAtomValue(vectorStatisticsWarningsAtom)];
     const isQueryFetching = useAtomValue(queryIsFetchingAtom);
+    const effectiveTimestampUtcMs = useAtomValue(effectiveTimestampUtcMsAtom);
+    const isTimestampDashboardControlled = useAtomValue(isTimestampDashboardControlledAtom);
 
     statusWriter.setLoading(isQueryFetching);
 
@@ -144,5 +148,18 @@ export function useMakeViewStatusWriterMessages(
                 { log: true },
             );
         }
+    }
+
+    if (
+        isTimestampDashboardControlled &&
+        !effectiveTimestampUtcMs.isValidInContext &&
+        !effectiveTimestampUtcMs.isLoading &&
+        !effectiveTimestampUtcMs.isBlocked &&
+        !effectiveTimestampUtcMs.depsHaveError
+    ) {
+        statusWriter.flagDashboardSettingUnavailable(
+            TIME_DASHBOARD_SETTING.label,
+            "The dashboard time is outside the time range of the plot data, so the time marker is not shown.",
+        );
     }
 }

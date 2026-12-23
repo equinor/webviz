@@ -14,6 +14,7 @@ import { timestampUtcMsToCompactIsoString } from "@framework/utils/timestampUtil
 import type { Figure } from "@modules/_shared/Figure";
 import { CoordinateDomain, makeSubplots } from "@modules/_shared/Figure";
 import { simulationUnitReformat, simulationVectorDescription } from "@modules/_shared/reservoirSimulationStringUtils";
+import { DIMMED_TRACE_OPACITY, HIGHLIGHTED_TRACE_LINE_WIDTH } from "@modules/_shared/utils/plotly/realizationHighlight";
 import type { BadgeColors } from "@modules/_shared/utils/plotlyBadge";
 import { getNumericXExtent, makeRoundedBadge } from "@modules/_shared/utils/plotlyBadge";
 import {
@@ -69,8 +70,6 @@ export class PlotBuilder {
     private _hasObservationTraces = false;
 
     private _highlightedRealizationNumber: number | null = null;
-    private _dimmedRealizationOpacity = 0.2;
-    private _highlightedRealizationLineWidth = 3;
 
     private _historyVectorColor = "black";
     private _observationColor = "black";
@@ -392,7 +391,7 @@ export class PlotBuilder {
                 const isHighlightedRealization = realizationData.realization === this._highlightedRealizationNumber;
                 const opacity =
                     this._highlightedRealizationNumber !== null && !isHighlightedRealization
-                        ? this._dimmedRealizationOpacity
+                        ? DIMMED_TRACE_OPACITY
                         : undefined;
 
                 const name = this.makeTraceNameFromVectorSpecification(elm.vectorSpecification);
@@ -406,7 +405,7 @@ export class PlotBuilder {
                     hoverTemplate: this._defaultHoverTemplate,
                     showLegend: addLegendForTraces,
                     opacity: opacity,
-                    lineWidth: isHighlightedRealization ? this._highlightedRealizationLineWidth : undefined,
+                    lineWidth: isHighlightedRealization ? HIGHLIGHTED_TRACE_LINE_WIDTH : undefined,
                     type: this._scatterType,
                 });
 
@@ -487,7 +486,7 @@ export class PlotBuilder {
                 hoverTemplate: this._defaultHoverTemplate,
                 showLegend: addLegendForTraces,
                 // Dimmed whenever a realization is highlighted - also when this vector/ensemble doesn't contain it
-                opacity: this._highlightedRealizationNumber !== null ? this._dimmedRealizationOpacity : undefined,
+                opacity: this._highlightedRealizationNumber !== null ? DIMMED_TRACE_OPACITY : undefined,
                 type: this._scatterType,
             });
 
@@ -509,7 +508,7 @@ export class PlotBuilder {
                     lineShape: lineShape,
                     hoverTemplate: this._defaultHoverTemplate,
                     showLegend: false,
-                    lineWidth: this._highlightedRealizationLineWidth,
+                    lineWidth: HIGHLIGHTED_TRACE_LINE_WIDTH,
                     type: this._scatterType,
                 });
                 highlightedTrace.uid = this.makeVectorTraceUid(

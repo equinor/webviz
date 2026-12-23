@@ -1,13 +1,15 @@
 import { useAtomValue } from "jotai";
 
-import type { ViewStatusWriter } from "@framework/StatusWriter";
-import {
-    propagateApiErrorToStatusWriter,
-    propagateQueryErrorToStatusWriter,
-} from "@modules/_shared/utils/propagateApiErrorToStatusWriter";
+import { TIME_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/time";
+import type { ViewContext } from "@framework/ModuleContext";
+import { useStatusWriter } from "@framework/StatusWriter";
+import { useLogQueries } from "@framework/utils/queryLogging";
 import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
-import { showHistoricalAtom, showStatisticsAtom } from "../atoms/baseAtoms";
+import type { Interfaces } from "../../interfaces";
+import { effectiveTimestampUtcMsAtom, isTimestampDashboardControlledAtom } from "../atoms/dashboardSettingAtoms";
+import { isAnyQueryFetchingAtom } from "../atoms/derivedAtoms";
 import {
     historicalVectorDataQueryAtom,
     statisticalVectorSensitivityDataQueryAtom,
@@ -15,30 +17,34 @@ import {
     vectorDataWarningsAtom,
 } from "../atoms/queryAtoms";
 
-export function useMakeViewStatusWriterMessages(statusWriter: ViewStatusWriter) {
+export function useMakeViewStatusWriterMessages(viewContext: ViewContext<Interfaces>) {
+    const statusWriter = useStatusWriter(viewContext);
     const vectorDataQuery = useAtomValue(vectorDataQueryAtom);
     const statisticalVectorSensitivityDataQuery = useAtomValue(statisticalVectorSensitivityDataQueryAtom);
-    const vectorDataWarnings = useAtomValue(vectorDataWarningsAtom);
     const historicalVectorDataQuery = useAtomValue(historicalVectorDataQueryAtom);
-    const showStatistics = useAtomValue(showStatisticsAtom);
-    const showHistorical = useAtomValue(showHistoricalAtom);
+    const vectorDataWarnings = useAtomValue(vectorDataWarningsAtom);
+    const isAnyQueryFetching = useAtomValue(isAnyQueryFetchingAtom);
+    const effectiveTimestampUtcMs = useAtomValue(effectiveTimestampUtcMsAtom);
+    const isTimestampDashboardControlled = useAtomValue(isTimestampDashboardControlledAtom);
 
-    const isAnyQueryFetching =
-        vectorDataQuery.isFetching ||
-        statisticalVectorSensitivityDataQuery.isFetching ||
-        historicalVectorDataQuery.isFetching;
     statusWriter.setLoading(isAnyQueryFetching);
 
-    propagateQueryErrorToStatusWriter(vectorDataQuery, statusWriter);
+    const queries = [vectorDataQuery, statisticalVectorSensitivityDataQuery, historicalVectorDataQuery];
+    reportQueryErrors(statusWriter, queries);
+    useLogQueries(viewContext, queries);
 
-    // Warnings reported by the back-end alongside the data (de-duplicated, as both queries may report the same)
     propagateWarningsToStatusWriter(vectorDataWarnings, statusWriter);
 
-    // Conditional propagation of statistical query error
-    const statisticalQueryError = showStatistics ? statisticalVectorSensitivityDataQuery.error : null;
-    propagateApiErrorToStatusWriter(statisticalQueryError, statusWriter);
-
-    // Conditional propagation of historical query error
-    const historicalQueryError = showHistorical ? historicalVectorDataQuery.error : null;
-    propagateApiErrorToStatusWriter(historicalQueryError, statusWriter);
+    if (
+        isTimestampDashboardControlled &&
+        !effectiveTimestampUtcMs.isValidInContext &&
+        !effectiveTimestampUtcMs.isLoading &&
+        !effectiveTimestampUtcMs.isBlocked &&
+        !effectiveTimestampUtcMs.depsHaveError
+    ) {
+        statusWriter.flagDashboardSettingUnavailable(
+            TIME_DASHBOARD_SETTING.label,
+            "The dashboard time is outside the time range of the plot data, so the time marker is not shown.",
+        );
+    }
 }
