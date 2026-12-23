@@ -10,8 +10,7 @@ import {
     type RelpermRealizationDataResponse_api,
     type ResultWithWarnings,
 } from "@api";
-import { EnsembleSetAtom } from "@framework/GlobalAtoms";
-import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
+import { EnsembleSetAtom, ValidEnsembleRealizationsFunctionAtom } from "@framework/GlobalAtoms";
 import { atomWithQueries } from "@framework/utils/atomUtils";
 import { makeCacheBustingQueryParam, type KeyedQueryResult } from "@framework/utils/queryUtils";
 import { encodeAsUintListStr } from "@lib/utils/queryStringUtils";
@@ -21,20 +20,14 @@ import { RelPermDataAccessor } from "../../utils/RelPermDataAccessor";
 
 import {
     curveNamesAtom,
-    ensembleIdentsAtom,
+    ensembleIdentsWithTableDefinitionAtom,
     satnumsAtom,
     saturationAxisNameAtom,
-    tableDefinitionRealizationsAtom,
     tableNameAtom,
-    validRealizationNumbersAtom,
 } from "./baseAtoms";
 
 type RelPermApiError = AxiosError;
 type RelPermRealizationDataQueryKey = ReturnType<typeof getRelpermRealizationDataQueryKey>;
-type RelPermRealizationDataQueryContext = {
-    ensembleIdent: RegularEnsembleIdent;
-    tableDefinitionIsLoaded: boolean;
-};
 
 export const relPermRealizationDataQueriesAtom = atomWithQueries<
     ResultWithWarnings<RelpermRealizationDataResponse_api>,
@@ -45,33 +38,21 @@ export const relPermRealizationDataQueriesAtom = atomWithQueries<
 >(makeRelPermRealizationDataQueryOptions);
 
 function makeRelPermRealizationDataQueryOptions(get: Getter) {
-    const { value: selectedEnsembleIdents, isValidInContext: ensembleIdentsValid } = get(ensembleIdentsAtom);
+    const { value: ensembleIdents, isValidInContext: ensembleIdentsValid } = get(ensembleIdentsWithTableDefinitionAtom);
     const { value: selectedTableName, isValidInContext: tableNameValid } = get(tableNameAtom);
     const { value: selectedSaturationAxisName, isValidInContext: saturationAxisNameValid } =
         get(saturationAxisNameAtom);
     const { value: selectedCurveNames, isValidInContext: curveNamesValid } = get(curveNamesAtom);
     const { value: selectedSatnums, isValidInContext: satnumsValid } = get(satnumsAtom);
-    const validRealizationNumbers = get(validRealizationNumbersAtom);
-    const tableDefinitionRealizations = get(tableDefinitionRealizationsAtom);
+    const validEnsembleRealizationsFunction = get(ValidEnsembleRealizationsFunctionAtom);
     const ensembleSet = get(EnsembleSetAtom);
-
-    function makeQueryContext(ensembleIdent: RegularEnsembleIdent, index: number): RelPermRealizationDataQueryContext {
-        return {
-            ensembleIdent,
-            tableDefinitionIsLoaded: tableDefinitionRealizations[index] != null,
-        };
-    }
 
     const areSelectionsValid =
         ensembleIdentsValid && tableNameValid && saturationAxisNameValid && curveNamesValid && satnumsValid;
 
-    const queryContexts = selectedEnsembleIdents.map(makeQueryContext);
-
     return {
-        queries: queryContexts.map(function makeRelPermRealizationDataQuery({
-            ensembleIdent,
-            tableDefinitionIsLoaded,
-        }) {
+        queries: ensembleIdents.map(function makeRelPermRealizationDataQuery(ensembleIdent) {
+            const validRealizationNumbers = [...validEnsembleRealizationsFunction(ensembleIdent)].sort((a, b) => a - b);
             const realizationsEncodedAsUintListStr = encodeAsUintListStr(validRealizationNumbers);
             const options = withWarnings(
                 getRelpermRealizationDataOptions({
@@ -100,7 +81,6 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
                         selectedSaturationAxisName &&
                         selectedCurveNames.length > 0 &&
                         selectedSatnums.length > 0 &&
-                        tableDefinitionIsLoaded &&
                         validRealizationNumbers.length > 0 &&
                         areSelectionsValid,
                     ),
@@ -129,7 +109,7 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
                 if (!data) {
                     return;
                 }
-                ensembleData.push({ ensembleIdent: queryContexts[index].ensembleIdent, data });
+                ensembleData.push({ ensembleIdent: ensembleIdents[index], data });
             });
 
             return {
@@ -143,7 +123,7 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
                 queryResults: results,
                 // Clarify which ensemble and table provides the respective warning
                 warnings: results.flatMap((result, index) => {
-                    const { ensembleIdent } = queryContexts[index];
+                    const ensembleIdent = ensembleIdents[index];
                     const ensembleName =
                         ensembleSet.findEnsemble(ensembleIdent)?.getDisplayName() ?? ensembleIdent.toString();
                     return getQueryResultWarnings(result).map(

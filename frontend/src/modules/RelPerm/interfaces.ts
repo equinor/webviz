@@ -2,14 +2,9 @@ import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import type { InterfaceInitialization } from "@framework/UniDirectionalModuleComponentsInterface";
 
 import { selectedCurveTypeAtom } from "./settings/atoms/baseAtoms";
-import {
-    tableDefinitionRealizationsAtom,
-    validRealizationNumbersAtom,
-    visualizationSettingsAtom,
-} from "./settings/atoms/derivedAtoms";
+import { ensembleIdentsWithTableDefinitionAtom, visualizationSettingsAtom } from "./settings/atoms/derivedAtoms";
 import {
     selectedCurveNamesAtom,
-    selectedEnsembleIdentsAtom,
     selectedSaturationAxisNameAtom,
     selectedSatnumsAtom,
     selectedTableNameAtom,
@@ -24,15 +19,13 @@ function toSettingValueWithValidity<TValue>(setting: {
 }
 
 export type SettingsToViewInterface = {
-    ensembleIdents: SettingValueWithValidity<RegularEnsembleIdent[]>;
     tableName: SettingValueWithValidity<string | null>;
     saturationAxisName: SettingValueWithValidity<string | null>;
     curveNames: SettingValueWithValidity<string[]>;
     satnums: SettingValueWithValidity<number[]>;
     curveType: CurveType;
     visualizationSettings: VisualizationSettings;
-    validRealizationNumbers: number[];
-    tableDefinitionRealizations: (number[] | null)[];
+    ensembleIdentsWithTableDefinition: SettingValueWithValidity<RegularEnsembleIdent[]>;
 };
 
 export type Interfaces = {
@@ -40,13 +33,11 @@ export type Interfaces = {
 };
 
 export const settingsToViewInterfaceInitialization: InterfaceInitialization<SettingsToViewInterface> = {
-    ensembleIdents: (get) => toSettingValueWithValidity(get(selectedEnsembleIdentsAtom)),
     tableName: (get) => toSettingValueWithValidity(get(selectedTableNameAtom)),
     saturationAxisName: (get) => toSettingValueWithValidity(get(selectedSaturationAxisNameAtom)),
     curveNames: (get) => toSettingValueWithValidity(get(selectedCurveNamesAtom)),
     satnums: (get) => toSettingValueWithValidity(get(selectedSatnumsAtom)),
     curveType: (get) => get(selectedCurveTypeAtom),
     visualizationSettings: (get) => get(visualizationSettingsAtom),
-    validRealizationNumbers: (get) => get(validRealizationNumbersAtom),
-    tableDefinitionRealizations: (get) => get(tableDefinitionRealizationsAtom),
+    ensembleIdentsWithTableDefinition: (get) => get(ensembleIdentsWithTableDefinitionAtom),
 };

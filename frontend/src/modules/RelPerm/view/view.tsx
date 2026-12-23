@@ -10,13 +10,14 @@ import { useColorSet } from "@framework/WorkbenchSettings";
 import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
 import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { Plot } from "@modules/_shared/components/Plot";
+import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import type { Interfaces } from "../interfaces";
 
 import {
     curveNamesAtom,
-    ensembleIdentsAtom,
+    ensembleIdentsWithTableDefinitionAtom,
     satnumsAtom,
     saturationAxisNameAtom,
     tableNameAtom,
@@ -33,7 +34,7 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
     const ensembleSet = useEnsembleSet(workbenchSession);
     const colorSet = useColorSet(workbenchSettings);
 
-    const { isValidInContext: ensembleIdentsValid } = useAtomValue(ensembleIdentsAtom);
+    const { isValidInContext: ensembleIdentsValid } = useAtomValue(ensembleIdentsWithTableDefinitionAtom);
     const { isValidInContext: tableNameValid } = useAtomValue(tableNameAtom);
     const { value: saturationAxisName, isValidInContext: saturationAxisNameValid } =
         useAtomValue(saturationAxisNameAtom);
@@ -46,9 +47,7 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
 
     reportQueryErrors(statusWriter, relPermDataAccessorStatus.queryResults);
     useLogQueries(viewContext, relPermDataAccessorStatus.queryResults);
-    for (const warning of new Set(relPermDataAccessorStatus.warnings)) {
-        statusWriter.addWarning(warning, { log: true });
-    }
+    propagateWarningsToStatusWriter(relPermDataAccessorStatus.warnings, statusWriter);
 
     const instanceTitle = makeRelPermPlotTitle(curveType, curveNames, visualizationSettings.groupBy);
 

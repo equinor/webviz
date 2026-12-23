@@ -4,18 +4,13 @@ import type { SettingsToViewInterface } from "../../interfaces";
 
 import {
     curveNamesAtom,
-    ensembleIdentsAtom,
     satnumsAtom,
     saturationAxisNameAtom,
-    tableDefinitionRealizationsAtom,
+    ensembleIdentsWithTableDefinitionAtom,
     tableNameAtom,
-    validRealizationNumbersAtom,
 } from "./baseAtoms";
 
 export const settingsToViewInterfaceEffects: InterfaceEffects<SettingsToViewInterface> = [
-    (getInterfaceValue, setAtomValue) => {
-        setAtomValue(ensembleIdentsAtom, getInterfaceValue("ensembleIdents"));
-    },
     (getInterfaceValue, setAtomValue) => {
         setAtomValue(tableNameAtom, getInterfaceValue("tableName"));
     },
@@ -29,9 +24,6 @@ export const settingsToViewInterfaceEffects: InterfaceEffects<SettingsToViewInte
         setAtomValue(satnumsAtom, getInterfaceValue("satnums"));
     },
     (getInterfaceValue, setAtomValue) => {
-        setAtomValue(validRealizationNumbersAtom, getInterfaceValue("validRealizationNumbers"));
-    },
-    (getInterfaceValue, setAtomValue) => {
-        setAtomValue(tableDefinitionRealizationsAtom, getInterfaceValue("tableDefinitionRealizations"));
+        setAtomValue(ensembleIdentsWithTableDefinitionAtom, getInterfaceValue("ensembleIdentsWithTableDefinition"));
     },
 ];
