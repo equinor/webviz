@@ -10,6 +10,7 @@ import type { RegularEnsemble } from "@framework/RegularEnsemble";
 import { useColorSet, useContinuousColorScale } from "@framework/WorkbenchSettings";
 import { useElementSize } from "@lib/hooks/useElementSize";
 import { ColorScaleGradientType } from "@lib/utils/ColorScale";
+import { nullifyTimestampOutsideRange } from "@lib/utils/timestamp";
 import { ContentError, ContentWarning } from "@modules/_shared/components/ContentMessage";
 import { Plot } from "@modules/_shared/components/Plot";
 import { getNumericPlotlyPointX } from "@modules/_shared/utils/plotlyPoint";
@@ -55,15 +56,8 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
 
     const moduleInstanceId = viewContext.getInstanceIdString();
 
-    // A hovered timestamp outside the plot data is left out, as for the marker
     const subscribedHoveredTimestampUtcMs = useHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
-    const hoveredTimestampUtcMs =
-        subscribedHoveredTimestampUtcMs !== null &&
-        plotTimestampRange &&
-        (subscribedHoveredTimestampUtcMs < plotTimestampRange.min ||
-            subscribedHoveredTimestampUtcMs > plotTimestampRange.max)
-            ? null
-            : subscribedHoveredTimestampUtcMs;
+    const hoveredTimestampUtcMs = nullifyTimestampOutsideRange(subscribedHoveredTimestampUtcMs, plotTimestampRange);
     const isHoverExternal = hoverService.getLastHoveredModule() !== moduleInstanceId;
     const setHoveredTimestamp = usePublishHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
 

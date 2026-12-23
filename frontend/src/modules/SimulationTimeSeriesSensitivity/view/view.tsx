@@ -6,6 +6,7 @@ import { HoverTopic, useHoverValue, usePublishHoverValue } from "@framework/Hove
 import type { ModuleViewProps } from "@framework/Module";
 import { useColorSet } from "@framework/WorkbenchSettings";
 import { useElementSize } from "@lib/hooks/useElementSize";
+import { nullifyTimestampOutsideRange } from "@lib/utils/timestamp";
 import { simulationVectorDescription } from "@modules/_shared/reservoirSimulationStringUtils";
 
 import type { Interfaces } from "../interfaces";
@@ -45,15 +46,8 @@ export const View = ({ viewContext, workbenchSettings, hoverService }: ModuleVie
         : "";
     const moduleInstanceId = viewContext.getInstanceIdString();
 
-    // A hovered timestamp outside the plot data is left out, as for the marker
     const subscribedHoveredTimestampUtcMs = useHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
-    const hoveredTimestampUtcMs =
-        subscribedHoveredTimestampUtcMs !== null &&
-        plotTimestampRange &&
-        (subscribedHoveredTimestampUtcMs < plotTimestampRange.min ||
-            subscribedHoveredTimestampUtcMs > plotTimestampRange.max)
-            ? null
-            : subscribedHoveredTimestampUtcMs;
+    const hoveredTimestampUtcMs = nullifyTimestampOutsideRange(subscribedHoveredTimestampUtcMs, plotTimestampRange);
 
     const setHoveredTimestamp = usePublishHoverValue(HoverTopic.TIMESTAMP, hoverService, moduleInstanceId);
     const setHoveredRealization = usePublishHoverValue(HoverTopic.REALIZATION, hoverService, moduleInstanceId);
