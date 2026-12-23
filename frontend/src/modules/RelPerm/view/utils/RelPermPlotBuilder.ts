@@ -23,6 +23,9 @@ import {
     YAxisScale,
 } from "../../typesAndEnums";
 
+const HIGHLIGHTED_REAL_ZORDER = 1;
+const STATISTIC_LINE_ZORDER = 2;
+
 type FanchartGroup = {
     key: string;
     colorByValue: string;
@@ -125,7 +128,7 @@ export class RelPermPlotBuilder {
                 showlegend: showLegend,
                 opacity: isHighlighted ? 1 : DIMMED_TRACE_OPACITY,
                 // Drawn on top of the other traces without reordering them, which would move persisted legend state
-                zorder: isHighlighted ? 1 : 0,
+                zorder: isHighlighted ? HIGHLIGHTED_REAL_ZORDER : 0,
                 line: {
                     // Lightened at all times, so the colors don't change when a realization gets highlighted
                     color: isHighlighted ? baseColor : lightenColor(baseColor, 0.15),
@@ -175,6 +178,8 @@ export class RelPermPlotBuilder {
                     yaxis: axisReferences.yaxis,
                     type: "scatter",
                     mode: "lines",
+                    // Above the highlighted realization
+                    zorder: STATISTIC_LINE_ZORDER,
                     name: this.makeStatisticLegendName(group, colorBy),
                     line: {
                         color,

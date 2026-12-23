@@ -244,6 +244,11 @@ describe("RelPerm layout", () => {
         expect(traces[0]).toMatchObject({ name: "KRW", y: [0, 0.75, 1], showlegend: true });
         expect(traces[1]).toMatchObject({ name: "KRW", y: [0, 0.75, 1], showlegend: false });
         expect(traces[1].line).toMatchObject({ width: 3 });
+
+        // Above the highlighted realization trace (zorder 1)
+        for (const trace of traces) {
+            expect(trace.zorder).toBeGreaterThan(1);
+        }
     });
 
     it("uses one legend item per color group across visualization layers", () => {
