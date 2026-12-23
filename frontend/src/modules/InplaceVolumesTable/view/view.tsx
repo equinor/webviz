@@ -2,6 +2,8 @@ import React from "react";
 
 import { useAtomValue } from "jotai";
 
+import { useDashboardSettingValue } from "@framework/DashboardSettings/adapters/react";
+import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
 import type { HoverData } from "@framework/HoverService";
 import { HoverTopic, usePublishHoverValues } from "@framework/HoverService";
 import type { ModuleViewProps } from "@framework/Module";
@@ -18,7 +20,6 @@ import {
     filterAtom,
     isSensitivityEnsembleSelectionBlockedAtom,
 } from "./atoms/baseAtoms";
-import { highlightedRealizationAtom } from "./atoms/dashboardSettingAtoms";
 import { areSelectedTablesComparableAtom, haveAllQueriesFailedAtom, isQueryFetchingAtom } from "./atoms/derivedAtoms";
 import { InplaceVolumesTable } from "./components/inplaceVolumesTable";
 import { useDownloadCsv } from "./hooks/useDownloadCsv";
@@ -42,7 +43,8 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     // Build table headings and rows
     const { headings: tableColumnConfig, tableRows, sortScopeColumnKey } = useTableBuilder();
 
-    const highlightedRealization = useAtomValue(highlightedRealizationAtom);
+    const highlightedRealization =
+        useDashboardSettingValue(props.dashboardSettingsService, REALIZATION_DASHBOARD_SETTING) ?? null;
     const highlightedRowIds = React.useMemo(() => {
         const realizationColumnKey = Object.keys(tableColumnConfig).find(
             (key) => tableColumnConfig[key].columnType === ColumnType.REAL,

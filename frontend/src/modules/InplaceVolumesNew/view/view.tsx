@@ -2,6 +2,8 @@ import React from "react";
 
 import { useAtomValue } from "jotai";
 
+import { useDashboardSettingValue } from "@framework/DashboardSettings/adapters/react";
+import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
 import { HoverTopic, useHoverValue } from "@framework/HoverService";
 import type { ModuleViewProps } from "@framework/Module";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
@@ -44,12 +46,16 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const subplotBy = props.viewContext.useSettingsToViewInterfaceValue("subplotBy");
     const colorBy = props.viewContext.useSettingsToViewInterfaceValue("colorBy");
 
+    const dashboardRealization =
+        useDashboardSettingValue(props.dashboardSettingsService, REALIZATION_DASHBOARD_SETTING) ?? null;
+
     useMakeViewStatusWriterMessages(props.viewContext, ensembleSet, resultName, subplotBy, colorBy);
 
     const plotAndTableData = useBuildPlotAndTable(
         props.viewContext,
         ensembleSet,
         colorSet,
+        dashboardRealization,
         hoveredRegion,
         hoveredZone,
         hoveredFacies,
