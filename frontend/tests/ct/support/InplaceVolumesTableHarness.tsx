@@ -15,6 +15,7 @@ export type InplaceVolumesTableHarnessProps = {
     rows: TableRow<TableColumnsConfig>[];
     mode: "realization" | "statistical";
     sortScopeColumnKey?: string;
+    highlightedRowIds?: string[] | null;
 };
 
 const ensembleSet = new EnsembleSet([]);
@@ -35,6 +36,7 @@ export function InplaceVolumesTableHarness(props: InplaceVolumesTableHarnessProp
                 columnsConfig={props.columnsConfig}
                 rows={props.rows}
                 sortScopeColumnKey={props.sortScopeColumnKey}
+                highlightedRowIds={props.highlightedRowIds}
                 onHover={() => {}}
                 onDownload={handleDownload}
             />

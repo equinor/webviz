@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/experimental-ct-react";
+import type { Locator } from "@playwright/test";
 
 import { makeRealizationFixture, makeStatisticalFixture } from "./support/inplaceVolumesTableFixtures";
 import { InplaceVolumesTableHarness } from "./support/InplaceVolumesTableHarness";
@@ -174,5 +175,61 @@ test.describe("InplaceVolumesTable CSV download", () => {
         const lines = content.split("\n");
 
         expect(lines.length).toBe(1 + 30);
+    });
+});
+
+test.describe("InplaceVolumesTable row selection", () => {
+    // Rows are identified by their REAL (first column) value - the fixture has row ids "row-<REAL>"
+    function rowByReal(cmp: Locator, real: number) {
+        return cmp.locator("tbody tr", {
+            has: cmp.page().locator("td:first-child", { hasText: new RegExp(`^${real}$`) }),
+        });
+    }
+
+    function selectedReals(cmp: Locator) {
+        return cmp.locator("tbody tr[data-selected] td:first-child");
+    }
+
+    function makeTable(highlightedRowIds?: string[] | null) {
+        const { columnsConfig, rows } = makeRealizationFixture(10);
+        return (
+            <InplaceVolumesTableHarness
+                mode="realization"
+                columnsConfig={columnsConfig}
+                rows={rows}
+                highlightedRowIds={highlightedRowIds}
+            />
+        );
+    }
+
+    test("highlights multiple controlled rows and follows updates to their ids", async ({ mount }) => {
+        const cmp = await mount(makeTable(["row-1", "row-3"]));
+        await expect(selectedReals(cmp)).toHaveText(["1", "3"]);
+
+        await cmp.update(makeTable(["row-5"]));
+        await expect(selectedReals(cmp)).toHaveText(["5"]);
+    });
+
+    test("clicks leave a controlled selection unchanged, including an empty one", async ({ mount }) => {
+        const cmp = await mount(makeTable(["row-1"]));
+
+        await rowByReal(cmp, 4).click();
+        await expect(selectedReals(cmp)).toHaveText(["1"]);
+
+        await cmp.update(makeTable([]));
+        await expect(selectedReals(cmp)).toHaveCount(0);
+
+        await rowByReal(cmp, 4).click();
+        await expect(selectedReals(cmp)).toHaveCount(0);
+    });
+
+    test("restores local click selection when the controlled ids become null", async ({ mount }) => {
+        const cmp = await mount(makeTable(["row-1"]));
+
+        await cmp.update(makeTable(null));
+        await expect(selectedReals(cmp)).toHaveCount(0);
+
+        await rowByReal(cmp, 4).click();
+        await expect(selectedReals(cmp)).toHaveText(["4"]);
     });
 });
