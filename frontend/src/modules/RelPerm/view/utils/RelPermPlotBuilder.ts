@@ -10,7 +10,6 @@ import {
     DIMMED_TRACE_OPACITY,
     HIGHLIGHTED_TRACE_LINE_WIDTH,
     lightenColor,
-    moveItemAtIndexToEnd,
 } from "@modules/_shared/utils/plotly/realizationHighlight";
 
 import {
@@ -105,7 +104,6 @@ export class RelPermPlotBuilder {
         const entries = this._dataAccessor.getEntries();
 
         const traces: Partial<ScatterData>[] = [];
-        const highlightedTraces: Partial<ScatterData>[] = [];
 
         for (const entry of entries) {
             const isHighlighted = entry.realization === highlightedRealization;
@@ -126,6 +124,8 @@ export class RelPermPlotBuilder {
                 legendgroup: colorByValue,
                 showlegend: showLegend,
                 opacity: isHighlighted ? 1 : DIMMED_TRACE_OPACITY,
+                // Drawn on top of the other traces without reordering them, which would move persisted legend state
+                zorder: isHighlighted ? 1 : 0,
                 line: {
                     // Lightened at all times, so the colors don't change when a realization gets highlighted
                     color: isHighlighted ? baseColor : lightenColor(baseColor, 0.15),
@@ -141,16 +141,9 @@ export class RelPermPlotBuilder {
             };
 
             traces.push(trace);
-            if (isHighlighted) {
-                highlightedTraces.push(trace);
-            }
         }
 
-        // Highlighted traces last, so they are drawn on top
-        return highlightedTraces.reduce(
-            (orderedTraces, trace) => moveItemAtIndexToEnd(orderedTraces, orderedTraces.indexOf(trace)),
-            traces,
-        );
+        return traces;
     }
 
     makeStatisticLineTraces(

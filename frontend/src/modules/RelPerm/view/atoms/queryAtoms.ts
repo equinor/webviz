@@ -10,6 +10,7 @@ import {
     type RelpermRealizationDataResponse_api,
     type ResultWithWarnings,
 } from "@api";
+import { EnsembleSetAtom } from "@framework/GlobalAtoms";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { atomWithQueries } from "@framework/utils/atomUtils";
 import { makeCacheBustingQueryParam, type KeyedQueryResult } from "@framework/utils/queryUtils";
@@ -52,6 +53,7 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
     const { value: selectedSatnums, isValidInContext: satnumsValid } = get(satnumsAtom);
     const validRealizationNumbers = get(validRealizationNumbersAtom);
     const tableDefinitionRealizations = get(tableDefinitionRealizationsAtom);
+    const ensembleSet = get(EnsembleSetAtom);
 
     function makeQueryContext(ensembleIdent: RegularEnsembleIdent, index: number): RelPermRealizationDataQueryContext {
         return {
@@ -139,7 +141,15 @@ function makeRelPermRealizationDataQueryOptions(get: Getter) {
                     return result.isError;
                 }),
                 queryResults: results,
-                warnings: results.flatMap(getQueryResultWarnings),
+                // Clarify which ensemble and table provides the respective warning
+                warnings: results.flatMap((result, index) => {
+                    const { ensembleIdent } = queryContexts[index];
+                    const ensembleName =
+                        ensembleSet.findEnsemble(ensembleIdent)?.getDisplayName() ?? ensembleIdent.toString();
+                    return getQueryResultWarnings(result).map(
+                        (warning) => `${ensembleName}, table "${selectedTableName}": ${warning}`,
+                    );
+                }),
             };
         },
     };

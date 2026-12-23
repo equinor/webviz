@@ -190,11 +190,13 @@ describe("RelPerm layout", () => {
 
         const traces = builder.makeIndividualRealizationTraces(ColorBy.ENSEMBLE, GroupBy.NONE, new Set(), 1);
 
-        // The highlighted trace is placed last, to be drawn on top
-        const highlighted = traces[2];
+        // The highlighted trace keeps its position and is drawn on top through zorder
+        const highlighted = traces[1];
+        expect(highlighted.zorder).toBe(1);
         expect(highlighted.opacity).toBe(1);
         expect(highlighted.line).toMatchObject({ color: "#123456", width: HIGHLIGHTED_TRACE_LINE_WIDTH });
-        for (const trace of traces.slice(0, 2)) {
+        for (const trace of [traces[0], traces[2]]) {
+            expect(trace.zorder).toBe(0);
             expect(trace.opacity).toBe(DIMMED_TRACE_OPACITY);
             expect(trace.line).toMatchObject({ color: lightenColor("#123456", 0.15), width: 0.75 });
         }
