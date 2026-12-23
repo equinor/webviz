@@ -18,6 +18,7 @@ import {
     SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE,
 } from "@modules/_shared/InplaceVolumes/sensitivityUtils";
 import { FLUID_SPECIFIC_RESULT_NAMES, TableOriginKey } from "@modules/_shared/InplaceVolumes/types";
+import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import type { Interfaces } from "../../interfaces";
@@ -46,9 +47,7 @@ export function useMakeViewStatusWriterMessages(
     reportQueryErrors(statusWriter, queriesResult.queryResults);
     useLogQueries(viewContext, queriesResult.queryResults);
 
-    for (const warning of new Set(queriesResult.warnings)) {
-        statusWriter.addWarning(warning, { log: true });
-    }
+    propagateWarningsToStatusWriter(queriesResult.warnings, statusWriter);
 
     if (isSensitivityEnsembleSelectionBlocked) {
         statusWriter.addError(SENSITIVITY_ENSEMBLE_SELECTION_BLOCKED_MESSAGE);

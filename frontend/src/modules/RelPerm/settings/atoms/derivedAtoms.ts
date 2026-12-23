@@ -1,6 +1,14 @@
 import { atom } from "jotai";
 
-import { ColorBy, CurveType, GroupBy, type RelPermEnsembleTableDefinition } from "../../typesAndEnums";
+import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
+
+import {
+    ColorBy,
+    CurveType,
+    GroupBy,
+    type RelPermEnsembleTableDefinition,
+    type SettingValueWithValidity,
+} from "../../typesAndEnums";
 
 import {
     selectedColorByAtom,
@@ -18,11 +26,7 @@ import {
     selectedSatnumsAtom,
     selectedTableNameAtom,
 } from "./persistableFixableAtoms";
-import {
-    relPermRealizationDataQueriesAtom,
-    relPermTableDefinitionQueriesAtom,
-    relPermTableNamesQueriesAtom,
-} from "./queryAtoms";
+import { relPermTableDefinitionQueriesAtom, relPermTableNamesQueriesAtom } from "./queryAtoms";
 
 function intersectArrays<T>(arrays: T[][]): T[] {
     if (arrays.length === 0) {
@@ -136,7 +140,16 @@ export const availableSatnumsAtom = atom<number[]>((get) => {
     return intersectArrays(satnumsPerDefinition);
 });
 
-export const relPermDataAccessorStatusAtom = atom((get) => get(relPermRealizationDataQueriesAtom));
+export const ensembleIdentsWithTableDefinitionAtom = atom<SettingValueWithValidity<RegularEnsembleIdent[]>>((get) => {
+    const { value: selectedEnsembleIdents, isValidInContext } = get(selectedEnsembleIdentsAtom);
+
+    return {
+        value: get(relPermTableDefinitionQueriesAtom).flatMap((query, index) =>
+            query.data ? [selectedEnsembleIdents[index]] : [],
+        ),
+        isValidInContext,
+    };
+});
 
 export const visualizationSettingsAtom = atom((get) => {
     const selectedGroupBy = get(selectedGroupByAtom);

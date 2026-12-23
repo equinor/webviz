@@ -6,6 +6,11 @@ import type { ColorSet } from "@lib/utils/ColorSet";
 import type { Size2D } from "@lib/utils/geometry";
 import { makeDistinguishableEnsembleDisplayName } from "@modules/_shared/ensembleNameUtils";
 import { computeP50, computeReservesP10, computeReservesP90 } from "@modules/_shared/utils/math/statistics";
+import {
+    DIMMED_TRACE_OPACITY,
+    HIGHLIGHTED_TRACE_LINE_WIDTH,
+    lightenColor,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 import {
     ColorBy,
@@ -17,6 +22,9 @@ import {
     RelPermStatistic,
     YAxisScale,
 } from "../../typesAndEnums";
+
+const HIGHLIGHTED_REAL_ZORDER = 1;
+const STATISTIC_LINE_ZORDER = 2;
 
 type FanchartGroup = {
     key: string;
@@ -92,18 +100,23 @@ export class RelPermPlotBuilder {
         colorBy: ColorBy,
         groupBy: GroupBy,
         shownLegendColorByValues = new Set<string>(),
+        highlightedRealization: number | null = null,
     ): Partial<ScatterData>[] {
         const colorByValueMap = this.makeColorByValueMap(colorBy);
         const subplotIndexMap = this.makeSubplotIndexMap(groupBy);
+        const entries = this._dataAccessor.getEntries();
 
-        return this._dataAccessor.getEntries().map((entry) => {
+        const traces: Partial<ScatterData>[] = [];
+
+        for (const entry of entries) {
+            const isHighlighted = entry.realization === highlightedRealization;
             const colorByValue = this.makeColorByValue(entry, colorBy);
-            const color = colorByValueMap.get(colorByValue) ?? this._colorSet.getFirstColor();
+            const baseColor = colorByValueMap.get(colorByValue) ?? this._colorSet.getFirstColor();
             const ensembleDisplayName = this.makeEnsembleDisplayName(entry.ensembleIdent);
             const axisReferences = makeAxisReferences(subplotIndexMap.get(this.makeSubplotValue(entry, groupBy)) ?? 0);
             const showLegend = shouldShowLegend(colorByValue, shownLegendColorByValues);
 
-            return {
+            const trace: Partial<ScatterData> = {
                 x: entry.saturationValues,
                 y: entry.curveValues,
                 xaxis: axisReferences.xaxis,
@@ -113,8 +126,14 @@ export class RelPermPlotBuilder {
                 name: this.makeColorByDisplayName(entry, colorBy),
                 legendgroup: colorByValue,
                 showlegend: showLegend,
-                opacity: 0.35,
-                line: { color, width: 0.75 },
+                opacity: isHighlighted ? 1 : DIMMED_TRACE_OPACITY,
+                // Drawn on top of the other traces without reordering them, which would move persisted legend state
+                zorder: isHighlighted ? HIGHLIGHTED_REAL_ZORDER : 0,
+                line: {
+                    // Lightened at all times, so the colors don't change when a realization gets highlighted
+                    color: isHighlighted ? baseColor : lightenColor(baseColor, 0.15),
+                    width: isHighlighted ? HIGHLIGHTED_TRACE_LINE_WIDTH : 0.75,
+                },
                 hovertemplate:
                     `<b>${entry.curveName}</b>` +
                     `<br>Ensemble: ${ensembleDisplayName}` +
@@ -123,7 +142,11 @@ export class RelPermPlotBuilder {
                     `<br>${entry.saturationName}: %{x}` +
                     "<br>Value: %{y}<extra></extra>",
             };
-        });
+
+            traces.push(trace);
+        }
+
+        return traces;
     }
 
     makeStatisticLineTraces(
@@ -155,6 +178,8 @@ export class RelPermPlotBuilder {
                     yaxis: axisReferences.yaxis,
                     type: "scatter",
                     mode: "lines",
+                    // Above the highlighted realization
+                    zorder: STATISTIC_LINE_ZORDER,
                     name: this.makeStatisticLegendName(group, colorBy),
                     line: {
                         color,
