@@ -18,6 +18,7 @@ import { Select } from "@lib/components/Select";
 import { Setting, type SettingAnnotation } from "@lib/components/Setting";
 import type { SmartNodeSelectorSelection } from "@lib/components/SmartNodeSelector";
 import { SwitchCompositions } from "@lib/components/Switch/compositions";
+import { resolveClassNames } from "@lib/utils/resolveClassNames";
 import { VectorSelector } from "@modules/_shared/components/VectorSelector";
 import { useMakePersistableFixableAtomAnnotations } from "@modules/_shared/hooks/useMakePersistableFixableAtomAnnotations";
 
@@ -253,7 +254,11 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
                                     }}
                                 >
                                     {wrapSetting(
-                                        <span className="text-sm">
+                                        <span
+                                            className={resolveClassNames("text-sm", {
+                                                italic: effectiveTimestamp.value === null,
+                                            })}
+                                        >
                                             {effectiveTimestamp.value === null
                                                 ? "None"
                                                 : timestampUtcMsToCompactIsoString(effectiveTimestamp.value)}

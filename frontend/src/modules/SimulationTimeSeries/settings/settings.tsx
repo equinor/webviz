@@ -25,6 +25,7 @@ import { Setting, type SettingAnnotation } from "@lib/components/Setting";
 import type { SmartNodeSelectorSelection } from "@lib/components/SmartNodeSelector";
 import { SwitchCompositions } from "@lib/components/Switch/compositions";
 import { useDebouncedOnChange } from "@lib/hooks/usedDebouncedStateEmit";
+import { resolveClassNames } from "@lib/utils/resolveClassNames";
 import { VectorSelector } from "@modules/_shared/components/VectorSelector";
 import { useSyncSetting } from "@modules/_shared/hooks/useSyncSetting";
 
@@ -471,12 +472,17 @@ export function Settings(props: ModuleSettingsProps<Interfaces>) {
                                     contentClassName="flex"
                                     annotations={timestampAnnotations}
                                     help={{
-                                        content:
-                                            "The timestamp currently active in the view, from a click in the plot or the dashboard setting (read-only). Enable the marker and click in the plot to select a new one.",
+                                        content: effectiveTimestamp.isDashboardControlled
+                                            ? "The timestamp is controlled by the dashboard Time setting (read-only). Remove the dashboard setting to select a timestamp in the plot."
+                                            : "The timestamp currently active in the view, from a click in the plot. Enable the marker and click in the plot to select a new one.",
                                     }}
                                 >
                                     {wrapSetting(
-                                        <span className="text-sm">
+                                        <span
+                                            className={resolveClassNames("text-sm", {
+                                                italic: effectiveTimestamp.value === null,
+                                            })}
+                                        >
                                             {effectiveTimestamp.value === null
                                                 ? "None"
                                                 : timestampUtcMsToCompactIsoString(effectiveTimestamp.value)}
