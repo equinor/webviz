@@ -1,8 +1,9 @@
 import React from "react";
 
 import { Warning } from "@mui/icons-material";
-import { useAtomValue } from "jotai";
 
+import { useDashboardSettingValue } from "@framework/DashboardSettings/adapters/react";
+import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
 import type { ModuleViewProps } from "@framework/Module";
 import { useStatusWriter } from "@framework/StatusWriter";
 import { useColorSet } from "@framework/WorkbenchSettings";
@@ -19,7 +20,6 @@ import { createSensitivityColorMap } from "../../_shared/sensitivityColors";
 import type { Interfaces } from "../interfaces";
 import { DisplayComponentType } from "../typesAndEnums";
 
-import { highlightedRealizationAtom } from "./atoms/dashboardSettingAtoms";
 import SensitivityTable from "./components/sensitivityTable";
 import { useResponseChannel } from "./hooks/useResponseChannel";
 import { buildSensitivityChartFigure, type SensitivityChartOptions } from "./utils/buildSensitivityChartFigure";
@@ -35,7 +35,12 @@ type ComputedResponse = {
     sensitivityDataScaler: SensitivityDataScaler;
 };
 
-export const View = ({ viewContext, workbenchSession, workbenchSettings }: ModuleViewProps<Interfaces>) => {
+export const View = ({
+    viewContext,
+    workbenchSession,
+    workbenchSettings,
+    dashboardSettingsService,
+}: ModuleViewProps<Interfaces>) => {
     const hideZeroY = viewContext.useSettingsToViewInterfaceValue("hideZeroY");
     const displayComponentType = viewContext.useSettingsToViewInterfaceValue("displayComponentType");
     const referenceSensitivityName = viewContext.useSettingsToViewInterfaceValue("referenceSensitivityName");
@@ -46,7 +51,8 @@ export const View = ({ viewContext, workbenchSession, workbenchSettings }: Modul
         showSensitivityMeanPoints: viewContext.useSettingsToViewInterfaceValue("showSensitivityMeanPoints"),
         showRealizationPoints: viewContext.useSettingsToViewInterfaceValue("showRealizationPoints"),
         colorBy: viewContext.useSettingsToViewInterfaceValue("colorBy"),
-        highlightedRealization: useAtomValue(highlightedRealizationAtom),
+        highlightedRealization:
+            useDashboardSettingValue(dashboardSettingsService, REALIZATION_DASHBOARD_SETTING) ?? null,
     };
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
     const wrapperDivSize = useElementSize(wrapperDivRef);

@@ -53,8 +53,6 @@ export type AggregatedTableDataResults = {
     tablesData: InplaceVolumesTableData[];
     isFetching: boolean;
     allQueriesFailed: boolean;
-    /** TODO: Remove when all inplace modules use `queryResults` for error reporting instead of the legacy status writer */
-    errors: Error[];
     /** The query results, for reporting and logging errors */
     queryResults: KeyedQueryResult[];
     /** Warnings reported by the back-end, e.g. for requested realizations missing in a table */
@@ -65,8 +63,6 @@ export type AggregatedStatisticalTableDataResults = {
     tablesData: InplaceVolumesStatisticalTableData[];
     isFetching: boolean;
     allQueriesFailed: boolean;
-    /** TODO: Remove when all inplace modules use `queryResults` for error reporting instead of the legacy status writer */
-    errors: Error[];
     /** The query results, for reporting and logging errors */
     queryResults: KeyedQueryResult[];
     /** Warnings reported by the back-end, e.g. for requested realizations missing in a table */
@@ -188,7 +184,6 @@ export function makeAggregatedStatisticalTableDataQueryOptionsFromSources(
         results: KeyedQueryResult<ResultWithWarnings<InplaceVolumesStatisticalTableDataPerFluidSelection_api>, Error>[],
     ): AggregatedStatisticalTableDataResults {
         const tablesData: InplaceVolumesStatisticalTableData[] = [];
-        const errors: Error[] = [];
         const warnings: string[] = [];
         for (const [index, result] of results.entries()) {
             if (result.data) {
@@ -203,16 +198,12 @@ export function makeAggregatedStatisticalTableDataQueryOptionsFromSources(
                     warnings.push(...makeSourceWarnings(sources[index], result.data.warnings, makeEnsembleDisplayName));
                 }
             }
-            if (result.error) {
-                errors.push(result.error);
-            }
         }
 
         return {
             tablesData: tablesData,
             isFetching: results.some((result) => result.isFetching),
             allQueriesFailed: results.length > 0 && results.every((result) => result.isError),
-            errors: errors,
             queryResults: results,
             warnings,
         };
@@ -285,7 +276,6 @@ export function makeAggregatedPerRealizationTableDataQueryOptions(
         results: KeyedQueryResult<ResultWithWarnings<InplaceVolumesTableDataPerFluidSelection_api>, Error>[],
     ): AggregatedTableDataResults {
         const tablesData: InplaceVolumesTableData[] = [];
-        const errors: Error[] = [];
         const warnings: string[] = [];
         for (const [index, result] of results.entries()) {
             if (result.data) {
@@ -300,16 +290,12 @@ export function makeAggregatedPerRealizationTableDataQueryOptions(
                     );
                 }
             }
-            if (result.error) {
-                errors.push(result.error);
-            }
         }
 
         return {
             tablesData: tablesData,
             isFetching: results.some((result) => result.isFetching),
             allQueriesFailed: results.length > 0 && results.every((result) => result.isError),
-            errors: errors,
             queryResults: results,
             warnings,
         };
@@ -420,7 +406,6 @@ export function makeAggregatedPerRealizationDeltaTableDataQueryOptions(
         results: KeyedQueryResult<ResultWithWarnings<InplaceVolumesTableDataPerFluidSelection_api>, Error>[],
     ): AggregatedDeltaTableDataResults {
         const tablesData: InplaceVolumesTableData[] = [];
-        const errors: Error[] = [];
         const droppedFluidSelections: DeltaDroppedFluidSelections[] = [];
         const unmatchedRows: DeltaUnmatchedRows[] = [];
         const warnings: string[] = [];
@@ -428,13 +413,6 @@ export function makeAggregatedPerRealizationDeltaTableDataQueryOptions(
         for (const queryPair of queryPairs) {
             const comparisonResult = results[queryPair.comparisonQueryIndex];
             const referenceResult = results[queryPair.referenceQueryIndex];
-
-            if (comparisonResult?.error) {
-                errors.push(comparisonResult.error);
-            }
-            if (referenceResult?.error) {
-                errors.push(referenceResult.error);
-            }
 
             if (comparisonResult?.data && referenceResult?.data) {
                 const deltaLabel = `${makeEnsembleDisplayName(queryPair.deltaEnsembleIdent)}, table "${queryPair.tableName}"`;
@@ -486,7 +464,6 @@ export function makeAggregatedPerRealizationDeltaTableDataQueryOptions(
                     ({ comparisonQueryIndex, referenceQueryIndex }) =>
                         results[comparisonQueryIndex]?.isError || results[referenceQueryIndex]?.isError,
                 ),
-            errors: errors,
             queryResults: results,
             warnings,
             droppedFluidSelections,

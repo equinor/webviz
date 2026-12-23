@@ -11,7 +11,6 @@ import type { Interfaces } from "@modules/InplaceVolumesNew/interfaces";
 import { PlotType, type InplaceVolumesPlotOptions } from "@modules/InplaceVolumesNew/typesAndEnums";
 
 import { colorByAtom, resultNameAtom, plotTypeAtom, selectorColumnAtom, subplotByAtom } from "../atoms/baseAtoms";
-import { dashboardSettingRealizationAtom } from "../atoms/dashboardSettingAtoms";
 import { selectedEnsembleSensitivitiesAtom, sensitivityCaseLabelOrderAtom } from "../atoms/derivedAtoms";
 import { aggregatedTableDataQueriesAtom } from "../atoms/queryAtoms";
 import { makeInplaceVolumesPlotTitle } from "../utils/createTitle";
@@ -25,6 +24,7 @@ export function useBuildPlotAndTable(
     viewContext: ViewContext<Interfaces>,
     ensembleSet: EnsembleSet,
     colorSet: ColorSet,
+    dashboardRealization: number | null,
     hoveredRegion: string | null,
     hoveredZone: string | null,
     hoveredFacies: string | null,
@@ -39,7 +39,6 @@ export function useBuildPlotAndTable(
     const selectorColumn = useAtomValue(selectorColumnAtom);
     const subplotBy = useAtomValue(subplotByAtom);
     const colorBy = useAtomValue(colorByAtom);
-    const dashboardRealization = useAtomValue(dashboardSettingRealizationAtom);
     const sensitivities = useAtomValue(selectedEnsembleSensitivitiesAtom);
     const sensitivityCaseLabelOrder = useAtomValue(sensitivityCaseLabelOrderAtom);
     const filter = viewContext.useSettingsToViewInterfaceValue("filter");

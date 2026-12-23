@@ -153,5 +153,5 @@ export const haveAllQueriesFailedAtom = atom((get) => {
 
 export const haveSomeQueriesFailedAtom = atom((get) => {
     const activeQueriesResult = get(activeQueriesResultAtom);
-    return activeQueriesResult.errors.length > 0 && !activeQueriesResult.allQueriesFailed;
+    return activeQueriesResult.queryResults.some((result) => result.isError) && !activeQueriesResult.allQueriesFailed;
 });

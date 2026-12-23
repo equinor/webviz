@@ -348,7 +348,7 @@ export function useWaterfallComputation(ensembleSet: EnsembleSet): UseWaterfallC
             );
 
             if (!comparisonTableData || !referenceTableData) {
-                if (statisticalDataQueries.errors.length > 0) {
+                if (statisticalDataQueries.queryResults.some((result) => result.isError)) {
                     return { kind: "message", result: makeErrorResult("Failed to load inplace volumes table data.") };
                 }
                 return { kind: "message", result: makeErrorResult(noDataMessage) };
