@@ -1,5 +1,6 @@
 import type { RftObservation_api, RftObservations_api, RftRealizationData_api } from "@api";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
+import type { KeyedQueryResult } from "@framework/utils/queryUtils";
 
 export enum RftStatistic {
     MIN = "min",
@@ -25,6 +26,21 @@ export type VisualizationSettings = {
     showStatisticalFan: boolean;
     showObservations: boolean;
     selectedStatistics: RftStatistic[];
+};
+
+/** A setting's value together with whether it is valid in the current context (e.g. exists in the selected ensembles). */
+export type SettingValueWithValidity<TValue> = {
+    value: TValue;
+    isValidInContext: boolean;
+};
+
+/**
+ * A setting's value and validity, plus whether the value is still loading. Used for values that depend on
+ * async data, such as the effective timestamp (the dashboard setting's time while that is active, otherwise
+ * the module's own selection).
+ */
+export type SettingValueWithValidityAndLoading<TValue> = SettingValueWithValidity<TValue> & {
+    isLoading: boolean;
 };
 
 export type RftEnsembleRealizationData = {
@@ -58,7 +74,7 @@ export type RftRealizationDataResult = {
     dataAccessor: RftDataAccessorLike | null;
     isFetching: boolean;
     isError: boolean;
-    errors: Error[];
+    queryResults: KeyedQueryResult<any, any>[];
     warnings: string[];
 };
 
@@ -66,5 +82,5 @@ export type RftObservationsResult = {
     observationsData: RftEnsembleObservationsData[];
     isFetching: boolean;
     isError: boolean;
-    errors: Error[];
+    queryResults: KeyedQueryResult<any, any>[];
 };

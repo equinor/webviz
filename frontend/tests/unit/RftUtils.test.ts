@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
+import { HIGHLIGHTED_TRACE_LINE_WIDTH } from "@modules/_shared/utils/plotly/realizationHighlight";
 import { makeRftDepthDataGenerator } from "@modules/Rft/dataGenerators";
 import { RftDataAccessor } from "@modules/Rft/utils/RftDataAccessor";
 import { makeRftPlotTitle } from "@modules/Rft/view/utils/createTitle";
-import { calculateFanchartStatistics, calculateStatisticValues } from "@modules/Rft/view/utils/RftPlotBuilder";
+import {
+    calculateFanchartStatistics,
+    calculateStatisticValues,
+    RftPlotBuilder,
+} from "@modules/Rft/view/utils/RftPlotBuilder";
 
 import type { RftEnsembleRealizationData, RftRealizationCurve } from "../../src/modules/Rft/typesAndEnums";
 
@@ -171,9 +176,7 @@ describe("RftDataAccessor", () => {
             },
             {
                 ensembleIdent: otherEnsembleIdent,
-                data: [
-                    { realization: 0, well_name: "WELL-1", timestamp_utc_ms: 0, depth_arr: [0], value_arr: [3] },
-                ],
+                data: [{ realization: 0, well_name: "WELL-1", timestamp_utc_ms: 0, depth_arr: [0], value_arr: [3] }],
             },
         ];
         const accessor = new RftDataAccessor(realizationData);
@@ -181,5 +184,37 @@ describe("RftDataAccessor", () => {
         expect(ensembleIdents).toHaveLength(2);
         expect(ensembleIdents[0].toString()).toBe(ENSEMBLE_IDENT.toString());
         expect(ensembleIdents[1].toString()).toBe(otherEnsembleIdent.toString());
+    });
+});
+
+describe("RftPlotBuilder.makeIndividualRealizationTraces", () => {
+    const curves = [makeCurve(0, [1, 2]), makeCurve(1, [3, 4]), makeCurve(2, [5, 6])];
+    const builder = new RftPlotBuilder({ getEntries: () => curves, getEnsembleIdents: () => [ENSEMBLE_IDENT] }, []);
+
+    function getRealizationOf(trace: { hovertemplate?: string | string[] }): number {
+        return Number(String(trace.hovertemplate).match(/Realization: (\d+)/)![1]);
+    }
+
+    it("draws every realization with the same lightened color and width when nothing is highlighted", () => {
+        const traces = builder.makeIndividualRealizationTraces("Pressure");
+        expect(traces.map(getRealizationOf)).toEqual([0, 1, 2]);
+        expect(traces.every((trace) => trace.line?.width === 0.75)).toBe(true);
+        expect(new Set(traces.map((trace) => trace.line?.color)).size).toBe(1);
+    });
+
+    it("treats realization 0 as a highlight, drawn wider and in the full ensemble color", () => {
+        const lightenedColor = builder.makeIndividualRealizationTraces("Pressure")[0].line?.color;
+        const traces = builder.makeIndividualRealizationTraces("Pressure", new Set(), 0);
+        const highlighted = traces.filter((trace) => trace.line?.width === HIGHLIGHTED_TRACE_LINE_WIDTH);
+        expect(highlighted.map(getRealizationOf)).toEqual([0]);
+        expect(highlighted[0].line?.color).not.toBe(lightenedColor);
+        const others = traces.filter((trace) => trace.line?.width !== HIGHLIGHTED_TRACE_LINE_WIDTH);
+        expect(others).toHaveLength(2);
+        expect(others.every((trace) => trace.line?.color === lightenedColor)).toBe(true);
+    });
+
+    it("places the highlighted trace after the regular traces", () => {
+        const traces = builder.makeIndividualRealizationTraces("Pressure", new Set(), 0);
+        expect(traces.map(getRealizationOf)).toEqual([1, 2, 0]);
     });
 });

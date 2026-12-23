@@ -6,6 +6,11 @@ import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import type { Size2D } from "@lib/utils/geometry";
 import { makeDistinguishableEnsembleDisplayName } from "@modules/_shared/ensembleNameUtils";
 import { computeP50, computeReservesP10, computeReservesP90 } from "@modules/_shared/utils/math/statistics";
+import {
+    DIMMED_TRACE_LIGHTNESS,
+    HIGHLIGHTED_TRACE_LINE_WIDTH,
+    lightenColor,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 
 import {
     RFT_STATISTIC_LABELS,
@@ -78,29 +83,44 @@ export class RftPlotBuilder {
     makeIndividualRealizationTraces(
         responseName: string,
         shownLegendEnsembles = new Set<string>(),
+        highlightedRealization: number | null = null,
     ): Partial<ScatterData>[] {
-        return this._dataAccessor.getEntries().map((entry) => {
+        const regularTraces: Partial<ScatterData>[] = [];
+        const highlightedTraces: Partial<ScatterData>[] = [];
+
+        for (const entry of this._dataAccessor.getEntries()) {
+            const isHighlighted = highlightedRealization !== null && entry.realization === highlightedRealization;
             const ensembleKey = entry.ensembleIdent.toString();
             const ensembleDisplayName = this.makeEnsembleDisplayName(entry.ensembleIdent);
-            const showLegend = shouldShowLegend(ensembleKey, shownLegendEnsembles);
+            const ensembleColor = this.makeEnsembleColor(entry.ensembleIdent);
 
-            return {
+            // Lightened at all times, so the statistic lines stand out and the colors don't change on highlight
+            const lightenedColor = lightenColor(ensembleColor, DIMMED_TRACE_LIGHTNESS);
+
+            const trace: Partial<ScatterData> = {
                 x: entry.values,
                 y: entry.depths,
                 type: "scatter",
                 mode: "lines",
                 name: ensembleDisplayName,
                 legendgroup: ensembleKey,
-                showlegend: showLegend,
-                opacity: 0.35,
-                line: { color: this.makeEnsembleColor(entry.ensembleIdent), width: 0.75 },
+                showlegend: shouldShowLegend(ensembleKey, shownLegendEnsembles),
+                line: {
+                    color: isHighlighted ? ensembleColor : lightenedColor,
+                    width: isHighlighted ? HIGHLIGHTED_TRACE_LINE_WIDTH : 0.75,
+                },
                 hovertemplate:
                     `<b>${ensembleDisplayName}</b>` +
                     `<br>Realization: ${entry.realization}` +
                     `<br>${responseName}: %{x}` +
                     "<br>Depth: %{y}<extra></extra>",
             };
-        });
+
+            (isHighlighted ? highlightedTraces : regularTraces).push(trace);
+        }
+
+        // Highlighted traces last, so they are drawn on top
+        return [...regularTraces, ...highlightedTraces];
     }
 
     makeStatisticLineTraces(

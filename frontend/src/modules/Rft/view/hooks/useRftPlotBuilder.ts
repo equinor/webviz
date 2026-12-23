@@ -20,6 +20,7 @@ type UseRftPlotBuilderParams = {
     wellName: string | null;
     responseName: string | null;
     timestampUtcMs: number | null;
+    highlightedRealization: number | null;
     visualizationSettings: VisualizationSettings;
     observationsData: RftEnsembleObservationsData[];
     size: Size2D;
@@ -36,6 +37,7 @@ export function useRftPlotBuilder(params: UseRftPlotBuilderParams): RftPlotConte
         wellName,
         responseName,
         timestampUtcMs,
+        highlightedRealization,
         visualizationSettings,
         observationsData,
         size,
@@ -72,15 +74,21 @@ export function useRftPlotBuilder(params: UseRftPlotBuilderParams): RftPlotConte
                 ...(visualizationSettings.showStatisticalFan
                     ? plotBuilder.makeStatisticFanTraces(shownLegendEnsembles)
                     : []),
+                // Highlighting only applies to the individual realizations
+                ...(visualizationSettings.showIndividualRealizations
+                    ? plotBuilder.makeIndividualRealizationTraces(
+                          responseName,
+                          shownLegendEnsembles,
+                          highlightedRealization,
+                      )
+                    : []),
+                // Statistic lines are drawn on top of the individual realizations
                 ...(visualizationSettings.showStatisticalLines
                     ? plotBuilder.makeStatisticLineTraces(
                           responseName,
                           visualizationSettings.selectedStatistics,
                           shownLegendEnsembles,
                       )
-                    : []),
-                ...(visualizationSettings.showIndividualRealizations
-                    ? plotBuilder.makeIndividualRealizationTraces(responseName, shownLegendEnsembles)
                     : []),
                 ...(visualizationSettings.showObservations
                     ? plotBuilder.makeObservationTraces(observationsPerEnsemble, responseName, shownLegendEnsembles)
@@ -95,6 +103,7 @@ export function useRftPlotBuilder(params: UseRftPlotBuilderParams): RftPlotConte
             wellName,
             responseName,
             timestampUtcMs,
+            highlightedRealization,
             visualizationSettings,
             observationsData,
         ],

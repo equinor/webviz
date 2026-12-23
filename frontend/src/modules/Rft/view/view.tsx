@@ -1,21 +1,31 @@
 import React from "react";
 
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import type { Config } from "plotly.js";
 
 import type { ModuleViewProps } from "@framework/Module";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
-import { useViewStatusWriter } from "@framework/StatusWriter";
+import { useStatusWriter } from "@framework/StatusWriter";
+import { useLogQueries } from "@framework/utils/queryLogging";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
-import { CircularProgress } from "@lib/components/CircularProgress";
 import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
-import { ContentMessage, ContentMessageType } from "@modules/_shared/components/ContentMessage/contentMessage";
+import { ContentMessageWrapper } from "@modules/_shared/components/ContentMessageWrapper";
 import { Plot } from "@modules/_shared/components/Plot";
 import { makeDistinguishableEnsembleDisplayName } from "@modules/_shared/ensembleNameUtils";
+import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import type { Interfaces } from "../interfaces";
 import { dataChannelDepthAtom } from "../settings/atoms/baseAtoms";
 
+import {
+    highlightedRealizationAtom,
+    responseNameAtom,
+    showDepthLineAtom,
+    timestampAtom,
+    visualizationSettingsAtom,
+    wellNameAtom,
+} from "./atoms/baseAtoms";
+import { rftObservationsQueriesAtom, rftRealizationDataQueriesAtom } from "./atoms/queryAtoms";
 import { DepthLineOverlay } from "./components/DepthLineOverlay";
 import { usePlotOverlay } from "./hooks/usePlotOverlay";
 import { usePublishToDataChannels } from "./hooks/usePublishToDataChannels";
@@ -31,17 +41,30 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
     const wrapperDivSize = useElementBoundingRect(wrapperDivRef);
     const ensembleSet = useEnsembleSet(workbenchSession);
 
-    const wellName = viewContext.useSettingsToViewInterfaceValue("wellName");
-    const responseName = viewContext.useSettingsToViewInterfaceValue("responseName");
-    const timestampUtcMs = viewContext.useSettingsToViewInterfaceValue("timestampUtcMs");
-    const visualizationSettings = viewContext.useSettingsToViewInterfaceValue("visualizationSettings");
-    const showDepthLine = viewContext.useSettingsToViewInterfaceValue("showDepthLine");
-    const dataAccessor = viewContext.useSettingsToViewInterfaceValue("dataAccessor");
-    const observationsData = viewContext.useSettingsToViewInterfaceValue("observationsData");
-    const isFetching = viewContext.useSettingsToViewInterfaceValue("isFetching");
+    const { value: wellName, isValidInContext: isWellNameValid } = useAtomValue(wellNameAtom);
+    const { value: responseName, isValidInContext: isResponseNameValid } = useAtomValue(responseNameAtom);
+    const {
+        value: timestampUtcMs,
+        isValidInContext: isTimestampValid,
+        isLoading: isTimestampLoading,
+    } = useAtomValue(timestampAtom);
+    const highlightedRealization = useAtomValue(highlightedRealizationAtom);
+    const visualizationSettings = useAtomValue(visualizationSettingsAtom);
+    const showDepthLine = useAtomValue(showDepthLineAtom);
+    const realizationDataQueries = useAtomValue(rftRealizationDataQueriesAtom);
+    const observationQueries = useAtomValue(rftObservationsQueriesAtom);
+    const dataAccessor = realizationDataQueries.dataAccessor;
+    const observationsData = observationQueries.observationsData;
+    const isFetching = realizationDataQueries.isFetching || observationQueries.isFetching;
 
-    const statusWriter = useViewStatusWriter(viewContext);
+    const statusWriter = useStatusWriter(viewContext);
     statusWriter.setLoading(isFetching);
+    reportQueryErrors(statusWriter, realizationDataQueries.queryResults);
+    reportQueryErrors(statusWriter, observationQueries.queryResults);
+    useLogQueries(viewContext, [...realizationDataQueries.queryResults, ...observationQueries.queryResults]);
+    for (const warning of new Set(realizationDataQueries.warnings)) {
+        statusWriter.addWarning(warning, { log: true });
+    }
 
     const [dataChannelDepth, setDataChannelDepth] = useAtom(dataChannelDepthAtom);
     const depthLineOverlay = usePlotOverlay();
@@ -79,6 +102,7 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
         wellName,
         responseName,
         timestampUtcMs,
+        highlightedRealization,
         visualizationSettings,
         observationsData,
         size: wrapperDivSize,
@@ -114,47 +138,47 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
         [instanceTitle, viewContext],
     );
 
-    function makeContent() {
-        if (!wellName || !responseName || timestampUtcMs === null) {
-            return <ContentMessage type={ContentMessageType.INFO}>No RFT selection.</ContentMessage>;
-        }
+    // Ordered from lowest to highest priority, as a later message overrides an earlier one.
+    // While fetching, the wrapper's blocking overlay covers the not yet available content instead.
+    let infoMessage: string | undefined;
 
-        if (isFetching) {
-            return (
-                <ContentMessage type={ContentMessageType.INFO}>
-                    <CircularProgress />
-                </ContentMessage>
-            );
-        }
-
-        if (!plotContent) {
-            return <ContentMessage type={ContentMessageType.INFO}>No RFT data loaded.</ContentMessage>;
-        }
-
-        return (
-            <Plot
-                data={plotContent.plotData}
-                layout={plotContent.layout}
-                config={PLOT_CONFIG}
-                onInitialized={depthLineOverlay.handlePlotRendered}
-                onUpdate={depthLineOverlay.handlePlotRendered}
-            />
-        );
+    if (!isFetching && !plotContent) {
+        infoMessage = "No RFT data";
+    }
+    if (!isTimestampLoading && (!isTimestampValid || !isWellNameValid || !isResponseNameValid)) {
+        infoMessage = "Invalid selection - see the settings.";
+    }
+    if (!wellName || !responseName || timestampUtcMs === null) {
+        infoMessage = "No RFT selection.";
     }
 
     return (
-        <div className="w-full h-full relative overflow-hidden" ref={wrapperDivRef}>
-            <div style={{ height: wrapperDivSize.height }}>{makeContent()}</div>
-            {showDepthLine && (
-                <DepthLineOverlay
-                    graphDiv={depthLineOverlay.graphDiv}
-                    depth={selectedDepth}
-                    depthRange={depthRange}
-                    isOutOfRange={isDepthOutOfRange}
-                    onChange={setDataChannelDepth}
-                    revision={depthLineOverlay.revision}
-                />
-            )}
+        <div className="relative h-full w-full overflow-hidden" ref={wrapperDivRef}>
+            <div style={{ height: wrapperDivSize.height }}>
+                <ContentMessageWrapper blocking={isFetching || isTimestampLoading} infoMessage={infoMessage}>
+                    {plotContent && (
+                        <>
+                            <Plot
+                                data={plotContent.plotData}
+                                layout={plotContent.layout}
+                                config={PLOT_CONFIG}
+                                onInitialized={depthLineOverlay.handlePlotRendered}
+                                onUpdate={depthLineOverlay.handlePlotRendered}
+                            />
+                            {showDepthLine && (
+                                <DepthLineOverlay
+                                    graphDiv={depthLineOverlay.graphDiv}
+                                    depth={selectedDepth}
+                                    depthRange={depthRange}
+                                    isOutOfRange={isDepthOutOfRange}
+                                    onChange={setDataChannelDepth}
+                                    revision={depthLineOverlay.revision}
+                                />
+                            )}
+                        </>
+                    )}
+                </ContentMessageWrapper>
+            </div>
         </div>
     );
 }
