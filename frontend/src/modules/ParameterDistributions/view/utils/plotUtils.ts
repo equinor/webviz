@@ -2,8 +2,14 @@ import type { BoxData, Data, HistogramData, Layout, ScatterData, ViolinData } fr
 
 import { makeHistogramTrace } from "@modules/_shared/histogram";
 import { computeQuantile } from "@modules/_shared/utils/math/statistics";
+import {
+    HIGHLIGHTED_SMALL_POINT_SIZE,
+    highlightPointsOfTrace,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
+import { makeRealizationRugTrace } from "@modules/_shared/utils/plotly/rugTrace";
 
-import { ParameterDistributionPlotType, type HistogramMode } from "../../typesAndEnums";
+import type { HistogramMode } from "../../typesAndEnums";
+import { ParameterDistributionPlotType } from "../../typesAndEnums";
 
 import type { EnsembleParameterRealizationsAndValues, EnsembleSetParameterArray } from "./ensembleSetParameterArray";
 
@@ -11,6 +17,8 @@ export interface TraceGenerationOptions {
     plotType: ParameterDistributionPlotType;
     showIndividualRealizationValues: boolean;
     showPercentilesAndMeanLines: boolean;
+    histogramMode: HistogramMode;
+    highlightedRealization: number | null;
 }
 
 /**
@@ -86,21 +94,19 @@ export function createDistributionTrace(ensembleData: EnsembleParameterRealizati
 export function createRugTrace(
     ensembleData: EnsembleParameterRealizationsAndValues,
     yPosition: number,
+    highlightedRealization: number | null = null,
 ): Partial<ScatterData> {
-    const hoverText = ensembleData.values.map((_, i) => `Realization: ${ensembleData.realizations[i]}`);
-    const yValues = ensembleData.values.map(() => yPosition);
-
     return {
-        x: ensembleData.values,
-        y: yValues,
-        type: "scatter",
+        ...makeRealizationRugTrace({
+            values: ensembleData.values,
+            realizations: ensembleData.realizations,
+            color: ensembleData.ensembleColor,
+            highlightedRealization,
+            y: yPosition,
+            hovertemplate: "Value: %{x}<br>Realization: %{customdata}<extra>%{fullData.name}</extra>",
+        }),
         name: ensembleData.ensembleDisplayName,
         legendgroup: ensembleData.ensembleDisplayName,
-        hovertext: hoverText,
-        hoverinfo: "x+text+name",
-        mode: "markers",
-        marker: { color: ensembleData.ensembleColor, symbol: "line-ns-open" },
-        showlegend: false,
     };
 }
 
@@ -135,18 +141,15 @@ export function createBoxTrace(
  */
 export function createHistogramTrace(ensembleData: EnsembleParameterRealizationsAndValues): Partial<HistogramData> {
     const numBins = Math.min(20, Math.max(5, Math.floor(Math.sqrt(ensembleData.values.length))));
-    const histogramTrace = makeHistogramTrace({
-        xValues: ensembleData.values,
-        numBins: numBins,
-        color: ensembleData.ensembleColor,
-        showPercentageInBar: false,
-    });
-
     return {
-        ...histogramTrace,
+        ...makeHistogramTrace({
+            xValues: ensembleData.values,
+            numBins: numBins,
+            color: ensembleData.ensembleColor,
+            showPercentageInBar: false,
+        }),
         name: ensembleData.ensembleDisplayName,
         showlegend: false,
-        opacity: 0.7,
     };
 }
 
@@ -212,7 +215,7 @@ export function generateTracesForParameter(
         } else if (plotType === ParameterDistributionPlotType.BOX_PLOT) {
             traces.push(...generateBoxPlotTraces(ensembleData, index, options));
         } else if (plotType === ParameterDistributionPlotType.HISTOGRAM) {
-            traces.push(...generateHistogramTraces(ensembleData, options));
+            traces.push(...generateHistogramTraces(ensembleData, index, options));
         }
     });
     return traces;
@@ -235,8 +238,7 @@ function generateDistributionPlotTraces(
     // Add rug plot for individual realizations if enabled
     if (showIndividualRealizationValues) {
         const rugYPosition = -0.1 - index * 0.1;
-        const rugTrace = createRugTrace(ensembleData, rugYPosition);
-        traces.push(rugTrace);
+        traces.push(createRugTrace(ensembleData, rugYPosition, options.highlightedRealization));
     }
     return traces;
 }
@@ -250,6 +252,11 @@ function generateBoxPlotTraces(
     const verticalPosition = index * 3;
     // Add main box trace
     const boxTrace = createBoxTrace(ensembleData, verticalPosition, showIndividualRealizationValues);
+    if (showIndividualRealizationValues) {
+        highlightPointsOfTrace(boxTrace, ensembleData.realizations, options.highlightedRealization, {
+            size: HIGHLIGHTED_SMALL_POINT_SIZE,
+        });
+    }
     traces.push(boxTrace);
     // Add percentile and mean markers if enabled
     if (showPercentilesAndMeanLines) {
@@ -259,16 +266,21 @@ function generateBoxPlotTraces(
     }
     return traces;
 }
+// The histogram y-axis is in percent, so the rug rows need a spacing larger than the tick height
+const HISTOGRAM_RUG_SPACING = 4;
+
 function generateHistogramTraces(
     ensembleData: EnsembleParameterRealizationsAndValues,
+    index: number,
     options: TraceGenerationOptions,
 ): Data[] {
-    const { showPercentilesAndMeanLines } = options;
-    const traces: Data[] = [];
-    // Add main histogram trace
-    const histogramTrace = createHistogramTrace(ensembleData);
-    traces.push(histogramTrace);
-    // Add percentile and mean markers if enabled
+    const { showIndividualRealizationValues, showPercentilesAndMeanLines, highlightedRealization } = options;
+    const traces: Data[] = [createHistogramTrace(ensembleData)];
+
+    if (showIndividualRealizationValues) {
+        traces.push(createRugTrace(ensembleData, -HISTOGRAM_RUG_SPACING * (index + 1), highlightedRealization));
+    }
+
     if (showPercentilesAndMeanLines) {
         const yPosition = 1;
         traces.push(...createQuantileAndMeanMarkerTraces(ensembleData.values, yPosition, ensembleData.ensembleColor));
