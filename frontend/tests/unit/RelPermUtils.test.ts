@@ -5,6 +5,11 @@ import { RegularEnsemble } from "@framework/RegularEnsemble";
 import { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
 import { ColorPalette } from "@lib/utils/ColorPalette";
 import { ColorSet } from "@lib/utils/ColorSet";
+import {
+    DIMMED_TRACE_OPACITY,
+    HIGHLIGHTED_TRACE_LINE_WIDTH,
+    lightenColor,
+} from "@modules/_shared/utils/plotly/realizationHighlight";
 import { RelPermDataAccessor } from "@modules/RelPerm/utils/RelPermDataAccessor";
 import { makeRelPermPlotTitle } from "@modules/RelPerm/view/utils/createTitle";
 import {
@@ -164,10 +169,61 @@ describe("RelPerm layout", () => {
 
         const traces = builder.makeIndividualRealizationTraces(ColorBy.ENSEMBLE, GroupBy.NONE);
 
-        expect(traces[0].line).toMatchObject({ color: "#123456" });
+        expect(traces[0].line).toMatchObject({ color: lightenColor("#123456", 0.15) });
         expect(traces[0].line).toMatchObject({ width: 0.75 });
-        expect(traces[0].opacity).toBe(0.35);
-        expect(traces[1].line).toMatchObject({ color: "#abcdef" });
+        expect(traces[0].opacity).toBe(DIMMED_TRACE_OPACITY);
+        expect(traces[1].line).toMatchObject({ color: lightenColor("#abcdef", 0.15) });
+    });
+
+    it("highlights the realization with full opacity, color and width, and keeps the others lightened", () => {
+        const builder = new RelPermPlotBuilder(
+            {
+                getEntries: () => [
+                    makeCurveEntry([0, 1, 1]),
+                    { ...makeCurveEntry([0, 1, 1]), realization: 1 },
+                    { ...makeCurveEntry([0, 1, 1]), realization: 2 },
+                ],
+            },
+            [makeRegularEnsemble(ENSEMBLE_IDENT, "#123456")],
+            makeDefaultColorSet(),
+        );
+
+        const traces = builder.makeIndividualRealizationTraces(ColorBy.ENSEMBLE, GroupBy.NONE, new Set(), 1);
+
+        // The highlighted trace keeps its position and is drawn on top through zorder
+        const highlighted = traces[1];
+        expect(highlighted.zorder).toBe(1);
+        expect(highlighted.opacity).toBe(1);
+        expect(highlighted.line).toMatchObject({ color: "#123456", width: HIGHLIGHTED_TRACE_LINE_WIDTH });
+        for (const trace of [traces[0], traces[2]]) {
+            expect(trace.zorder).toBe(0);
+            expect(trace.opacity).toBe(DIMMED_TRACE_OPACITY);
+            expect(trace.line).toMatchObject({ color: lightenColor("#123456", 0.15), width: 0.75 });
+        }
+    });
+
+    it("dims all traces when the highlighted realization is not plotted, and restores them when cleared", () => {
+        const builder = new RelPermPlotBuilder(
+            {
+                getEntries: () => [makeCurveEntry([0, 1, 1]), { ...makeCurveEntry([0, 1, 1]), realization: 1 }],
+            },
+            [makeRegularEnsemble(ENSEMBLE_IDENT, "#123456")],
+            makeDefaultColorSet(),
+        );
+
+        const withUnavailableHighlight = builder.makeIndividualRealizationTraces(
+            ColorBy.ENSEMBLE,
+            GroupBy.NONE,
+            new Set(),
+            99,
+        );
+        for (const trace of withUnavailableHighlight) {
+            expect(trace.opacity).toBe(DIMMED_TRACE_OPACITY);
+            expect(trace.line).toMatchObject({ width: 0.75 });
+        }
+
+        const withoutHighlight = builder.makeIndividualRealizationTraces(ColorBy.ENSEMBLE, GroupBy.NONE);
+        expect(withoutHighlight.map((trace) => trace.opacity)).toEqual([DIMMED_TRACE_OPACITY, DIMMED_TRACE_OPACITY]);
     });
 
     it("can render statistic lines without a fan", () => {
@@ -188,6 +244,11 @@ describe("RelPerm layout", () => {
         expect(traces[0]).toMatchObject({ name: "KRW", y: [0, 0.75, 1], showlegend: true });
         expect(traces[1]).toMatchObject({ name: "KRW", y: [0, 0.75, 1], showlegend: false });
         expect(traces[1].line).toMatchObject({ width: 3 });
+
+        // Above the highlighted realization trace (zorder 1)
+        for (const trace of traces) {
+            expect(trace.zorder).toBeGreaterThan(1);
+        }
     });
 
     it("uses one legend item per color group across visualization layers", () => {

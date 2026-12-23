@@ -9,6 +9,7 @@ import { StatusCategory } from "@framework/ModuleInstanceStatusManager";
 import { useStatusWriter } from "@framework/StatusWriter";
 import { useLogQueries } from "@framework/utils/queryLogging";
 import type { FieldAnnotations } from "@lib/components/Setting";
+import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
 import { reportQueryErrors } from "@modules/_shared/utils/reportErrors";
 
 import type { Interfaces } from "../../interfaces";
@@ -52,9 +53,7 @@ export function useMakeSettingsStatusWriterMessages(settingsContext: SettingsCon
     useLogQueries(settingsContext, [wellCompletionsQuery]);
 
     if (wellCompletionsQuery.isEnabled) {
-        for (const warning of new Set(wellCompletionsWarnings)) {
-            statusWriter.addWarning(warning, { log: true });
-        }
+        propagateWarningsToStatusWriter(wellCompletionsWarnings, statusWriter);
     }
 
     // The dashboard realization and time only apply to a single realization and a single time step

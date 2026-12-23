@@ -3,6 +3,8 @@ import type { BarData, BoxData, HistogramData, ScatterData, ViolinData } from "p
 
 /** Opacity of everything that is not the highlighted realization, while one is highlighted. */
 export const DIMMED_OPACITY = 0.6;
+/** Opacity of the line traces of the realizations that are not highlighted, while one is highlighted */
+export const DIMMED_TRACE_OPACITY = 0.3;
 /** Fraction of white mixed into the points that are not highlighted, when lightening them instead of using opacity */
 export const DIMMED_POINT_LIGHTNESS = 0.2;
 /** Fraction of white mixed into the rug ticks of the non-highlighted realizations */

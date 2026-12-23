@@ -1,5 +1,6 @@
 import type { RelpermRealizationDataResponse_api, RelpermTableDefinition_api } from "@api";
 import type { RegularEnsembleIdent } from "@framework/RegularEnsembleIdent";
+import type { KeyedQueryResult } from "@framework/utils/queryUtils";
 
 export enum CurveType {
     RELPERM = "relperm",
@@ -55,7 +56,7 @@ export type RelPermDataAccessorStatus = {
     dataAccessor: RelPermDataAccessorLike | null;
     isFetching: boolean;
     isError: boolean;
-    errors: Error[];
+    queryResults: KeyedQueryResult[];
     warnings: string[];
 };
 
@@ -81,4 +82,9 @@ export type VisualizationSettings = {
     colorBy: ColorBy;
     groupBy: GroupBy;
     yAxisScale: YAxisScale;
+};
+
+export type SettingValueWithValidity<TValue> = {
+    value: TValue;
+    isValidInContext: boolean;
 };
