@@ -1,7 +1,7 @@
 import React from "react";
 
-import { useAtomValue } from "jotai";
-
+import { useDashboardSettingValue } from "@framework/DashboardSettings/adapters/react";
+import { REALIZATION_DASHBOARD_SETTING } from "@framework/DashboardSettings/definitions/realization";
 import type { Parameter } from "@framework/EnsembleParameters";
 import { ParameterIdent } from "@framework/EnsembleParameters";
 import type { ModuleViewProps } from "@framework/Module";
@@ -15,17 +15,23 @@ import { isVaryingNumericParameter } from "@modules/_shared/parameterUtils";
 import type { Interfaces } from "../interfaces";
 import { PlotType } from "../typesAndEnums";
 
-import { highlightedRealizationAtom } from "./atoms/dashboardSettingAtoms";
 import type { scatterPlotParameterResponseData } from "./utils/scatterPlotParameterResponseFigure";
 import { ScatterPlotParameterResponseFigure } from "./utils/scatterPlotParameterResponseFigure";
 
 const MAX_NUM_PLOTS = 12;
 
-export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfaces>) {
+type ContentMessages = {
+    error?: string;
+    warning?: string;
+    actionRequired?: string;
+};
+
+export function View({ viewContext, workbenchSession, dashboardSettingsService }: ModuleViewProps<Interfaces>) {
     const plotType = viewContext.useSettingsToViewInterfaceValue("plotType");
     const parameterIdentString = viewContext.useSettingsToViewInterfaceValue("parameterIdentString");
     const showTrendline = viewContext.useSettingsToViewInterfaceValue("showTrendline");
-    const highlightedRealization = useAtomValue(highlightedRealizationAtom);
+    const highlightedRealization =
+        useDashboardSettingValue(dashboardSettingsService, REALIZATION_DASHBOARD_SETTING) ?? null;
 
     const ensembleSet = workbenchSession.getEnsembleSet();
     const statusWriter = useStatusWriter(viewContext);
@@ -40,24 +46,39 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
 
     statusWriter.setLoading(receiverResponse.isPending);
 
-    const { warningMessage, subplots } = React.useMemo(
-        function makeContent() {
+    const { contentMessages, subplots } = React.useMemo(
+        function prepareSubplots() {
+            const contentMessages: ContentMessages = {};
+            const subplots: { data: scatterPlotParameterResponseData; title: string }[] = [];
             const channel = receiverResponse.channel;
-            const channelContents = channel?.contents ?? [];
-            const numContents = channelContents.length;
+            if (!channel) {
+                contentMessages.actionRequired =
+                    "Data channel required for use. Add a main module to the workbench and use the data channels icon to connect the Response channel.";
+                return { contentMessages, subplots };
+            }
+            const channelContents = channel.contents;
+            if (channelContents.length === 0) {
+                contentMessages.warning = `No data on ${receiverResponse.displayName}`;
+                return { contentMessages, subplots };
+            }
+            if (channelContents.length > MAX_NUM_PLOTS) {
+                contentMessages.warning = `Too many plots to display. Due to performance limitations, the number of plots is limited to ${MAX_NUM_PLOTS}.`;
+                return { contentMessages, subplots };
+            }
+
             const parameterIdent = ParameterIdent.fromString(parameterIdentString ?? "");
 
             // Create a lookup map for ensemble parameters
             const ensembleParametersMap = new Map<string, Parameter>();
-            let hasInvalidEnsemble = false;
             let isParameterMissing = false;
             let isParameterNotVarying = false;
             for (const content of channelContents) {
                 const ensembleIdentString = content.metaData.ensembleIdentString;
                 const ensemble = ensembleSet.findEnsembleByIdentString(ensembleIdentString);
                 if (!ensemble) {
-                    hasInvalidEnsemble = true;
-                    continue;
+                    contentMessages.error =
+                        "Invalid ensemble detected in the data channel. Unable to compute parameter correlations.";
+                    return { contentMessages, subplots };
                 }
                 const parameter = ensemble.getParameters().findParameter(parameterIdent);
                 if (!parameter) {
@@ -71,36 +92,17 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
                 ensembleParametersMap.set(ensembleIdentString, parameter);
             }
 
-            // Later messages take priority over earlier ones
-            let warningMessage: string | null = null;
-            if (ensembleParametersMap.size === 0) {
-                warningMessage = "Parameter not found. Please select a parameter to plot.";
+            if (isParameterMissing) {
+                contentMessages.actionRequired = "Parameter not found. Please select a parameter to plot.";
+                return { contentMessages, subplots };
             }
             if (isParameterNotVarying) {
-                warningMessage = "Please select a varying numeric parameter to plot.";
+                contentMessages.actionRequired = "Please select a varying numeric parameter to plot.";
+                return { contentMessages, subplots };
             }
-            if (isParameterMissing) {
-                warningMessage = "Parameter not found. Please select a parameter to plot.";
-            }
-            if (hasInvalidEnsemble) {
-                warningMessage =
-                    "Invalid ensemble detected in the data channel. Unable to compute parameter correlations.";
-            }
-            if (numContents > MAX_NUM_PLOTS) {
-                warningMessage = `Too many plots to display. Due to performance limitations, the number of plots is limited to ${MAX_NUM_PLOTS}.`;
-            }
-            if (channel && numContents === 0) {
-                warningMessage = `No data on ${receiverResponse.displayName}`;
-            }
-            if (!channel) {
-                warningMessage =
-                    "Data channel required for use. Add a main module to the workbench and use the data channels icon to connect the Response channel.";
-            }
-
-            // Skip computation if there is a warning message
-            const subplots: { data: scatterPlotParameterResponseData; title: string }[] = [];
-            if (warningMessage !== null) {
-                return { warningMessage, subplots };
+            if (ensembleParametersMap.size === 0) {
+                contentMessages.actionRequired = "Parameter not found. Please select a parameter to plot.";
+                return { contentMessages, subplots };
             }
 
             for (const responseChannelData of channelContents) {
@@ -140,10 +142,10 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
                         responseName: responseChannelData.displayName,
                         color: responseChannelData.metaData.preferredColor ?? "#000000",
                     },
-                    title: `${parameterIdent.name} / <b>${responseChannelData.metaData.displayString}`,
+                    title: `${parameterIdent.name} / <b>${responseChannelData.metaData.displayString}</b>`,
                 });
             }
-            return { warningMessage, subplots };
+            return { contentMessages, subplots };
         },
         // The channel object is recreated every render, so the revision number tracks changes to its data
         // eslint-disable-next-line @eslint-react/exhaustive-deps
@@ -178,8 +180,14 @@ export function View({ viewContext, workbenchSession }: ModuleViewProps<Interfac
     );
 
     return (
-        <div className="h-full w-full" ref={wrapperDivRef}>
-            <ContentMessageWrapper warningMessage={warningMessage ?? undefined}>{content}</ContentMessageWrapper>
+        <div className="h-full w-full overflow-hidden" ref={wrapperDivRef}>
+            <ContentMessageWrapper
+                errorMessage={contentMessages.error}
+                actionRequiredMessage={contentMessages.actionRequired}
+                warningMessage={contentMessages.warning}
+            >
+                {content}
+            </ContentMessageWrapper>
         </div>
     );
 }

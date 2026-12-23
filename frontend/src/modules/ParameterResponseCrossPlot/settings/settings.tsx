@@ -19,6 +19,7 @@ import { plotTypeAtom, receivedChannelAtom, showTrendlineAtom } from "./atoms/ba
 import { availableParameterIdentsAtom } from "./atoms/derivedAtoms";
 import { parameterIdentStringAtom } from "./atoms/persistedAtoms";
 import { useMakeSettingsStatusWriterMessages } from "./hooks/useMakeSettingsStatusWriterMessages";
+
 const plotTypes = [{ value: PlotType.ParameterResponseCrossPlot, label: "Parameter correlation" }];
 
 //-----------------------------------------------------------------------------------------------------------
