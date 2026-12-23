@@ -27,6 +27,8 @@ import { relPermRealizationDataQueriesAtom } from "./atoms/queryAtoms";
 import { makeRelPermPlotTitle } from "./utils/createTitle";
 import { RelPermPlotBuilder } from "./utils/RelPermPlotBuilder";
 
+const PLOT_CONFIG = { scrollZoom: true };
+
 export function View({ viewContext, workbenchSession, workbenchSettings }: ModuleViewProps<Interfaces>) {
     const wrapperDivRef = React.useRef<HTMLDivElement>(null);
     const wrapperDivSize = useElementBoundingRect(wrapperDivRef);
@@ -65,60 +67,77 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
         ensembleSet.hasAnyRegularEnsembles() &&
         (!ensembleIdentsValid || !tableNameValid || !saturationAxisNameValid || !curveNamesValid || !satnumsValid);
 
-    function makePlot(): React.ReactNode {
-        if (isSelectionInvalid || !relPermDataAccessorStatus.dataAccessor || !hasData) {
-            return null;
-        }
+    const dataAccessor = relPermDataAccessorStatus.dataAccessor;
 
-        const selectedEnsembles = relPermDataAccessorStatus.dataAccessor.getEntries().flatMap((entry) => {
-            const ensemble = ensembleSet.findEnsemble(entry.ensembleIdent);
-            return ensemble ? [ensemble] : [];
-        });
-        const plotBuilder = new RelPermPlotBuilder(relPermDataAccessorStatus.dataAccessor, selectedEnsembles, colorSet);
-        const shownLegendColorByValues = new Set<string>();
-        const plotData = [
-            ...plotBuilder.makeLegendTraces(visualizationSettings.colorBy, shownLegendColorByValues),
-            ...(visualizationSettings.showStatisticalFan
-                ? plotBuilder.makeStatisticFanTraces(
-                      visualizationSettings.colorBy,
-                      visualizationSettings.groupBy,
-                      shownLegendColorByValues,
-                  )
-                : []),
-            // Highlighting only applies to the individual realizations
-            ...(visualizationSettings.showIndividualRealizations
-                ? plotBuilder.makeIndividualRealizationTraces(
-                      visualizationSettings.colorBy,
-                      visualizationSettings.groupBy,
-                      shownLegendColorByValues,
-                      highlightedRealization,
-                  )
-                : []),
-            // Statistic lines are drawn on top of the individual realizations
-            ...(visualizationSettings.showStatisticalLines
-                ? plotBuilder.makeStatisticLineTraces(
-                      visualizationSettings.colorBy,
-                      visualizationSettings.groupBy,
-                      visualizationSettings.selectedStatistics,
-                      shownLegendColorByValues,
-                  )
-                : []),
-        ];
+    const plotBuilder = React.useMemo(
+        function makePlotBuilder() {
+            if (isSelectionInvalid || !dataAccessor || !hasData) {
+                return null;
+            }
 
-        return (
-            <Plot
-                data={plotData}
-                layout={plotBuilder.makeLayout(
+            const selectedEnsembles = dataAccessor.getEntries().flatMap((entry) => {
+                const ensemble = ensembleSet.findEnsemble(entry.ensembleIdent);
+                return ensemble ? [ensemble] : [];
+            });
+            return new RelPermPlotBuilder(dataAccessor, selectedEnsembles, colorSet);
+        },
+        [isSelectionInvalid, dataAccessor, hasData, ensembleSet, colorSet],
+    );
+
+    // The traces do not depend on the size of the view, so resizing only recomputes the layout
+    const plotData = React.useMemo(
+        function makePlotData() {
+            if (!plotBuilder) {
+                return null;
+            }
+
+            const shownLegendColorByValues = new Set<string>();
+            return [
+                ...plotBuilder.makeLegendTraces(visualizationSettings.colorBy, shownLegendColorByValues),
+                ...(visualizationSettings.showStatisticalFan
+                    ? plotBuilder.makeStatisticFanTraces(
+                          visualizationSettings.colorBy,
+                          visualizationSettings.groupBy,
+                          shownLegendColorByValues,
+                      )
+                    : []),
+                // Highlighting only applies to the individual realizations
+                ...(visualizationSettings.showIndividualRealizations
+                    ? plotBuilder.makeIndividualRealizationTraces(
+                          visualizationSettings.colorBy,
+                          visualizationSettings.groupBy,
+                          shownLegendColorByValues,
+                          highlightedRealization,
+                      )
+                    : []),
+                // Statistic lines are drawn on top of the individual realizations
+                ...(visualizationSettings.showStatisticalLines
+                    ? plotBuilder.makeStatisticLineTraces(
+                          visualizationSettings.colorBy,
+                          visualizationSettings.groupBy,
+                          visualizationSettings.selectedStatistics,
+                          shownLegendColorByValues,
+                      )
+                    : []),
+            ];
+        },
+        [plotBuilder, visualizationSettings, highlightedRealization],
+    );
+
+    const plotLayout = React.useMemo(
+        function makePlotLayout() {
+            return (
+                plotBuilder?.makeLayout(
                     wrapperDivSize,
                     curveType,
                     saturationAxisName,
                     visualizationSettings.groupBy,
                     visualizationSettings.yAxisScale,
-                )}
-                config={{ scrollZoom: true }}
-            />
-        );
-    }
+                ) ?? null
+            );
+        },
+        [plotBuilder, wrapperDivSize, curveType, saturationAxisName, visualizationSettings],
+    );
 
     // Ordered from lowest to highest priority within each kind, as a later message overrides an earlier one.
     // While fetching, the wrapper's blocking overlay covers the not yet available content instead.
@@ -144,7 +163,7 @@ export function View({ viewContext, workbenchSession, workbenchSettings }: Modul
                     infoMessage={infoMessage}
                     errorMessage={errorMessage}
                 >
-                    {makePlot()}
+                    {plotData && plotLayout && <Plot data={plotData} layout={plotLayout} config={PLOT_CONFIG} />}
                 </ContentMessageWrapper>
             </div>
         </div>
