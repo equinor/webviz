@@ -1,3 +1,5 @@
+import React from "react";
+
 import { useAtomValue } from "jotai";
 
 import type { EnsembleSet } from "@framework/EnsembleSet";
@@ -52,6 +54,12 @@ export function useBuildPlotAndTable(
         showStatisticalLabels,
     }: InplaceVolumesPlotOptions = { ...viewContext.useSettingsToViewInterfaceValue("plotOptions") };
 
+    const title = makeInplaceVolumesPlotTitle(resultName, subplotBy);
+
+    React.useEffect(() => {
+        if (title) viewContext.setInstanceTitle(title);
+    }, [title, viewContext]);
+
     // Return null if there is no data to plot
     if (aggregatedTableDataQueries.tablesData.length === 0 || !resultName) {
         return null;
@@ -72,9 +80,6 @@ export function useBuildPlotAndTable(
     if (!table.getColumn(subplotBy) || !table.getColumn(colorBy)) {
         return null;
     }
-
-    const title = makeInplaceVolumesPlotTitle(resultName, subplotBy);
-    viewContext.setInstanceTitle(title);
 
     // Create GroupedTableData - shared data structure for plot and table
     const categoryOrder = new Map<string, readonly string[]>(

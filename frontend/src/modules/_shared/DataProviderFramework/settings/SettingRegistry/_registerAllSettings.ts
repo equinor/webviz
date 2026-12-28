@@ -1,5 +1,8 @@
 import { InitialFluidContactType_api } from "@api";
-import { defaultContinuousDivergingColorPalettes, defaultContinuousSequentialColorPalettes } from "@framework/utils/colorPalettes";
+import {
+    defaultContinuousDivergingColorPalettes,
+    defaultContinuousSequentialColorPalettes,
+} from "@framework/utils/colorPalettes";
 import { ColorScale, ColorScaleGradientType, ColorScaleType } from "@lib/utils/ColorScale";
 
 import { BooleanNumberSetting } from "../implementations/BooleanNumberSetting";
@@ -109,7 +112,7 @@ SettingRegistry.registerSetting(Setting.SEISMIC_COLOR_SCALE, "Seismic Color Scal
 SettingRegistry.registerSetting(Setting.COLOR, "Color", SingleColorSetting);
 SettingRegistry.registerSetting(Setting.COLOR_SET, "Color Set", ColorSetSetting);
 SettingRegistry.registerSetting(Setting.CONTOURS, "Contours", BooleanNumberSetting, {
-    customConstructorParameters: [{ min: 10, max: 200 }],
+    customConstructorParameters: [{ min: 1, max: 200, defaultValue: { enabled: false, value: 10 } }],
 });
 SettingRegistry.registerSetting(Setting.GRID_LAYER_K, "Grid Layer K", NumberRangeDropdownSetting);
 SettingRegistry.registerSetting(Setting.GRID_LAYER_RANGE, "Grid Ranges", GridLayerRangeSetting);

@@ -1,4 +1,4 @@
-import type React from "react";
+import React from "react";
 
 import { useAtomValue } from "jotai";
 
@@ -43,6 +43,15 @@ export function useBuildPlotAndTable(
     const colorBy = useAtomValue(colorByAtom);
     const areTableDefinitionSelectionsValid = useAtomValue(areTableDefinitionSelectionsValidAtom);
 
+    let title = `${plotTypeToStringMapping[plotType]} plot`;
+    if (firstResultName) {
+        title += ` for ${firstResultName}`;
+    }
+
+    React.useEffect(() => {
+        viewContext.setInstanceTitle(title);
+    }, [title, viewContext]);
+
     // Return null if there is no data to plot
     if (aggregatedTableDataQueries.tablesData.length === 0) {
         return null;
@@ -55,12 +64,6 @@ export function useBuildPlotAndTable(
     }
 
     const table = makeTableFromApiData(aggregatedTableDataQueries.tablesData);
-
-    let title = `${plotTypeToStringMapping[plotType]} plot`;
-    if (firstResultName) {
-        title += ` for ${firstResultName}`;
-    }
-    viewContext.setInstanceTitle(title);
 
     let resultNameOrSelectorName: string | null = null;
     if (plotType === PlotType.BAR && selectorColumn) {
