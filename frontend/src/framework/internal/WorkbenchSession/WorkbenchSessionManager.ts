@@ -734,6 +734,7 @@ export class WorkbenchSessionManager implements PublishSubscribe<WorkbenchSessio
     }
 
     private resetGuiStates(): void {
+        this._guiMessageBroker.setState(GuiState.EnsembleDialogOpen, false);
         this._guiMessageBroker.setState(GuiState.NumberOfEffectiveRealizationFilters, 0);
         this._guiMessageBroker.setState(GuiState.NumberOfUnsavedRealizationFilters, 0);
     }
@@ -927,9 +928,32 @@ export class WorkbenchSessionManager implements PublishSubscribe<WorkbenchSessio
 
     // ========== Template Operations ==========
 
+    private async waitForEnsembleDialogClose(): Promise<void> {
+        const broker = this._guiMessageBroker;
+        if (!broker.getState(GuiState.EnsembleDialogOpen)) {
+            return;
+        }
+
+        await new Promise<void>((resolve) => {
+            const unsubscribe = broker.makeStateSubscriberFunction(GuiState.EnsembleDialogOpen)(() => {
+                if (!broker.getState(GuiState.EnsembleDialogOpen)) {
+                    unsubscribe();
+                    resolve();
+                }
+            });
+        });
+    }
+
     async applyTemplate(template: Template): Promise<boolean> {
         if (!this.hasActiveSession()) {
-            await this.startNewSession();
+            const session = await this.startNewSession();
+            this._guiMessageBroker.setState(GuiState.TemplatesDialogOpen, false);
+
+            // Module defaults settle on first use, so instantiate only after the initial ensemble selection.
+            await this.waitForEnsembleDialogClose();
+            if (this._activeSession !== session || !session.getEnsembleSet().hasAnyEnsembles()) {
+                return false;
+            }
         }
 
         const activeSession = this.getActiveSession();
