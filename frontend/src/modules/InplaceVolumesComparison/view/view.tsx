@@ -6,7 +6,7 @@ import type { ModuleViewProps } from "@framework/Module";
 import { useViewStatusWriter } from "@framework/StatusWriter";
 import { useEnsembleSet } from "@framework/WorkbenchSession";
 import { StatusWrapper } from "@lib/components/StatusWrapper";
-import { useElementBoundingRect } from "@lib/hooks/useElementBoundingRect";
+import { useElementSize } from "@lib/hooks/useElementSize";
 import { ContentInfo } from "@modules/_shared/components/ContentMessage";
 import { propagateWarningsToStatusWriter } from "@modules/_shared/utils/propagateWarningsToStatusWriter";
 
@@ -24,9 +24,9 @@ export function View(props: ModuleViewProps<Interfaces>): React.ReactNode {
     const statisticalDataQueries = useAtomValue(waterfallStatisticalDataQueriesAtom);
 
     const plotDivRef = React.useRef<HTMLDivElement>(null);
-    const plotDivBoundingRect = useElementBoundingRect(plotDivRef);
+    const plotDivSize = useElementSize(plotDivRef);
 
-    const waterfall = useBuildWaterfallPlot(ensembleSet, plotDivBoundingRect.width, plotDivBoundingRect.height);
+    const waterfall = useBuildWaterfallPlot(ensembleSet, plotDivSize.width, plotDivSize.height);
 
     statusWriter.setLoading(waterfall.isFetching);
     for (const warning of waterfall.nonBlockingWarnings) {

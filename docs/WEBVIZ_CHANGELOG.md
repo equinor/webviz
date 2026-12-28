@@ -17,6 +17,10 @@
 - **Parameter/Response - Scatter plot**: Logarithmic parameters are now plotted on a logarithmic x-axis.
 - **Settings**: Out-of-range slider settings are now kept as-is and highlighted, instead of being automatically forced within range.
 
+### Fixed
+
+- **Dashboards**: Reduced unnecessary background activity when views are idle.
+
 ## November 2026
 
 ### Added
