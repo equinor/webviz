@@ -122,7 +122,10 @@ export const View = ({ viewContext, workbenchSession, workbenchSettings }: Modul
             instanceTitle = "Sensitivity table";
         }
     }
-    viewContext.setInstanceTitle(instanceTitle);
+
+    React.useEffect(() => {
+        viewContext.setInstanceTitle(instanceTitle);
+    }, [instanceTitle, viewContext]);
 
     function makePlot(response: ComputedResponse, width: number, height: number): React.ReactNode {
         const chartFigure = buildSensitivityChartFigure(
