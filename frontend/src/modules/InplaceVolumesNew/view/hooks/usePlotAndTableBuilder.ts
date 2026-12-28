@@ -57,7 +57,7 @@ export function useBuildPlotAndTable(
     const title = makeInplaceVolumesPlotTitle(resultName, subplotBy);
 
     React.useEffect(() => {
-        viewContext.setInstanceTitle(title);
+        if (title) viewContext.setInstanceTitle(title);
     }, [title, viewContext]);
 
     // Return null if there is no data to plot

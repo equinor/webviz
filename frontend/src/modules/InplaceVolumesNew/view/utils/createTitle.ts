@@ -14,12 +14,11 @@ function getReadableSelectorName(selector: string): string {
     return selector;
 }
 
-export function makeInplaceVolumesPlotTitle(firstResultName: string | null, groupByName?: string): string {
-    let title = "";
-    if (firstResultName) {
-        const label = inplaceVolumeAbbreviations[firstResultName]?.label;
-        title = label ? `${label} (${firstResultName})` : firstResultName;
-    }
+export function makeInplaceVolumesPlotTitle(firstResultName: string | null, groupByName?: string): string | null {
+    if (!firstResultName) return null;
+
+    const label = inplaceVolumeAbbreviations[firstResultName]?.label;
+    let title = label ? `${label} (${firstResultName})` : firstResultName;
 
     if (groupByName) {
         title += ` per ${getReadableSelectorName(groupByName)}`;

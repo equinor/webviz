@@ -21,10 +21,10 @@ function TriggerComp(props: TriggerProps, ref: React.ForwardedRef<HTMLButtonElem
     return (
         <PopoverBase.Trigger
             {...baseProps}
+            ref={ref}
             render={(p, state) => (
                 <Button
                     {...p}
-                    ref={ref}
                     round={props.round}
                     iconOnly={props.iconOnly}
                     variant={props.variant}
