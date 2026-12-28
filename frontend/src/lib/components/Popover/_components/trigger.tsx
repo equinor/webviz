@@ -1,4 +1,4 @@
-import type React from "react";
+import React from "react";
 
 import type { PopoverTriggerProps as PopoverTriggerBaseProps } from "@base-ui/react/popover";
 import { Popover as PopoverBase } from "@base-ui/react/popover";
@@ -15,12 +15,13 @@ export type TriggerProps = ComponentWrapperProps<
     children: React.ReactNode;
 } & Omit<PopoverTriggerBaseProps, "className" | "nativeButton" | "render">;
 
-export function Trigger(props: TriggerProps): React.ReactNode {
+function TriggerComp(props: TriggerProps, ref: React.ForwardedRef<HTMLButtonElement>): React.ReactNode {
     const baseProps = resolveWrapperProps(props, "variant", "size", "tone", "round", "iconOnly", "compact", "children");
 
     return (
         <PopoverBase.Trigger
             {...baseProps}
+            ref={ref}
             render={(p, state) => (
                 <Button
                     {...p}
@@ -38,3 +39,5 @@ export function Trigger(props: TriggerProps): React.ReactNode {
         />
     );
 }
+
+export const Trigger = React.forwardRef(TriggerComp);
