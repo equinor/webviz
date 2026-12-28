@@ -53,7 +53,7 @@ export const selectedTableNamesAtom = persistableFixableAtom<string[], string[]>
         return value.length > 0 && value.every((name) => uniqueTableNames.includes(name));
     },
     fixupFunction: ({ precomputedValue: uniqueTableNames }) => {
-        return uniqueTableNames;
+        return uniqueTableNames.slice(0, 1);
     },
 });
 
