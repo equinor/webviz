@@ -230,7 +230,7 @@ class CacheControlMiddleware:
 
             await send(message)
 
-        await self.app(scope, receive, send_with_cache_header_async)
+        return await self.app(scope, receive, send_with_cache_header_async)
 
     def _build_cache_control_header(self) -> str:
         settings = _cache_context.get()

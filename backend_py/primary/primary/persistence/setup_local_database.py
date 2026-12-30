@@ -29,7 +29,7 @@ def create_database_with_retry(client: CosmosClient, db_def: Dict[str, Any], max
     for attempt in range(1, max_attempts + 1):
         try:
             return client.create_database_if_not_exists(db_name, offer_throughput=db_def.get("offer_throughput"))
-        # pylint: disable=broad-except
+        # pylint: disable-next=broad-except
         except Exception as error:
             LOGGER.warning("⚠️ Failed to create database '%s' (attempt %d): %s", db_name, attempt, error)
             if attempt == max_attempts:
@@ -59,7 +59,7 @@ def maybe_setup_local_database(uri: str, key: str) -> None:
                     )
                     LOGGER.info("    ✅ Created container '%s' (attempt %d)", container_def["id"], attempt)
                     break
-                # pylint: disable=broad-except
+                # pylint: disable-next=broad-except
                 except Exception as error:
                     LOGGER.warning(
                         "    ⚠️ Failed to create container '%s' (attempt %d): %s", container_def["id"], attempt, error
