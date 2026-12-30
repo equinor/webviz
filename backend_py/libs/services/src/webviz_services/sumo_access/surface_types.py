@@ -52,7 +52,6 @@ STD_RES_SUB_NAME_FIELD: dict[SurfaceStandardResult, str] = {
 
 
 @dataclass(frozen=True, kw_only=True)
-# pylint: disable=too-many-instance-attributes
 class SurfaceMeta:
     name: str
     attribute: SurfaceAttribute

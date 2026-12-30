@@ -170,77 +170,80 @@ async def _run_worker_loop_async(
     # Use AutoLockRenewer to automatically renew the lock on messages while they are being processed.
     # Without this, if processing takes longer than the configured lock duration (default 1 min),
     # the message will be unlocked and may be received by another worker, leading to duplicate processing.
-    lock_renewer = AutoLockRenewer(max_lock_renewal_duration=15 * 60)
-
-    async with _authenticated_sb_client_async(config) as sb_client, lock_renewer:
-        # The reason for the type ignore below is that the async get_queue_receiver is mis-annotated in the SDK to
-        # expect the sync AutoLockRenewer, but at runtime it requires the async one (from azure.servicebus.aio)
-        sb_receiver: ServiceBusReceiver = sb_client.get_queue_receiver(
-            client_identifier="pyworker",
-            queue_name=config.sb_queue_name,
-            auto_lock_renewer=lock_renewer,  # type: ignore[arg-type]
-        )
-
-        async with sb_receiver:
-            _logger.info(
-                f"=== WORKER READY: waiting to receive messages (queue={config.sb_queue_name}, namespace={config.sb_namespace})"
+    async with AutoLockRenewer(max_lock_renewal_duration=15 * 60) as lock_renewer:
+        async with _authenticated_sb_client_async(config) as sb_client:
+            # The reason for the type ignore below is that the async get_queue_receiver is mis-annotated in the SDK to
+            # expect the sync AutoLockRenewer, but at runtime it requires the async one (from azure.servicebus.aio)
+            sb_receiver: ServiceBusReceiver = sb_client.get_queue_receiver(
+                client_identifier="pyworker",
+                queue_name=config.sb_queue_name,
+                auto_lock_renewer=lock_renewer,  # type: ignore[arg-type]
             )
 
-            # Cooperative abort signal passed to tasks so they can abort promptly when a shutdown is requested
-            abort_signal = AbortSignal(shutdown_event)
+            async with sb_receiver:
+                _logger.info(
+                    f"=== WORKER READY: waiting to receive messages (queue={config.sb_queue_name}, namespace={config.sb_namespace})"
+                )
 
-            in_flight_tasks: set[asyncio.Task[None]] = set()
+                # Cooperative abort signal passed to tasks so they can abort promptly when a shutdown is requested
+                abort_signal = AbortSignal(shutdown_event)
 
-            try:
-                while not shutdown_event.is_set():
-                    # If we're at capacity, wait for at least one task to finish before retrying the loop.
-                    # The continuation of the loop will then check for shutdown events before trying to receive more messages.
-                    if len(in_flight_tasks) >= max_concurrency:
-                        await asyncio.wait(in_flight_tasks, return_when=asyncio.FIRST_COMPLETED)
-                        continue
+                in_flight_tasks: set[asyncio.Task[None]] = set()
 
-                    # We poll for messages with a short timeout, so we can check for shutdown events frequently.
-                    num_free_slots = max_concurrency - len(in_flight_tasks)
-                    messages: list[ServiceBusReceivedMessage] = await sb_receiver.receive_messages(
-                        max_message_count=num_free_slots, max_wait_time=2
-                    )
+                try:
+                    while not shutdown_event.is_set():
+                        # If we're at capacity, wait for at least one task to finish before retrying the loop.
+                        # The continuation of the loop will then check for shutdown events before trying to receive more messages.
+                        if len(in_flight_tasks) >= max_concurrency:
+                            await asyncio.wait(in_flight_tasks, return_when=asyncio.FIRST_COMPLETED)
+                            continue
 
-                    if len(messages) > 0:
-                        _logger.debug(f"Worker got {len(messages)} new message(s), ({len(in_flight_tasks)} in flight)")
-
-                    # Make sure we don't start any new processing if a shutdown has been requested
-                    # Abandon any messages we received so they can be retried later (by another worker).
-                    if shutdown_event.is_set():
-                        _logger.info("Worker shutdown requested; abandoning received messages before exiting worker")
-                        for msg in messages:
-                            await sb_receiver.abandon_message(msg)
-                        break
-
-                    # Spawn each message as its own task so they are processed concurrently.
-                    for msg in messages:
-                        task = asyncio.create_task(
-                            process_message_async(
-                                receiver=sb_receiver,
-                                msg=msg,
-                                max_delivery_count=max_message_delivery_count,
-                                task_services=task_services,
-                                abort_signal=abort_signal,
-                            )
+                        # We poll for messages with a short timeout, so we can check for shutdown events frequently.
+                        num_free_slots = max_concurrency - len(in_flight_tasks)
+                        messages: list[ServiceBusReceivedMessage] = await sb_receiver.receive_messages(
+                            max_message_count=num_free_slots, max_wait_time=2
                         )
-                        in_flight_tasks.add(task)
 
-                        # The discard callback is used to remove the task from the in_flight_tasks set when it is done
-                        task.add_done_callback(in_flight_tasks.discard)
-            finally:
-                # This runs either after a controlled worker shutdown has been started or an exception from above.
-                # The signal handler may have set the event already that should not be a problem.
-                # Ensure cooperative shutdown is signaled and drain handlers before closing the receiver and renewer.
-                shutdown_event.set()
-                _logger.info("Worker stopping; waiting for in-flight messages to finish")
-                if in_flight_tasks:
-                    await asyncio.gather(*in_flight_tasks, return_exceptions=True)
+                        if len(messages) > 0:
+                            _logger.debug(
+                                f"Worker got {len(messages)} new message(s), ({len(in_flight_tasks)} in flight)"
+                            )
 
-                _logger.info("Worker loop cleanup complete")
+                        # Make sure we don't start any new processing if a shutdown has been requested
+                        # Abandon any messages we received so they can be retried later (by another worker).
+                        if shutdown_event.is_set():
+                            _logger.info(
+                                "Worker shutdown requested; abandoning received messages before exiting worker"
+                            )
+                            for msg in messages:
+                                await sb_receiver.abandon_message(msg)
+                            break
+
+                        # Spawn each message as its own task so they are processed concurrently.
+                        for msg in messages:
+                            task = asyncio.create_task(
+                                process_message_async(
+                                    receiver=sb_receiver,
+                                    msg=msg,
+                                    max_delivery_count=max_message_delivery_count,
+                                    task_services=task_services,
+                                    abort_signal=abort_signal,
+                                )
+                            )
+                            in_flight_tasks.add(task)
+
+                            # The discard callback is used to remove the task from the in_flight_tasks set when it is done
+                            task.add_done_callback(in_flight_tasks.discard)
+                finally:
+                    # This runs either after a controlled worker shutdown has been started or an exception from above.
+                    # The signal handler may have set the event already that should not be a problem.
+                    # Ensure cooperative shutdown is signaled and drain handlers before closing the receiver and renewer.
+                    shutdown_event.set()
+                    _logger.info("Worker stopping; waiting for in-flight messages to finish")
+                    if in_flight_tasks:
+                        await asyncio.gather(*in_flight_tasks, return_exceptions=True)
+
+                    _logger.info("Worker loop cleanup complete")
 
 
 async def run_app_async() -> None:

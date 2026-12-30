@@ -60,7 +60,6 @@ class FlowNetworkAssembler:
     """
 
     # As before, fixing the arguments would be breaking, and out of scope for now. Leaving it as I found it
-    # pylint: disable-next=too-many-arguments
     def __init__(
         self,
         group_tree_access: GroupTreeAccess,

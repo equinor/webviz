@@ -65,10 +65,11 @@ class EnforceLoggedInMiddleware:
                 LOGGER.debug("EnforceLoggedInMiddleware - user is not authorized yet")
                 text_response = PlainTextResponse("Not authorized yet, must log in", 401)
                 await text_response(scope, receive, send)
-                return
+                return None
+
         else:
             LOGGER.debug(
                 f"EnforceLoggedInMiddleware for UNPROTECTED path ({path_to_check=}) took: {perf_metrics.to_string()}"
             )
 
-        await self._app(scope, receive, send)
+        return await self._app(scope, receive, send)

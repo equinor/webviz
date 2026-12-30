@@ -13,14 +13,14 @@ requires = ["poetry-core>=1.9.0"]
 build-backend = "poetry.core.masonry.api"
 
 [tool.poetry.group.dev.dependencies]
-bandit = "^1.8.6"
-black = "^26.10.1"
-mypy = "^1.18.2"
-pylint = "^4.0.9"
-pytest = "^9.0.3"
+bandit = "^1.9.4"
+black = "^26.12.0"
+mypy = "^2.5.0"
+pylint = "^4.2.1"
+pytest = "^9.2.0"
 pytest-timeout = "^2.4.0"
-pytest-asyncio = "^1.2.0"
-astroid = "^4.0.4"
+pytest-asyncio = "^1.5.0"
+astroid = "^4.4.2"
 
 
 [tool.black]
@@ -58,6 +58,7 @@ load-plugins = ["async_suffix_checker"]
 notes = ["FIXME", "XXX"]
 
 [tool.pylint.messages_control]
+enable = ["useless-suppression"]
 disable = [
     "missing-docstring",
     "line-too-long",

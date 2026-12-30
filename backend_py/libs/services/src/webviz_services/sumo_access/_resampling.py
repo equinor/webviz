@@ -71,7 +71,6 @@ def generate_normalized_sample_dates(min_date: np.datetime64, max_date: np.datet
 
 
 def interpolate_backfill(x: np.ndarray, xp: np.ndarray, yp: np.ndarray, yleft: float, yright: float) -> np.ndarray:
-    # pylint: disable=invalid-name
     """
     Do back-filling interpolation of the coordinates in xp and yp, evaluated at the x-coordinates specified in x.
     Note that xp and yp must be arrays of the same length.

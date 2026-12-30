@@ -15,7 +15,6 @@ class ParameterSourceEnsemble:
 class EnsembleParameter:
     """Description/data for a single parameter in an ensemble"""
 
-    # pylint: disable=too-many-instance-attributes
     name: str
     is_logarithmic: bool
     is_discrete: bool  # values are from a discrete distribution derrf/dunif/raw
